@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "next-devtools": {
+      "command": "npx",
+      "args": ["-y", "next-devtools-mcp@latest"]
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--browserUrl",
+        "http://127.0.0.1:9225",
+        "--no-usage-statistics",
+        "--categoryPerformance",
+        "false",
+        "--redactNetworkHeaders"
+      ]
+    },
+    "qorechain": {
+      "command": "npx",
+      "args": ["-y", "@qorechain/mcp"]
+    }
+  }
+}

@@ -1,0 +1,1851 @@
+[
+ {
+  "addr": "qor1q8xqrzhty03vh3nwspt9g0m42s942mnd8wx48k",
+  "n": 368,
+  "volQOR": 1061292,
+  "inQOR": 323,
+  "roundtrips": 39,
+  "liq": 112,
+  "createdPools": 0,
+  "pools": {
+   "2": 112,
+   "6": 90,
+   "4": 68,
+   "3": 35,
+   "7": 34,
+   "1": 29
+  },
+  "pairs": {
+   "QOR>fUSD": 105,
+   "QOR>T:42eE23": 90,
+   "QOR>fBTC": 68,
+   "fUSD>fETH": 32
+  },
+  "lastSwapMinAgo": 321,
+  "spanDays": 8.9,
+  "swapsPerDay": 41.2,
+  "lastTx": "55EF8E919558577AAE8075BA5F504B027FD7949423AAC72CD078FAB2123F2F81"
+ },
+ {
+  "addr": "qor155tcurt9e5hz03524m0tn2z4z2uh7wvtctf5rt",
+  "n": 275,
+  "volQOR": 1024190,
+  "inQOR": 189,
+  "roundtrips": 83,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "6": 138,
+   "2": 72,
+   "7": 37,
+   "1": 19,
+   "3": 9
+  },
+  "pairs": {
+   "QOR>T:42eE23": 98,
+   "QOR>fUSD": 47,
+   "T:42eE23>QOR": 40,
+   "fUSD>QOR": 25
+  },
+  "lastSwapMinAgo": 118,
+  "spanDays": 3.7,
+  "swapsPerDay": 74.1,
+  "lastTx": "A3406722573AD0947E8757FBDDC1C1014E169F7E9246F5917BDADC9D22D94FF2"
+ },
+ {
+  "addr": "qor1sad98a2ype72mpfcgqzkpwf0r5wyctjvcgnaft",
+  "n": 204,
+  "volQOR": 2760719,
+  "inQOR": 186,
+  "roundtrips": 36,
+  "liq": 28,
+  "createdPools": 0,
+  "pools": {
+   "6": 64,
+   "7": 60,
+   "2": 36,
+   "4": 26,
+   "1": 13,
+   "3": 5
+  },
+  "pairs": {
+   "QOR>T:42eE23": 58,
+   "QOR>T:698456": 53,
+   "QOR>fUSD": 36,
+   "QOR>fBTC": 26
+  },
+  "lastSwapMinAgo": 424,
+  "spanDays": 12.5,
+  "swapsPerDay": 16.4,
+  "lastTx": "6579FADD11317F52B5AC1658E25D8A3384F2ED5C245862F8890865310A513605"
+ },
+ {
+  "addr": "qor1yzq84n9uj6fmgzsh7tk88gr7dhrh60u95gpw8p",
+  "n": 177,
+  "volQOR": 129118,
+  "inQOR": 87,
+  "roundtrips": 13,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "4": 103,
+   "2": 60,
+   "6": 14
+  },
+  "pairs": {
+   "fBTC>QOR": 54,
+   "QOR>fBTC": 49,
+   "fUSD>QOR": 32,
+   "QOR>fUSD": 28
+  },
+  "lastSwapMinAgo": 11616,
+  "spanDays": 8.7,
+  "swapsPerDay": 20.4,
+  "lastTx": "132218F79F0312CA73415EBD71F65D6390A5F4E3C5FC8E34C750634DECA7C15E"
+ },
+ {
+  "addr": "qor19jlmuvwaknuyqt0wse4hrtawpvphnswx67ua8c",
+  "n": 85,
+  "volQOR": 1847491,
+  "inQOR": 83,
+  "roundtrips": 20,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "7": 53,
+   "6": 32
+  },
+  "pairs": {
+   "QOR>T:698456": 53,
+   "QOR>T:42eE23": 30,
+   "T:42eE23>QOR": 2
+  },
+  "lastSwapMinAgo": 1032,
+  "spanDays": 7.8,
+  "swapsPerDay": 10.9,
+  "lastTx": "FCEDD0C5C9E4C359049E7041AACE2F81D754A2AD338A3F268636CD7C4E18ED8A"
+ },
+ {
+  "addr": "qor1nz8qhn0ygmg4jwnt9gceel4f20xzzzxgpssw8x",
+  "n": 53,
+  "volQOR": 54428,
+  "inQOR": 34,
+  "roundtrips": 29,
+  "liq": 7,
+  "createdPools": 0,
+  "pools": {
+   "2": 22,
+   "7": 10,
+   "4": 9,
+   "6": 9,
+   "3": 3
+  },
+  "pairs": {
+   "QOR>fUSD": 16,
+   "QOR>fBTC": 7,
+   "fUSD>QOR": 6,
+   "QOR>T:42eE23": 6
+  },
+  "lastSwapMinAgo": 1051,
+  "spanDays": 12.4,
+  "swapsPerDay": 4.3,
+  "lastTx": "F3068C084E3E2A5D14F234ACC2000F0DFF769240E233977E5E12704D321FF894"
+ },
+ {
+  "addr": "qor14hhptmgaf3q8wpkxs2t7q9xlyp548wvk5wjea3",
+  "n": 44,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 117,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 44
+  },
+  "pairs": {
+   "fUSD>fETH": 22,
+   "fETH>fUSD": 22
+  },
+  "lastSwapMinAgo": 1682,
+  "spanDays": 6.5,
+  "swapsPerDay": 6.8,
+  "lastTx": "F24EF4A738639E4F119807A8651E99A6E55D5AE4FE118EF818D1CF87A557621E"
+ },
+ {
+  "addr": "qor1j4mrfz0l2mf6cmduxngm70rjejm5slj2xvrvkd",
+  "n": 43,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 85,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 43
+  },
+  "pairs": {
+   "fUSD>fETH": 30,
+   "fETH>fUSD": 13
+  },
+  "lastSwapMinAgo": 3174,
+  "spanDays": 10.5,
+  "swapsPerDay": 4.1,
+  "lastTx": "AEC5BD1AD69BE2C082BBD00F2A9DE5E7CCB2C817BDCC7D1592CF9342B5F082C0"
+ },
+ {
+  "addr": "qor10flz9tf76s2nqhrxa49d0rgqldu6qksjeakl6w",
+  "n": 23,
+  "volQOR": 181996,
+  "inQOR": 23,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "7": 17,
+   "6": 6
+  },
+  "pairs": {
+   "QOR>T:698456": 17,
+   "QOR>T:42eE23": 6
+  },
+  "lastSwapMinAgo": 875,
+  "spanDays": 3.5,
+  "swapsPerDay": 6.6,
+  "lastTx": "B9E5F8CA4FB66BF8D3E4AC9EAC7F6DE27E7D77503B29BD3581E947A59FF34312"
+ },
+ {
+  "addr": "qor1wl5jxt3n5fxez4csxe7t67xcfyvxr69y3mn4dq",
+  "n": 17,
+  "volQOR": 12877,
+  "inQOR": 5,
+  "roundtrips": 18,
+  "liq": 3,
+  "createdPools": 5,
+  "pools": {
+   "6": 9,
+   "2": 7,
+   "3": 1
+  },
+  "pairs": {
+   "T:42eE23>QOR": 7,
+   "fUSD>QOR": 4,
+   "QOR>fUSD": 3,
+   "QOR>T:42eE23": 2
+  },
+  "lastSwapMinAgo": 5104,
+  "spanDays": 26.1,
+  "swapsPerDay": 0.7,
+  "lastTx": "03F7611300344B158319F311BCFF91DA27915F7E14E0BA8299EEE6FFF2A7B1A6"
+ },
+ {
+  "addr": "qor1qprw3ded0n5u32k0mu4v3v0r6r8ke9h4y4alcq",
+  "n": 16,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 39,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 16
+  },
+  "pairs": {
+   "fUSD>fETH": 8,
+   "fETH>fUSD": 8
+  },
+  "lastSwapMinAgo": 9347,
+  "spanDays": 6.5,
+  "swapsPerDay": 2.5,
+  "lastTx": "DA92E1BF1E5D736D49488B775F0FA1C9FCE20CA73AC5180918BC73B43EA9F1C3"
+ },
+ {
+  "addr": "qor1ezqhezxp8dmrhrxkf06cs5lp6gt84200jcyyfz",
+  "n": 15,
+  "volQOR": 21,
+  "inQOR": 13,
+  "roundtrips": 14,
+  "liq": 6,
+  "createdPools": 0,
+  "pools": {
+   "2": 14,
+   "1": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 12,
+   "fUSD>QOR": 2,
+   "QOR>fETH": 1
+  },
+  "lastSwapMinAgo": 28437,
+  "spanDays": 19.9,
+  "swapsPerDay": 0.8,
+  "lastTx": "025DB5B96799A718FD9D10EAF6FC95802BA528D0DC92935BFB9244FEC6552C88"
+ },
+ {
+  "addr": "qor1hc3dg5w8a988kazr7cdjyqp6sdqpf2sg8vqse4",
+  "n": 14,
+  "volQOR": 9335,
+  "inQOR": 1,
+  "roundtrips": 5,
+  "liq": 2,
+  "createdPools": 0,
+  "pools": {
+   "2": 8,
+   "4": 6
+  },
+  "pairs": {
+   "fUSD>QOR": 8,
+   "fBTC>QOR": 5,
+   "QOR>fBTC": 1
+  },
+  "lastSwapMinAgo": 13723,
+  "spanDays": 9.5,
+  "swapsPerDay": 1.5,
+  "lastTx": "281D0198988192CD4C5C44CC3AF028DE40BE88BB0CDA5BD333BF66A6B181AD11"
+ },
+ {
+  "addr": "qor1n4vnwzvdkaw898ntcpf9fpxclkenp9n4tfnh55",
+  "n": 12,
+  "volQOR": 1018280,
+  "inQOR": 4,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 4,
+   "3": 4,
+   "1": 4
+  },
+  "pairs": {
+   "QOR>fUSD": 4,
+   "fUSD>fETH": 4,
+   "fETH>QOR": 4
+  },
+  "lastSwapMinAgo": 2178,
+  "spanDays": 1.5,
+  "swapsPerDay": 7.9,
+  "lastTx": "7ED5C0131F68A417A232DDA2CF9EA4AB1C4BFE108D76A9433AEFBD1340178EC8"
+ },
+ {
+  "addr": "qor1ff44amgm07w2nrfuk6u25kfu8tlprdm2yj52dp",
+  "n": 9,
+  "volQOR": 303,
+  "inQOR": 8,
+  "roundtrips": 6,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 9
+  },
+  "pairs": {
+   "QOR>fUSD": 8,
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 9240,
+  "spanDays": 11.5,
+  "swapsPerDay": 0.8,
+  "lastTx": "2D372B0C955FF9B445EA203E43CD0900E89539273463B03012C4816CEA79B416"
+ },
+ {
+  "addr": "qor1zghglxxu3serxz3gzxrk747upg09dyvdxl3k5x",
+  "n": 9,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 9
+  },
+  "pairs": {
+   "fUSD>fETH": 9
+  },
+  "lastSwapMinAgo": 9343,
+  "spanDays": 6.5,
+  "swapsPerDay": 1.4,
+  "lastTx": "FF072520F4818402E7A69F69802A8E70E7B924844DFF37D3CF37FB3934F01FA6"
+ },
+ {
+  "addr": "qor1qz4edqe3sdl4l5g7wwk5mtrqhwywgp0ehc4plt",
+  "n": 6,
+  "volQOR": 3,
+  "inQOR": 6,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 6
+  },
+  "pairs": {
+   "QOR>fUSD": 6
+  },
+  "lastSwapMinAgo": 11298,
+  "spanDays": 9.5,
+  "swapsPerDay": 0.6,
+  "lastTx": "CC48E6F37AEEB3916E49F81F91AC607798E01C55B64C14601A1EE6CED0B8A578"
+ },
+ {
+  "addr": "qor1tvkecr694m62k32hftvte378kx4sxvz2qjdd5f",
+  "n": 5,
+  "volQOR": 93,
+  "inQOR": 5,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 5
+  },
+  "pairs": {
+   "QOR>fUSD": 5
+  },
+  "lastSwapMinAgo": 13234,
+  "spanDays": 14.6,
+  "swapsPerDay": 0.3,
+  "lastTx": "322C96EC204712BBD6A7BE9324020B0C40E0EFBE73B5164B804C6AA0DD2FDE10"
+ },
+ {
+  "addr": "qor16087dpc985wvk6hlsl2x8p0kyumz394q0lvm6k",
+  "n": 3,
+  "volQOR": 3,
+  "inQOR": 2,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 2,
+   "3": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 2,
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 4035,
+  "spanDays": 10.8,
+  "swapsPerDay": 0.3,
+  "lastTx": "F54F4314D58538D7B587C5D35C2EF4929C447A0067A08A608874F21338628EE2"
+ },
+ {
+  "addr": "qor143f0ghn8slqguwez73087dvq8lqnuuukqdu9fl",
+  "n": 3,
+  "volQOR": 2,
+  "inQOR": 3,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 3
+  },
+  "pairs": {
+   "QOR>fUSD": 3
+  },
+  "lastSwapMinAgo": 12533,
+  "spanDays": 9.0,
+  "swapsPerDay": 0.3,
+  "lastTx": "89BC9AABF4F23F63D5D5A2BB3E651BF5DCEF20DA843C8EEB36C2320A9AE1C38D"
+ },
+ {
+  "addr": "qor1a97tldp0xjef47kz36u6kgkex7sqdmxzxgc36y",
+  "n": 2,
+  "volQOR": 0,
+  "inQOR": 2,
+  "roundtrips": 0,
+  "liq": 1,
+  "createdPools": 0,
+  "pools": {
+   "1": 2
+  },
+  "pairs": {
+   "QOR>fETH": 2
+  },
+  "lastSwapMinAgo": 42663,
+  "spanDays": 29.6,
+  "swapsPerDay": 0.1,
+  "lastTx": "4226D2571DFBA98A417E7C90FD2FD2F0873630FBDE96C0072D70CE5FD825A7B4"
+ },
+ {
+  "addr": "qor1pwen5t33akgeyj2qzn2wapxyslmwh8tkkpak7g",
+  "n": 2,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 2,
+  "createdPools": 1,
+  "pools": {
+   "2": 2
+  },
+  "pairs": {
+   "fUSD>QOR": 2
+  },
+  "lastSwapMinAgo": 24112,
+  "spanDays": 16.7,
+  "swapsPerDay": 0.1,
+  "lastTx": "69C6660716EAD5242FC5E18573B8BA9E1FC345F35DD9B38ABBE77B69F07947BA"
+ },
+ {
+  "addr": "qor1y9mvnwyaepl0y2se34pmkxsp3flvq7x2d92e97",
+  "n": 2,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 2
+  },
+  "pairs": {
+   "fUSD>QOR": 2
+  },
+  "lastSwapMinAgo": 18795,
+  "spanDays": 13.1,
+  "swapsPerDay": 0.2,
+  "lastTx": "8E90C68E7CF6108B69010EB5DC3397EA15CF8027C776AE2D55CC7801788B190E"
+ },
+ {
+  "addr": "qor1ztgyvvcgrn5wnthhdmfswddtd3aexk7zz6yln2",
+  "n": 2,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 1,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "1": 2
+  },
+  "pairs": {
+   "QOR>fETH": 1,
+   "fETH>QOR": 1
+  },
+  "lastSwapMinAgo": 18260,
+  "spanDays": 12.7,
+  "swapsPerDay": 0.2,
+  "lastTx": "75288E88C7D8F50A7B0104C2E8FF6C184C12D165B908394F6CC8555F4C0AF86D"
+ },
+ {
+  "addr": "qor1l0ujgsg5g6tvtju8ge9gamduc9usyf3ekhlc0z",
+  "n": 2,
+  "volQOR": 4,
+  "inQOR": 2,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 2
+  },
+  "pairs": {
+   "QOR>fUSD": 2
+  },
+  "lastSwapMinAgo": 15182,
+  "spanDays": 10.9,
+  "swapsPerDay": 0.2,
+  "lastTx": "4EB34A4AEC642CB6356F86AEF89D49BDD8AA06E1CB7C6CC614EDC0EF12352552"
+ },
+ {
+  "addr": "qor12amhnlqaezhzqsw76vpvhux08v59r5jx8xk9ga",
+  "n": 2,
+  "volQOR": 33,
+  "inQOR": 1,
+  "roundtrips": 1,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 2
+  },
+  "pairs": {
+   "QOR>fUSD": 1,
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 15328,
+  "spanDays": 10.7,
+  "swapsPerDay": 0.2,
+  "lastTx": "43621D38A033B56206BF5B2D46156753C3148B7A54CF1515CBA8F9EBC923BCD7"
+ },
+ {
+  "addr": "qor1jqtuwjd6a9efn8n9eqadhcaumq2ju9ldnn8js3",
+  "n": 2,
+  "volQOR": 0,
+  "inQOR": 2,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 2
+  },
+  "pairs": {
+   "QOR>fUSD": 2
+  },
+  "lastSwapMinAgo": 11519,
+  "spanDays": 8.8,
+  "swapsPerDay": 0.2,
+  "lastTx": "BD30B53A9A42C62DA10455B93F30457D0D559C06BF1E4F6FFB1D8DA34F18C6A2"
+ },
+ {
+  "addr": "qor1h92yt25my24uwl8tkju7h0yl6gez6zpcyen9q5",
+  "n": 2,
+  "volQOR": 38,
+  "inQOR": 2,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "6": 2
+  },
+  "pairs": {
+   "QOR>T:42eE23": 2
+  },
+  "lastSwapMinAgo": 12513,
+  "spanDays": 8.7,
+  "swapsPerDay": 0.2,
+  "lastTx": "7F3BA8BCEA75B54390876FE8C7C8267F1AF34CED9DA72786051DBF647561AB65"
+ },
+ {
+  "addr": "qor1z2eg8ythfmue4knmqytscjyg349d5a0h027dw7",
+  "n": 2,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 2
+  },
+  "pairs": {
+   "fUSD>fETH": 2
+  },
+  "lastSwapMinAgo": 9112,
+  "spanDays": 6.5,
+  "swapsPerDay": 0.3,
+  "lastTx": "0D756035829B0B029F1F34FAF9E4DCA320C5315D662084245799D6E083FDDE65"
+ },
+ {
+  "addr": "qor1f5uwh4v2c08sx3qdkvvc4khp72x4auhctzcpd4",
+  "n": 2,
+  "volQOR": 4,
+  "inQOR": 2,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 2
+  },
+  "pairs": {
+   "QOR>fUSD": 2
+  },
+  "lastSwapMinAgo": 1356,
+  "spanDays": 0.9,
+  "swapsPerDay": 2.1,
+  "lastTx": "4D78938B9AC6E0CA8C748EF2AA1F4E6F1076A6DAEAC7417FDD7684EE06990277"
+ },
+ {
+  "addr": "qor14fz2zjflwwpzjm3km29tvu5ujrt2yqe9j8up0r",
+  "n": 2,
+  "volQOR": 0,
+  "inQOR": 2,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 2
+  },
+  "pairs": {
+   "QOR>fUSD": 2
+  },
+  "lastSwapMinAgo": 1026,
+  "spanDays": 0.8,
+  "swapsPerDay": 2.4,
+  "lastTx": "5B21505F67928E452C84F5A79F4DF8CD9667FAF667803D3A3D1E3E80CDCF4B9A"
+ },
+ {
+  "addr": "qor165t5trrtpqaevs6zcczdxklx4lpdejehs68qf9",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 21020,
+  "spanDays": 14.6,
+  "swapsPerDay": 0.1,
+  "lastTx": "39FAA0F19AFC8428E59DA3551D65C63BA395F655F8531806AAE28F16DBD3D99F"
+ },
+ {
+  "addr": "qor1jh5r4eshr0qc0fcl4k4jn6pl0mmm3r264g6tud",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 20855,
+  "spanDays": 14.5,
+  "swapsPerDay": 0.1,
+  "lastTx": "AD85BD02869DCF7AD9679F71E01A47DD961667EEC264021BAB9A95BBD7DDB994"
+ },
+ {
+  "addr": "qor1ketzqqfqda7weuz2aj84fapgcjurqer6k0stcg",
+  "n": 1,
+  "volQOR": 261,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "4": 1
+  },
+  "pairs": {
+   "fBTC>QOR": 1
+  },
+  "lastSwapMinAgo": 20448,
+  "spanDays": 14.2,
+  "swapsPerDay": 0.1,
+  "lastTx": "7D4D275B6061FD14B6D5A1EBF5E38FCDBBD8A8B319F9CF22D43EC44E8AD3D3D4"
+ },
+ {
+  "addr": "qor1xej57n223fmthypae2h7g3um4w4adswu3pc5wp",
+  "n": 1,
+  "volQOR": 3,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 19600,
+  "spanDays": 13.6,
+  "swapsPerDay": 0.1,
+  "lastTx": "D06429595054FEB4398E11CEDE94538DEABA5A9CDF70E46049213B4E91635E89"
+ },
+ {
+  "addr": "qor1dcse33ce3n3mwxxleuupqvfqeq6xl552zm2ltk",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 19111,
+  "spanDays": 13.3,
+  "swapsPerDay": 0.1,
+  "lastTx": "ED677F16C0AF1E50CA032578B71B09C5ECB9074B34DEE91D0CD5DAB26728A3DF"
+ },
+ {
+  "addr": "qor1m6werwzhm8s7knhzr05uyxq0hpfpp6kx7720gj",
+  "n": 1,
+  "volQOR": 27,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 17980,
+  "spanDays": 12.5,
+  "swapsPerDay": 0.1,
+  "lastTx": "99B6BA8F0447F3EBD1ECAB9FBF49A704BA4172CD8EF69097352FBBECD385514A"
+ },
+ {
+  "addr": "qor1vmt8zl4ju0ay8eqrkk086l7g07yp9snakcnze3",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 17897,
+  "spanDays": 12.4,
+  "swapsPerDay": 0.1,
+  "lastTx": "B835705C27161AE8DAB451B0C6952E4FB9648C1C8CA75A29935BAE304E0D63F2"
+ },
+ {
+  "addr": "qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg",
+  "n": 1,
+  "volQOR": 2,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 17811,
+  "spanDays": 12.4,
+  "swapsPerDay": 0.1,
+  "lastTx": "36FD107479F906FDBFA4F5D665E0B3EFFA69A53E873AC3DE5E6BD1BDEEFC84B8"
+ },
+ {
+  "addr": "qor13rn825jmz4c96yattq257myu48lp8q3ur75d32",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 17741,
+  "spanDays": 12.3,
+  "swapsPerDay": 0.1,
+  "lastTx": "54C9A741E4F2CA921965B8AEBC92D4814D08487818A3D149E8F0AFFC0DE12D23"
+ },
+ {
+  "addr": "qor1z3fl4k38vzrw8x58eguurnglw4xt744lked87j",
+  "n": 1,
+  "volQOR": 6,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 17640,
+  "spanDays": 12.3,
+  "swapsPerDay": 0.1,
+  "lastTx": "47603E2DA8C8BFC82B63D46FD0FF525168684A51DA03BE99E7D7D329F1958787"
+ },
+ {
+  "addr": "qor1ntpfg4zpxxkpwzwrh0uwdqqyz36lqnmp8nmpz0",
+  "n": 1,
+  "volQOR": 2,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 17123,
+  "spanDays": 11.9,
+  "swapsPerDay": 0.1,
+  "lastTx": "90AF8852875B5F2B0C0CAA2582A493ACE6E04D8FF0BFBE55F3276B79706A4A7E"
+ },
+ {
+  "addr": "qor18ydtk2rx0wma4csyl9353kj0z29w645daa47z9",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 17015,
+  "spanDays": 11.8,
+  "swapsPerDay": 0.1,
+  "lastTx": "B3A79F15B701F6B74FC5F284A09197E2E37AD600FFB59B97BAF5E077BF129E97"
+ },
+ {
+  "addr": "qor1ap9phrpqk83nlswkm4r9pt6n0qljjy0dvatfll",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 16714,
+  "spanDays": 11.6,
+  "swapsPerDay": 0.1,
+  "lastTx": "E33A13E08ACB0A8303D74420E665CD9CD1EE08C72C5460437E6E503D3434C130"
+ },
+ {
+  "addr": "qor1ppnar99nxc8wq4pyjwt029v0ktcel55952jaj3",
+  "n": 1,
+  "volQOR": 6,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 16365,
+  "spanDays": 11.4,
+  "swapsPerDay": 0.1,
+  "lastTx": "3E4AEEBDF6EC0589933C060DBD2AF4B2E1F938F57D0C455443FC308610676AED"
+ },
+ {
+  "addr": "qor1dv5tstpxg2p5jdhl7we59jq8fjv7qzxe89zyjt",
+  "n": 1,
+  "volQOR": 3,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 16363,
+  "spanDays": 11.4,
+  "swapsPerDay": 0.1,
+  "lastTx": "6EBF2D96A00EDCA66E44CB64747615F802252259AA6DC9FBEFDB4C031A5B3E72"
+ },
+ {
+  "addr": "qor14ndj6q3zp7hku9a4hkjnmhvsk3kegf46g002j5",
+  "n": 1,
+  "volQOR": 4,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 16360,
+  "spanDays": 11.4,
+  "swapsPerDay": 0.1,
+  "lastTx": "3FF7C996D08CA78DEB15ABB6D47152BFDCF5279AD287E8F2D2AFAAB05BB4150D"
+ },
+ {
+  "addr": "qor1xta88e8tzlgnsu7swnxugsg9vfw53mxk94q7tp",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "1": 1
+  },
+  "pairs": {
+   "QOR>fETH": 1
+  },
+  "lastSwapMinAgo": 15682,
+  "spanDays": 10.9,
+  "swapsPerDay": 0.1,
+  "lastTx": "2A697844EBFC217AD64F8919BEA1A771FAE883EE970FFCA7B31547F93B7B65AA"
+ },
+ {
+  "addr": "qor1yezwppgc3y7dr4un8p4yxp4sum9tsmnpe48ghu",
+  "n": 1,
+  "volQOR": 2,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 15198,
+  "spanDays": 10.6,
+  "swapsPerDay": 0.1,
+  "lastTx": "B2AE10131943B11211A4899A7AC52426E0D87A36EC759BFE603834EFBB7BADA5"
+ },
+ {
+  "addr": "qor1qf506wld3t970g56nhdenu9j2pmwuuxd472h6k",
+  "n": 1,
+  "volQOR": 4,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 14092,
+  "spanDays": 9.8,
+  "swapsPerDay": 0.1,
+  "lastTx": "1E6730B2E7CD4BE7EF93847C5ADE29CC6CEEB1ED2A9E0B9CB17AC5C5B6FDA4AB"
+ },
+ {
+  "addr": "qor1ywtz48pch687hqup4up5ahsdvy93su3s5zk75k",
+  "n": 1,
+  "volQOR": 23,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 13736,
+  "spanDays": 9.5,
+  "swapsPerDay": 0.1,
+  "lastTx": "F79F30C51BE08D81E02D1C560A5799E5039690B7FC739B32549B91559810014C"
+ },
+ {
+  "addr": "qor1pz4h33v8dz8q0dzgazxj6de4d3uakccn6fzkjr",
+  "n": 1,
+  "volQOR": 2,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 13577,
+  "spanDays": 9.4,
+  "swapsPerDay": 0.1,
+  "lastTx": "86D6D51F1B850C3AEFD82F8E25AEFFABEEEBA438BF05216DCA19B7334B8F86AE"
+ },
+ {
+  "addr": "qor1tqmcj55vux3mmwprqrsvuftfkcmm7uvgckn9ug",
+  "n": 1,
+  "volQOR": 2,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 13347,
+  "spanDays": 9.3,
+  "swapsPerDay": 0.1,
+  "lastTx": "2F98C40BE68FEB0B0DD9117CB3C2094250329A532110DA3449674C95EC4F03A0"
+ },
+ {
+  "addr": "qor1w3yt7jnev05p4d8e8vgczkdfrd72mxezajpegh",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "6": 1
+  },
+  "pairs": {
+   "QOR>T:42eE23": 1
+  },
+  "lastSwapMinAgo": 13194,
+  "spanDays": 9.2,
+  "swapsPerDay": 0.1,
+  "lastTx": "D52D95000F5685D669C74FE6FC8D0932F8385F4D4EC37570383C02CD346F3915"
+ },
+ {
+  "addr": "qor1qs550ckyauylgs8qne3h9nme37uhhynvvhu0m7",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "1": 1
+  },
+  "pairs": {
+   "QOR>fETH": 1
+  },
+  "lastSwapMinAgo": 12414,
+  "spanDays": 8.6,
+  "swapsPerDay": 0.1,
+  "lastTx": "9A168F5A08D668578F4362010ED650BC3173FE90A52469A493339816A38DB9BA"
+ },
+ {
+  "addr": "qor1g4xu64wuhy25y9h7lvtncz6mf5nt4q9ze87qvv",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "6": 1
+  },
+  "pairs": {
+   "QOR>T:42eE23": 1
+  },
+  "lastSwapMinAgo": 11965,
+  "spanDays": 8.3,
+  "swapsPerDay": 0.1,
+  "lastTx": "B47BC7E93826E47E98DF512E47F4F73D7C4BEF96FE103BC2A3CD220F49305C3E"
+ },
+ {
+  "addr": "qor1c2vlm3r56kg4n0487jd29s8feu5appud0k7zcq",
+  "n": 1,
+  "volQOR": 2,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 11490,
+  "spanDays": 8.0,
+  "swapsPerDay": 0.1,
+  "lastTx": "597BCDE09FF13B328F58160F7ECFDE2EE80CEA466D78DC5D1D03D7A4295B926A"
+ },
+ {
+  "addr": "qor1r4c4vwg56wxjtveevtkr9k5lhrml9ykf6a2dqx",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 11201,
+  "spanDays": 7.8,
+  "swapsPerDay": 0.1,
+  "lastTx": "1EEE8DD3D7EEFC5B24E99924C7E46F5EBF84B16DB810F8319460E28DA74372BE"
+ },
+ {
+  "addr": "qor10hnadnrnqqh5ffmrxsuj24wf5nwupdtp0zw8kt",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 10579,
+  "spanDays": 7.3,
+  "swapsPerDay": 0.1,
+  "lastTx": "660C8D14A29D97358C235DBEB1BC2BE7FDCDACE25FD0E3B03A2101A585B8D415"
+ },
+ {
+  "addr": "qor1tpsd604a7vknl2mrsd4ka4dmfpkr97q2vv0zjc",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 10261,
+  "spanDays": 7.1,
+  "swapsPerDay": 0.1,
+  "lastTx": "BFB715F78A443199A8C743F4968734A833DA2888D7991571C715C3697034AB6A"
+ },
+ {
+  "addr": "qor1cymftke33lvkp5zaajvmnlvwwxlrve995x7f4p",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 9320,
+  "spanDays": 6.5,
+  "swapsPerDay": 0.2,
+  "lastTx": "2E9CE1C57D4995CDA30A17951269883CEBF63195483C7A4BBF8F414DC6749962"
+ },
+ {
+  "addr": "qor1xun2nwqs7kvzentf3r4jwzmpqd76ju3y3clsud",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 9297,
+  "spanDays": 6.5,
+  "swapsPerDay": 0.2,
+  "lastTx": "5AB140150BFDD4D7C3216958CA17540ECD6F15272087C16984A8972D49CC4B05"
+ },
+ {
+  "addr": "qor16kv6qs4pe0ce02ys0jrukhg8ll7ejpc8r37smg",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 9272,
+  "spanDays": 6.4,
+  "swapsPerDay": 0.2,
+  "lastTx": "5ACF2404A5300DDC99B96E5601AC28792DB57946F4C597F410BDCA5E56675275"
+ },
+ {
+  "addr": "qor1w2yl9nscuxyy28qc0qpeg8agz9ktpp0ddm07zn",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 9265,
+  "spanDays": 6.4,
+  "swapsPerDay": 0.2,
+  "lastTx": "F2627FA10367CE07A3229CF7D932495C9072E49C93F194262D29E0A84550A5F9"
+ },
+ {
+  "addr": "qor19gs03p7ezvxldzy9ynvtkhzz955j6yjcgx0unc",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 9052,
+  "spanDays": 6.3,
+  "swapsPerDay": 0.2,
+  "lastTx": "D77F0B9F6893CC68E953B09DE5F9CDAD87E62A252E749B890547D5DC8E9A15FB"
+ },
+ {
+  "addr": "qor1l08q9h359qrc7ukqqq00sgyt9xehujkf2qm6ej",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 8762,
+  "spanDays": 6.1,
+  "swapsPerDay": 0.2,
+  "lastTx": "397EF5BFBEDB7765BFEF92B693D7117CAAE963F81999512AE356E19ED6FF698D"
+ },
+ {
+  "addr": "qor1dvxyc60n5vdhtpct8pm7zp3xg8ccva4s0fx6qh",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 8566,
+  "spanDays": 5.9,
+  "swapsPerDay": 0.2,
+  "lastTx": "CA42AC6257399BA7551AE07ABA28F27F81571EE158E0AAA45B6B7D59608B1D38"
+ },
+ {
+  "addr": "qor1xqqrsqc9p3d0y8gfzy0pm9263f5wp0dxvzyd76",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 8555,
+  "spanDays": 5.9,
+  "swapsPerDay": 0.2,
+  "lastTx": "9EB02769ECC5CF2A93EEFE781049A7C491A9FD92967C82E59DE27055977CC8D7"
+ },
+ {
+  "addr": "qor16fluqkmkgaqq98hkgdyccny93gwsm32c4awtmg",
+  "n": 1,
+  "volQOR": 7,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 8055,
+  "spanDays": 5.6,
+  "swapsPerDay": 0.2,
+  "lastTx": "FB5F51D0C06E0CF8EB4A5FD5704B882349EAD0D0D893B5011A4AE9BB4FBEEF55"
+ },
+ {
+  "addr": "qor1sjqf2pfnglpkf6el5vwgdutty07wdxfdw2xs66",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "1": 1
+  },
+  "pairs": {
+   "fETH>QOR": 1
+  },
+  "lastSwapMinAgo": 7870,
+  "spanDays": 5.5,
+  "swapsPerDay": 0.2,
+  "lastTx": "27506E708D965C8524C5B9EE56837B90AA79C96AD907F8C54A3C126B1C44E11C"
+ },
+ {
+  "addr": "qor1qnaxe49mthxw2ftj4xrzy9ll5r2f09g4nejf7c",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "1": 1
+  },
+  "pairs": {
+   "fETH>QOR": 1
+  },
+  "lastSwapMinAgo": 7844,
+  "spanDays": 5.4,
+  "swapsPerDay": 0.2,
+  "lastTx": "541DE2575082C0041DEB6611EF36319813AB22573EF0412DE433BF37AE4E7B2F"
+ },
+ {
+  "addr": "qor12wzvh49t92zn2e658ntetfjche6kt2um4eahw3",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 7770,
+  "spanDays": 5.4,
+  "swapsPerDay": 0.2,
+  "lastTx": "F287BE8F85A2FD872E9438196923496053B3ABB1FB40BDF1DCB38201AB8734F7"
+ },
+ {
+  "addr": "qor18sp9j6zplpun44zu4ryqdzpq6cs2wc7mrtt9ad",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 5310,
+  "spanDays": 3.7,
+  "swapsPerDay": 0.3,
+  "lastTx": "9B77C0113F61EF6867C10222BB0A3774AE411FFADD4CB4C2A80270ECFD0E040A"
+ },
+ {
+  "addr": "qor1wyth3zgslu6hcet03xd7frgad5pa677hlhmytr",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 4955,
+  "spanDays": 3.4,
+  "swapsPerDay": 0.3,
+  "lastTx": "F417FC496FAC63E644D1B006A61028D43B11E5165B1E29485FFAD9483737F62A"
+ },
+ {
+  "addr": "qor18yh4pvv4t2p8gk9ryqs9uxdv7lrxfugkaksdhq",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 4757,
+  "spanDays": 3.3,
+  "swapsPerDay": 0.3,
+  "lastTx": "4AEC74314DBF8C342D91C302C9E262A415178B972238089A8F3E5156028346C9"
+ },
+ {
+  "addr": "qor1w6p3pj7d0q4a5n7neadmh94ku2g78ugrr2laxq",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 4109,
+  "spanDays": 2.9,
+  "swapsPerDay": 0.4,
+  "lastTx": "93AC416B5E033C9920BFDA8C50D98F934A0525BD59D00BDE9869D85763019A6A"
+ },
+ {
+  "addr": "qor10n4vu9vng7ta6xagjefrkgfm00l83x7n7r66fn",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 3678,
+  "spanDays": 2.6,
+  "swapsPerDay": 0.4,
+  "lastTx": "B815D41E013B0E470405167948209A8ED1026068063217499F497561E439A87B"
+ },
+ {
+  "addr": "qor1uqh0p0huusrl9jpcmkcgs3m46h3f0za7yr298p",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 3597,
+  "spanDays": 2.5,
+  "swapsPerDay": 0.4,
+  "lastTx": "600FCC288AE395016910AD5088D5DBA51F427692A47E50925A1C26FF27D32790"
+ },
+ {
+  "addr": "qor129keh32g7smj75c7h6r08ud27q05twgg3ms5pn",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 3199,
+  "spanDays": 2.2,
+  "swapsPerDay": 0.5,
+  "lastTx": "3CCBB04A7D5F065A9F5E0F3700429B85A337A392AFCBD617A7F0D2D3303F307F"
+ },
+ {
+  "addr": "qor1xaq6xr5g2vje7npzf3kudeqqks4a3nckdpjx73",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "3": 1
+  },
+  "pairs": {
+   "fUSD>fETH": 1
+  },
+  "lastSwapMinAgo": 3175,
+  "spanDays": 2.2,
+  "swapsPerDay": 0.5,
+  "lastTx": "AEDD930B5EABF6A524D31C5F0FB17DBD90A7E97D303A7F2978EA8BD61AC4DFB9"
+ },
+ {
+  "addr": "qor1h67tmjc92377au466aue7exw84ujrvpqywcezq",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2848,
+  "spanDays": 2.0,
+  "swapsPerDay": 0.5,
+  "lastTx": "7876F09614A54817735B75FEF5632F68DB0D9803CB457DB91C886D38A19EA741"
+ },
+ {
+  "addr": "qor1lkkn5stdle58e45anjaeu9nlke99uua3cxr3mx",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2841,
+  "spanDays": 2.0,
+  "swapsPerDay": 0.5,
+  "lastTx": "F883579AE6D9FC3F1F688DA5D36BADF0783C40E3F1436C3F8F453746CC9BC4C1"
+ },
+ {
+  "addr": "qor1xc5zvgjjvfy9kap8gn0nqxxvcar0wud95uwkpp",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2832,
+  "spanDays": 2.0,
+  "swapsPerDay": 0.5,
+  "lastTx": "E250422E38826EC054B498A9BDB61C0024731AA2F03B3CC3661D6618C18A56A2"
+ },
+ {
+  "addr": "qor1qj002t0yrrwud08geqww0r5f56tgu09rqjxqcd",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 2703,
+  "spanDays": 1.9,
+  "swapsPerDay": 0.5,
+  "lastTx": "F41B2712A4E0FD0EE2EEB64D3E4B74276F63EDAB3BD1BA8FC5FA4CDDA86FFC56"
+ },
+ {
+  "addr": "qor1sdnj9tgqmutxajguzxwewurdrv8gd85765392e",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2665,
+  "spanDays": 1.9,
+  "swapsPerDay": 0.5,
+  "lastTx": "AC097882B7988ADFCD3C026B73D72F4E07F37A817E4727F3ADF109A32EF53ABD"
+ },
+ {
+  "addr": "qor1ymkvymtq04pely0evn9620deq0adza4fchrz4e",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2664,
+  "spanDays": 1.8,
+  "swapsPerDay": 0.5,
+  "lastTx": "260398AE2021DD00E5F5F8AE8E10756B71A9483576A58FD2BB9FCCF14313B6C7"
+ },
+ {
+  "addr": "qor1zyz88wq84dadqzswk9hk9cpp3pm5dxtv048kk2",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2633,
+  "spanDays": 1.8,
+  "swapsPerDay": 0.5,
+  "lastTx": "205F880A800438961BB08C03505AEECDFEE3C935264019EB3D71D0E494ADCD8A"
+ },
+ {
+  "addr": "qor1vgqg999hq666f9pe5ekjahpcqxzpj7hxps42h8",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2619,
+  "spanDays": 1.8,
+  "swapsPerDay": 0.5,
+  "lastTx": "6B913C1FB86E7A67380E6BBB721D58AA3C4833B78F4629B38C154C5A256E3400"
+ },
+ {
+  "addr": "qor1cyffuhvmfdhpvytlsarktzpf0vss6dytcpq7de",
+  "n": 1,
+  "volQOR": 1,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2617,
+  "spanDays": 1.8,
+  "swapsPerDay": 0.6,
+  "lastTx": "3FF925DE33A5C111BAC6B4BF17B8A6468C04ABA1305FB077FAB762DE9D81B501"
+ },
+ {
+  "addr": "qor19ua0dd96enusf63r7fsqlrc7zzezrahvg6h2hy",
+  "n": 1,
+  "volQOR": 14,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 2457,
+  "spanDays": 1.7,
+  "swapsPerDay": 0.6,
+  "lastTx": "3DC0B5AD32D0FF66D48DD6F30D17CB605EE0209DA1B9FD67A8BE1BFEE4BFF7F1"
+ },
+ {
+  "addr": "qor10877anf3xzr00a23p8uz0vrlualngpjl6yw4dj",
+  "n": 1,
+  "volQOR": 2,
+  "inQOR": 0,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "fUSD>QOR": 1
+  },
+  "lastSwapMinAgo": 1463,
+  "spanDays": 1.0,
+  "swapsPerDay": 1.0,
+  "lastTx": "6455B67A68EAF4F5C553EAFFB8718D54814EFC272B0FBB36A157EABEECF89121"
+ },
+ {
+  "addr": "qor1r74gzxy9u495j0jz9xl2gf69uy2gwxfa7l5pws",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "2": 1
+  },
+  "pairs": {
+   "QOR>fUSD": 1
+  },
+  "lastSwapMinAgo": 1095,
+  "spanDays": 0.8,
+  "swapsPerDay": 1.3,
+  "lastTx": "B7669CB7C95BAAB34B5A89A31D22A13234E209756CDB6AF853495EB982072305"
+ },
+ {
+  "addr": "qor1xmerl3xf2d6u5cn529zx3rq0heqcjvgh6ge7h3",
+  "n": 1,
+  "volQOR": 3622,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "7": 1
+  },
+  "pairs": {
+   "QOR>T:698456": 1
+  },
+  "lastSwapMinAgo": 1088,
+  "spanDays": 0.8,
+  "swapsPerDay": 1.3,
+  "lastTx": "C596F5AA47FDB4462E4595694BC6198AE86317908A3DD0BEA8472C215BA6B7C0"
+ },
+ {
+  "addr": "qor1umcq84wrpf9l8hmxj0np70x7t3kd3dnzr6v9zy",
+  "n": 1,
+  "volQOR": 0,
+  "inQOR": 1,
+  "roundtrips": 0,
+  "liq": 0,
+  "createdPools": 0,
+  "pools": {
+   "1": 1
+  },
+  "pairs": {
+   "QOR>fETH": 1
+  },
+  "lastSwapMinAgo": 182,
+  "spanDays": 0.1,
+  "swapsPerDay": 7.9,
+  "lastTx": "463AAA0EAFBBF37A4B59E5FA2972C76726A3E37023AA24F6B4CDB03005D7BC3F"
+ }
+]
