@@ -27,15 +27,15 @@ export type Swap = {
   txHash: string;
   height: string;
   msgIndex: number;
-  poolId: string;
+  poolId: number;
   sender: string;
   denomIn: string;
   denomOut: string;
   amountIn: string;
   amountOut: string;
   feeBps: number | null;
-  tokenIn?: string | null;
-  tokenOut?: string | null;
+  tokenIn: string;
+  tokenOut: string;
 };
 
 export type Follower = {
