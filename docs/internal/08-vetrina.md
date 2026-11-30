@@ -118,7 +118,7 @@ Per tutte: `pnpm build --filter ./apps/web` verde, nessun errore in console, leg
 
 Chiedere su GitHub con una issue etichettata `api`, o a ppezz. Oggi aperti:
 
-- Un demone raggiungibile in sola lettura per sviluppare senza chiavi (da decidere dove).
+- Nessun deploy per ora (decisione del 30/11 sera): la vetrina si sviluppa in locale. Senza chiavi si può puntare `QORECOPY_API` al demone di ppezz sulla sua macchina, via Tailscale, chiedendo l'indirizzo.
 - Il journal deployato, perché le copie abbiano una ricevuta sulla chain.
 - `evidence/lab.json` con i cinque attacchi lanciati (dopo il faucet).
 - Un `pnpm lab` lanciato e le repliche reali accumulate, per il video.
