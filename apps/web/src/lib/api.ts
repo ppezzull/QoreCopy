@@ -4,8 +4,14 @@
 const DEFAULT_API = "http://127.0.0.1:8787";
 const TIMEOUT_MS = 2000;
 
+/** Where this server finds the daemon. Server side only. */
 export function apiBase(): string {
   return process.env.QORECOPY_API || DEFAULT_API;
+}
+
+/** Where the browser reads the daemon: through this app, so the daemon can stay on its own machine. */
+export function browserApi(): string {
+  return "/api/daemon";
 }
 
 /** Reads as the signed-in user when there is one, so the daemon can say what that user follows. */

@@ -11,7 +11,7 @@ import { PriceChart } from "@/components/price-chart";
 import { copyTrades, pnlQor } from "@/lib/pnl";
 import { qorSeries } from "@/lib/price";
 import { TxLink } from "@/components/tx";
-import { apiBase, getJson } from "@/lib/api";
+import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import { fmtAgo, fmtAmount, fmtMinAgo, fmtNum, fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower, Leader, Swap } from "@/lib/types";
@@ -117,7 +117,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
 
         {/* FOMO's headline figure: the trader's result, live, next to what our copies made. */}
         <section className="glass grid gap-5 rounded-3xl p-5 sm:grid-cols-2">
-          <LivePnl api={apiBase()} addr={addr} initial={swaps} />
+          <LivePnl api={browserApi()} addr={addr} initial={swaps} />
           {follower && (
             <div className="sm:border-l sm:border-edge sm:pl-5">
               <p className="text-sm text-fog">{me ? "Your copies of this trader" : "Our copies of this trader"}</p>
@@ -220,7 +220,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         <h2 className="px-4 pt-4 font-display text-lg font-bold">Feed</h2>
         <div className="px-3 pb-2">
           {follower ? (
-            <CopiesFeed initial={copies} traders={{ [follower.id]: addr }} api={apiBase()} limit={20} />
+            <CopiesFeed initial={copies} traders={{ [follower.id]: addr }} api={browserApi()} limit={20} />
           ) : (
             <p className="px-1 py-4 text-sm text-fog">Nothing is copied from this trader.</p>
           )}

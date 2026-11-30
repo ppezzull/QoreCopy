@@ -2,7 +2,7 @@ import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { Down } from "@/components/down";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
-import { apiBase, getJson } from "@/lib/api";
+import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import { fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower } from "@/lib/types";
@@ -40,7 +40,7 @@ export default async function CopiesPage() {
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="rise glass rounded-3xl px-3 py-3">
-            <CopiesFeed initial={copies} traders={traders} api={apiBase()} />
+            <CopiesFeed initial={copies} traders={traders} api={browserApi()} />
           </div>
 
           <aside aria-label="Summary" className="stagger space-y-5 lg:sticky lg:top-20">

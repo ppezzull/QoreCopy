@@ -6,7 +6,7 @@ import { Account } from "@/components/account";
 import { HealthPill } from "@/components/live";
 import { Nav } from "@/components/nav";
 import { Ticker } from "@/components/ticker";
-import { apiBase } from "@/lib/api";
+import { browserApi } from "@/lib/api";
 import "./globals.css";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-geist" });
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Nav />
             </div>
             <div className="ml-auto flex items-center gap-3">
-              <HealthPill api={apiBase()} />
+              <HealthPill api={browserApi()} />
               <Suspense fallback={null}>
                 <Account />
               </Suspense>

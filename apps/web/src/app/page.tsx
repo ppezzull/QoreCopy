@@ -11,7 +11,7 @@ import { getMe } from "@/lib/session";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { PriceChart } from "@/components/price-chart";
 import { qorSeries } from "@/lib/price";
-import { getJson, apiBase } from "@/lib/api";
+import { browserApi, getJson } from "@/lib/api";
 import { fmtMinAgo, fmtNum, fmtBps, short } from "@/lib/format";
 import type { Copy, Follower, Health, Leader, Swap } from "@/lib/types";
 
@@ -126,7 +126,7 @@ export default async function HomePage() {
       {/* Right side on desktop, top on the phone: hero card, followed traders. */}
       <div className="stagger space-y-5 lg:order-2">
         <section className="card-violet aurora relative overflow-hidden rounded-3xl p-6 md:p-8">
-          <HeroOrb api={apiBase()} initial={health} />
+          <HeroOrb api={browserApi()} initial={health} />
           <span className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-aqua border border-aqua/30">
             <span className="pulse text-aqua" aria-hidden="true" /> QORECHAIN TESTNET
           </span>
@@ -144,7 +144,7 @@ export default async function HomePage() {
             </div>
           )}
           <div className="relative z-10 mt-6 flex flex-wrap items-end gap-x-8 gap-y-4">
-            <LiveBlock api={apiBase()} initial={health} />
+            <LiveBlock api={browserApi()} initial={health} />
             <div className="flex flex-wrap gap-2">
               <span className="rounded-full bg-aqua px-3 py-1.5 text-sm font-bold text-ink">
                 <CountUp value={copied} /> copied
@@ -191,7 +191,7 @@ export default async function HomePage() {
           ) : (
             <div className="stagger grid gap-3 grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
               {followed.map((l, i) => (
-                <FollowTile key={l.addr} l={l} swaps={swapLists[i]?.swaps ?? []} api={apiBase()} />
+                <FollowTile key={l.addr} l={l} swaps={swapLists[i]?.swaps ?? []} api={browserApi()} />
               ))}
             </div>
           )}
@@ -231,7 +231,7 @@ export default async function HomePage() {
       <section aria-label="Discover" className="rise glass rounded-3xl pb-2 lg:order-1 lg:sticky lg:top-20">
         <HomeTabs
           tabs={[
-            { id: "feed", label: "Feed", content: <CopiesFeed initial={copies} traders={traders} api={apiBase()} limit={12} /> },
+            { id: "feed", label: "Feed", content: <CopiesFeed initial={copies} traders={traders} api={browserApi()} limit={12} /> },
             {
               id: "traders",
               label: "Traders",
