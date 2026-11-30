@@ -35,6 +35,7 @@ function fakeWorld(over: Partial<Hand> = {}, chainOver: Partial<LabChain> = {}) 
     poolReserve: async () => 1_000_000_000n,
     balance: async () => account.balanceUqor,
     maxFeeUqor: () => FEE,
+    allowed: async () => true,
     copy: async (_id, r, _note) => {
       const txHash = `M${account.sequence + 1n}`;
       account.sequence += 1n;

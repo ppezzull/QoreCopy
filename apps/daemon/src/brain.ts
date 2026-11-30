@@ -3,20 +3,32 @@
 import { decide, lagBps, receiptNote, type AmmSwap, type PolicyConfig } from "@qorecopy/core";
 import { emit, rememberSwap, type CopyRecord, type DaemonState, type Follower } from "./state.ts";
 
+/**
+ * Who pays for a copy, as the hand takes it: a mirror account's name ("follower-1") when the daemon
+ * holds the key, or a wallet user's own address (qor1...) when the swap goes through the relayer.
+ */
+export type Payer = string;
+
 /** What the brain needs from the hand. The real one talks to the chain; tests inject a fake. */
 export interface Hand {
   quote(poolId: number, denomIn: string, amountIn: bigint): Promise<{ amountOut: bigint; impactBps: number }>;
   poolReserve(poolId: number, denom: string): Promise<bigint>;
-  balance(mirror: string, denom: string): Promise<bigint>;
+  balance(payer: Payer, denom: string): Promise<bigint>;
   /** The most a replica transaction can cost in uqor. */
   maxFeeUqor(): bigint;
+  /** May the daemon swap for this payer right now? Always for a mirror account; for a wallet user, only while its permission stands on chain. */
+  allowed(payer: Payer): Promise<boolean>;
   /** Sends the swap, followed by the receipt on the journal. Returns our transaction hash. */
-  copy(mirror: string, swap: { poolId: number; denomIn: string; copyAmountIn: bigint; denomOut: string; minOut: bigint }, note: string): Promise<string>;
+  copy(payer: Payer, swap: { poolId: number; denomIn: string; copyAmountIn: bigint; denomOut: string; minOut: bigint }, note: string): Promise<string>;
   /** What our transaction's swap paid out; null if it did not swap. */
   swappedOut(txHash: string): Promise<bigint | null>;
   /** Sends a receipt on its own, for example when the follower is stopped. */
-  receipt(mirror: string, note: string): Promise<string>;
+  receipt(payer: Payer, note: string): Promise<string>;
 }
+
+/** The relayer signs for every wallet user, so their copies share one queue. */
+const RELAYER_QUEUE = "relayer";
+export const payerOf = (f: Follower): Payer => f.mirror ?? f.account;
 
 export interface CopyRequest {
   poolId: number;
@@ -38,18 +50,22 @@ export function createBrain(opts: {
 }) {
   const { state, policy, hand } = opts;
   const now = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
-  const queues = new Map<string, Promise<void>>(); // one transaction at a time per mirror account, keyed by its name
-  const mirrors = new Map(state.mirrors.map((m) => [m.id, m]));
-  const days = new Map<string, number>();
+  const queues = new Map<string, Promise<void>>(); // one transaction at a time per signing account
+  let nextId = (state.copies[0]?.id ?? 0) + 1;
   const stopReceipts = new Map<string, string>();
   const name = (denom: string) => policy.tokens[denom]?.name ?? "T:" + denom.slice(-6);
   const tokenName = (denom: string) => name(denom);
 
   async function run(follower: Follower, swap: AmmSwap): Promise<void> {
+    // Unfollowed while this swap waited its turn: nothing goes out.
+    if (!state.followers.includes(follower)) return;
     const at = now();
+    const payer = payerOf(follower);
     const record: CopyRecord = {
-      id: state.copies.length ? state.copies[0].id + 1 : 1,
+      id: nextId++, // taken here, before any wait: two accounts deciding at once never share a number
       followerId: follower.id,
+      account: follower.account,
+      trader: follower.trader,
       traderTxHash: swap.txHash,
       poolId: swap.poolId,
       denomIn: swap.denomIn,
@@ -79,12 +95,11 @@ export function createBrain(opts: {
       finish("skip");
     };
 
-    // The daily budget is the mirror account's and restarts at each UTC day.
-    const mirror = mirrors.get(follower.mirror)!;
+    // The daily budget is per followed trader and restarts at each UTC day.
     const day = Math.floor(at / 86_400);
-    if (days.get(mirror.id) !== day) {
-      mirror.spentTodayUqor = 0n;
-      days.set(mirror.id, day);
+    if (follower.budgetDay !== day) {
+      follower.spentTodayUqor = 0n;
+      follower.budgetDay = day;
     }
 
     // The copy is worth a fixed amount of QOR. When the trader spends another token, the copy is
@@ -101,10 +116,13 @@ export function createBrain(opts: {
     // The lag divides by the trader's output: an event that paid out nothing cannot be priced.
     if (swap.amountOut === 0n) return skip(7, "zero-output");
 
+    // A wallet user took the permission back, or it ran out: the daemon may not touch that account.
+    if (!follower.stopped && !(await hand.allowed(payer))) return skip(1, "no-permission");
+
     const [q, reserve, balance] = await Promise.all([
       hand.quote(swap.poolId, swap.denomIn, copyAmountIn),
       hand.poolReserve(swap.poolId, swap.denomIn),
-      hand.balance(follower.mirror, swap.denomIn),
+      hand.balance(payer, swap.denomIn),
     ]);
     const decision = decide({
       config: { ...policy, copySize: copyAmountIn },
@@ -113,7 +131,7 @@ export function createBrain(opts: {
         stopped: follower.stopped,
         trader: follower.trader,
         tokenInBalance: balance,
-        spentToday: mirror.spentTodayUqor,
+        spentToday: follower.spentTodayUqor,
         lastCopyAtSeconds: follower.lastCopyAtSeconds,
       },
       swap,
@@ -137,11 +155,11 @@ export function createBrain(opts: {
       txHash: swap.txHash,
     });
     follower.lastCopyAtSeconds = at;
-    mirror.spentTodayUqor += policy.copySize + hand.maxFeeUqor();
+    follower.spentTodayUqor += policy.copySize + hand.maxFeeUqor();
 
     const request: CopyRequest = { poolId: swap.poolId, denomIn: swap.denomIn, copyAmountIn, denomOut: swap.denomOut, minOut: decision.minOut };
     try {
-      record.txHash = await hand.copy(follower.mirror, request, record.receiptNote);
+      record.txHash = await hand.copy(payer, request, record.receiptNote);
       record.copyAmountOut = await hand.swappedOut(record.txHash);
       if (record.copyAmountOut === null) {
         record.status = "failed";
@@ -157,18 +175,22 @@ export function createBrain(opts: {
   }
 
   return {
-    /** Records the swap in the index and, if a follower copies that trader, acts on it. */
+    /** Records the swap in the index and, for every account that copies that trader, acts on it. */
     onSwap(swap: AmmSwap): void {
       rememberSwap(state, swap);
-      const follower = state.followers.find((f) => f.trader === swap.sender);
-      if (!follower) return;
-      queues.set(
-        follower.mirror,
-        (queues.get(follower.mirror) ?? Promise.resolve())
-          .then(() => run(follower, swap))
-          // A crash must leave a trace: its record was never written.
-          .catch((e: unknown) => console.error(`copy of ${swap.txHash} for ${follower.id} crashed: ${String(e instanceof Error ? e.message : e).replace(/[^\x20-\x7E]/g, "?").slice(0, 300)}`)),
-      );
+      for (const follower of state.followers) {
+        // Only what the trader does after the follow counts. The eye replays the latest page of
+        // swaps when it starts and when it falls back to polling: those are history, not signals.
+        if (follower.trader !== swap.sender || swap.height <= follower.sinceHeight) continue;
+        const queue = follower.mirror ?? RELAYER_QUEUE;
+        queues.set(
+          queue,
+          (queues.get(queue) ?? Promise.resolve())
+            .then(() => run(follower, swap))
+            // A crash must leave a trace: its record was never written.
+            .catch((e: unknown) => console.error(`copy of ${swap.txHash} for ${follower.id} crashed: ${String(e instanceof Error ? e.message : e).replace(/[^\x20-\x7E]/g, "?").slice(0, 300)}`)),
+        );
+      }
     },
     /** Waits for the copies in flight, for tests and shutdown. */
     async idle(): Promise<void> {
@@ -177,7 +199,7 @@ export function createBrain(opts: {
     /** One last receipt when the follower is stopped; nothing until it is started again. */
     async stopReceipt(follower: Follower): Promise<string | null> {
       if (!opts.journal || stopReceipts.has(follower.id)) return null;
-      const txHash = await hand.receipt(follower.mirror, `qc|stop|${follower.trader}`);
+      const txHash = await hand.receipt(payerOf(follower), `qc|stop|${follower.trader}`);
       stopReceipts.set(follower.id, txHash);
       return txHash;
     },

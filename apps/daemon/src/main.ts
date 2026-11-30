@@ -1,10 +1,13 @@
 // QoreCopy daemon: eye, brain, hand, index and API. Testnet. Deterministic.
 //   node --env-file=.env.local apps/daemon/src/main.ts
 import { buildLeaders, swapsInTxs, type RpcTransaction } from "@qorecopy/core";
+import { verifyMessageWithChain } from "@qorechain/qoresign/network";
 import { createApp } from "./api/app.ts";
 import { serveApi } from "./api/server.ts";
+import { createAuth } from "./auth.ts";
 import { createBrain } from "./brain.ts";
 import { loadConfig } from "./config.ts";
+import { SWAP_TYPE_URL, forWallet, grantMsg, grantsTo, revokeMsg } from "./delegate.ts";
 import { net, useNetwork } from "./hand.ts";
 import { createRealHand } from "./real-hand.ts";
 import { createState, emit, readFollows, rememberSwap, writeFollows } from "./state.ts";
@@ -18,6 +21,8 @@ const INDEX_POLL_MS = 10_000;
 const STOP_POLL_MS = 1_000;
 const STOP_RETRY_MS = 60_000;
 const HISTORY_PAGES = 30;
+/** How long a user's swap permission lasts when they give it from the dashboard. They can take it back sooner. */
+const PERMISSION_DAYS = 30;
 
 async function getJson(url: string, body?: unknown): Promise<unknown> {
   const r = await fetch(url, body === undefined ? undefined : {
@@ -45,10 +50,30 @@ async function main(): Promise<void> {
   useNetwork(config.network);
   const tokenName = (denom: string) => config.policy.tokens[denom]?.name ?? "T:" + denom.slice(-6);
   const hand = await createRealHand(config.mirrors, config.journal);
+  // The height the daemon starts at: only later swaps are copied, never the ones it finds already on chain.
+  const latest = (await getJson(`${net.rest}/cosmos/base/tendermint/v1beta1/blocks/latest`)) as { block?: { header?: { height?: string } } };
+  const startHeight = BigInt(latest.block?.header?.height ?? 0);
+  if (startHeight === 0n) throw new Error("the chain did not give its height: not starting, an unknown height would let old swaps be copied");
   const state = createState(
     await Promise.all(config.mirrors.map(async (id) => ({ id, account: await hand.address(id) }))),
-    ((await readFollows(FOLLOWS_FILE)) ?? config.examples).map((f) => ({ ...f, level: "B" as const })),
+    ((await readFollows(FOLLOWS_FILE, config.mirrors)) ?? config.examples).map((f) => ({ ...f, level: "B" as const })),
+    startHeight,
   );
+  state.blockHeight = Number(startHeight);
+
+  // Wallet sign-in: the signature is checked against the keys the chain holds for that address.
+  const insecure = process.env.QORECOPY_INSECURE_LOGIN === "1";
+  if (insecure) console.error("QORECOPY_INSECURE_LOGIN=1: sign-in accepts ANY signature. For local development only.");
+  const auth = createAuth({
+    chainId: config.network.chainId,
+    verify: async ({ address, message, signature }) => {
+      if (insecure) return true;
+      await verifyMessageWithChain({ rest: net.rest, chainId: config.network.chainId, signer: address, data: message, signature: signature as never });
+      return true;
+    },
+  });
+  const relayer = await hand.relayer();
+  if (!relayer) console.error("no RELAYER_MNEMONIC: wallet users cannot follow, only the mirror accounts copy");
   serveApi(
     createApp({
       state,
@@ -57,6 +82,20 @@ async function main(): Promise<void> {
       dailyCap: config.policy.dailyCap,
       labFile: LAB_FILE,
       saveFollows: (followers) => writeFollows(FOLLOWS_FILE, followers),
+      auth,
+      chainId: config.network.chainId,
+      tradersPerUser: config.tradersPerUser,
+      delegation: relayer
+        ? {
+            relayer,
+            grant: async (user) =>
+              (await grantsTo(net.rest, user, relayer)).find((g) => g.msg === SWAP_TYPE_URL && (g.expiration === null || Date.parse(g.expiration) > Date.now())) ?? null,
+            messages: (user) => ({
+              grant: forWallet(grantMsg(user, relayer, Math.floor(Date.now() / 1000) + PERMISSION_DAYS * 86_400)),
+              revoke: forWallet(revokeMsg(user, relayer)),
+            }),
+          }
+        : undefined,
     }),
     config.api.port,
   );

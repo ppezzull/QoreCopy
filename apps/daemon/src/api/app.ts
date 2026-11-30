@@ -1,10 +1,13 @@
 // The daemon's HTTP API: pure Hono construction, no server attached. Tests use app.request.
 import { Hono } from "hono";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { streamSSE } from "hono/streaming";
 import { readFile } from "node:fs/promises";
 import type { AmmSwap, Leader } from "@qorecopy/core";
+import type { Auth } from "../auth.ts";
+import type { GrantView } from "../delegate.ts";
 import {
+  newFollower,
   subscribe,
   type CopyRecord,
   type DaemonState,
@@ -17,12 +20,33 @@ export interface ApiContext {
   /** Exact token required in X-QoreCopy-Token for the POST endpoints. */
   token: string;
   tokenName: (denom: string) => string;
-  /** The daily cap of each mirror account, in uqor: the policy's dailyCap. */
+  /** The daily cap of each followed trader, in uqor: the policy's dailyCap. */
   dailyCap: bigint;
+  /** Wallet sign-in. Absent: nobody can sign in, and only the mirror accounts copy. */
+  auth?: Auth;
+  /** The chain the wallet must be on, for example "qorechain-diana". */
+  chainId?: string;
+  /** How many traders one account may follow at a time. Default 2. */
+  tradersPerUser?: number;
+  /** How wallet users let the daemon swap for them. Absent: the daemon has no relayer, so they cannot follow. */
+  delegation?: {
+    /** The relayer's address: the only account a user gives the swap permission to. */
+    relayer: string;
+    /** The user's permission as the chain holds it now, or null. */
+    grant(user: string): Promise<GrantView | null>;
+    /** What the user signs in the wallet to give the permission, and to take it back. */
+    messages(user: string): { grant: WalletMessage; revoke: WalletMessage };
+  };
   /** The file scripts/lab.ts writes with the lab results: LabRun[], as JSON. */
   labFile: string;
   /** Saves the followed pairs, before the daemon keeps a change. Absent in tests and in the lab. */
   saveFollows?: (followers: Follower[]) => Promise<void>;
+}
+
+/** A message as a wallet takes it from a page: its type and its protobuf bytes in base64. */
+export interface WalletMessage {
+  typeUrl: string;
+  value: string;
 }
 
 /** A trader to follow: an account address of the chain. */
@@ -35,7 +59,23 @@ export interface HealthView {
 }
 
 export interface LeaderView extends Leader {
+  /** Followed by whoever asks: the signed-in user, or a mirror account when nobody is signed in. */
   followed: boolean;
+  /** How many accounts copy this trader, all users together. */
+  copiers: number;
+}
+
+/** The signed-in user: who they are, what they follow, and whether the daemon may swap for them. */
+export interface MeView {
+  address: string;
+  chainId: string;
+  /** How many traders this account may follow at a time. */
+  limit: number;
+  relayer: string | null;
+  /** The swap permission on chain: null when there is none or it ran out. */
+  permission: { expiresAt: string | null } | null;
+  messages: { grant: WalletMessage; revoke: WalletMessage } | null;
+  follows: FollowerView[];
 }
 
 export interface SwapView {
@@ -56,8 +96,9 @@ export interface SwapView {
 export interface FollowerView {
   id: string;
   trader: string;
-  /** The mirror account's name, for example "follower-1"; `account` is its address. */
-  mirror: string;
+  /** The mirror account's name, for example "follower-1", or null for a wallet user. */
+  mirror: string | null;
+  /** The paying account: the mirror account's address, or the user's own wallet. */
   account: string;
   level: Follower["level"];
   stopped: boolean;
@@ -72,6 +113,9 @@ export interface FollowerView {
 export interface CopyView {
   id: number;
   followerId: string;
+  /** The paying account and the trader copied. */
+  account: string;
+  trader: string;
   traderTxHash: string;
   poolId: number;
   tokenIn: string;
@@ -117,18 +161,19 @@ export const swapView = (s: AmmSwap, tokenName: (denom: string) => string): Swap
   tokenOut: tokenName(s.denomOut),
 });
 
-export const followerView = (f: Follower, state: DaemonState, dailyCap: bigint): FollowerView => {
-  const mirror = state.mirrors.find((m) => m.id === f.mirror)!;
+export const followerView = (f: Follower, _state: DaemonState, dailyCap: bigint, nowSeconds = Math.floor(Date.now() / 1000)): FollowerView => {
+  // The budget restarts with the UTC day, also when no swap came to restart it.
+  const spent = f.budgetDay === Math.floor(nowSeconds / 86_400) ? f.spentTodayUqor : 0n;
   return {
     id: f.id,
     trader: f.trader,
     mirror: f.mirror,
-    account: mirror.account,
+    account: f.account,
     level: f.level,
     stopped: f.stopped,
     budgetDailyUqor: dailyCap.toString(),
-    spentTodayUqor: mirror.spentTodayUqor.toString(),
-    remainingTodayUqor: (dailyCap - mirror.spentTodayUqor).toString(),
+    spentTodayUqor: spent.toString(),
+    remainingTodayUqor: (dailyCap - spent).toString(),
     copies: f.copies,
     skipped: f.skipped,
     lastCopyAt: isoOrNull(f.lastCopyAtSeconds),
@@ -138,6 +183,8 @@ export const followerView = (f: Follower, state: DaemonState, dailyCap: bigint):
 export const copyView = (c: CopyRecord, tokenName: (denom: string) => string): CopyView => ({
   id: c.id,
   followerId: c.followerId,
+  account: c.account,
+  trader: c.trader,
   traderTxHash: c.traderTxHash,
   poolId: c.poolId,
   tokenIn: tokenName(c.denomIn),
@@ -170,7 +217,12 @@ const localOrigin = (origin: string) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+
 
 export function createApp(ctx: ApiContext): Hono {
   const { state, token, tokenName, dailyCap } = ctx;
+  const limit = ctx.tradersPerUser ?? 2;
   const app = new Hono();
+
+  /** The signed-in wallet behind this request, or null. */
+  const who = (c: Context): string | null => ctx.auth?.who(c.req.header("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]) ?? null;
+  const mine = (address: string) => state.followers.filter((f) => f.mirror === null && f.account === address);
 
   const health = (): HealthView => ({ blockHeight: state.blockHeight, watching: state.watching, level: state.level });
 
@@ -189,8 +241,11 @@ export function createApp(ctx: ApiContext): Hono {
   app.get("/health", (c) => c.json(health()));
 
   app.get("/leaders", (c) => {
-    const followed = new Set(state.followers.map((f) => f.trader));
-    return c.json({ leaders: state.leaders.map((l): LeaderView => ({ ...l, followed: followed.has(l.addr) })) });
+    const me = who(c);
+    const followed = new Set((me ? mine(me) : state.followers.filter((f) => f.mirror !== null)).map((f) => f.trader));
+    const copiers = new Map<string, number>();
+    for (const f of state.followers) copiers.set(f.trader, (copiers.get(f.trader) ?? 0) + 1);
+    return c.json({ leaders: state.leaders.map((l): LeaderView => ({ ...l, followed: followed.has(l.addr), copiers: copiers.get(l.addr) ?? 0 })) });
   });
 
   app.get("/leaders/:address/swaps", (c) => {
@@ -211,28 +266,134 @@ export function createApp(ctx: ApiContext): Hono {
       return false;
     }
   };
+  // One change to the followed list at a time: each one checks, saves and applies on the list
+  // the one before it left, so two requests at once cannot lose a pair or follow a trader twice.
+  let changing: Promise<unknown> = Promise.resolve();
+  const oneAtATime = <T>(change: () => Promise<T>): Promise<T> => {
+    const next = changing.then(change, change);
+    changing = next.catch(() => undefined);
+    return next;
+  };
+  const add = async (pair: { mirror: string | null; account: string; trader: string }): Promise<Follower | null> => {
+    const follower = newFollower(pair, state.level, BigInt(state.blockHeight));
+    if (!(await save([...state.followers, follower]))) return null;
+    state.followers.push(follower);
+    return follower;
+  };
+  const remove = async (follower: Follower): Promise<boolean> => {
+    const rest = state.followers.filter((f) => f !== follower);
+    if (!(await save(rest))) return false;
+    state.followers = rest;
+    return true;
+  };
 
+  // The mirror accounts, for whoever runs the daemon: behind the token.
   app.post("/follows", requireToken, async (c) => {
     const { trader } = (await c.req.json().catch(() => ({}))) as { trader?: unknown };
     if (typeof trader !== "string" || !TRADER_ADDRESS.test(trader)) return c.json({ error: "bad-trader" }, 400);
-    if (state.followers.some((f) => f.trader === trader)) return c.json({ error: "already-followed" }, 409);
-    // A trader is followed once. The pair goes to the mirror account with the fewest traders.
-    const load = (id: string) => state.followers.filter((f) => f.mirror === id).length;
-    const mirror = state.mirrors.toSorted((a, b) => load(a.id) - load(b.id))[0];
-    if (!mirror) return c.json({ error: "no-mirror-account" }, 503);
-    const follower: Follower = { id: trader, mirror: mirror.id, trader, stopped: false, level: state.level, copies: 0, skipped: 0, lastCopyAtSeconds: null };
-    if (!(await save([...state.followers, follower]))) return c.json({ error: "not-saved" }, 500);
-    state.followers.push(follower);
-    return c.json({ follower: followerView(follower, state, dailyCap) }, 201);
+    return oneAtATime(async () => {
+      if (state.followers.some((f) => f.mirror !== null && f.trader === trader)) return c.json({ error: "already-followed" }, 409);
+      // A trader is followed once per mirror set. The pair goes to the mirror account with the fewest traders.
+      const load = (id: string) => state.followers.filter((f) => f.mirror === id).length;
+      const mirror = state.mirrors.toSorted((a, b) => load(a.id) - load(b.id))[0];
+      if (!mirror) return c.json({ error: "no-mirror-account" }, 503);
+      if (load(mirror.id) >= limit) return c.json({ error: "limit-reached", limit }, 409);
+      const follower = await add({ mirror: mirror.id, account: mirror.account, trader });
+      if (!follower) return c.json({ error: "not-saved" }, 500);
+      return c.json({ follower: followerView(follower, state, dailyCap) }, 201);
+    });
   });
 
-  app.delete("/follows/:id", requireToken, async (c) => {
-    const rest = state.followers.filter((f) => f.id !== c.req.param("id"));
-    if (rest.length === state.followers.length) return c.json({ error: "not-found" }, 404);
-    if (!(await save(rest))) return c.json({ error: "not-saved" }, 500);
-    state.followers = rest;
-    return c.json({ followers: rest.map((f) => followerView(f, state, dailyCap)) });
+  app.delete("/follows/:id", requireToken, (c) =>
+    oneAtATime(async () => {
+      const follower = state.followers.find((f) => f.id === c.req.param("id"));
+      if (!follower) return c.json({ error: "not-found" }, 404);
+      if (!(await remove(follower))) return c.json({ error: "not-saved" }, 500);
+      return c.json({ followers: state.followers.map((f) => followerView(f, state, dailyCap)) });
+    }),
+  );
+
+  // Sign-in with a wallet: a one-time message, signed in the wallet, checked here.
+  app.post("/auth/challenge", async (c) => {
+    if (!ctx.auth) return c.json({ error: "sign-in-off" }, 503);
+    const { address } = (await c.req.json().catch(() => ({}))) as { address?: unknown };
+    if (typeof address !== "string" || !TRADER_ADDRESS.test(address)) return c.json({ error: "bad-address" }, 400);
+    return c.json({ message: ctx.auth.challenge(address), chainId: ctx.chainId ?? "" });
   });
+
+  app.post("/auth/session", async (c) => {
+    if (!ctx.auth) return c.json({ error: "sign-in-off" }, 503);
+    const { address, signature } = (await c.req.json().catch(() => ({}))) as { address?: unknown; signature?: unknown };
+    if (typeof address !== "string" || !TRADER_ADDRESS.test(address) || signature === undefined) return c.json({ error: "bad-request" }, 400);
+    const session = await ctx.auth.open(address, signature);
+    if (!session) return c.json({ error: "bad-signature" }, 401);
+    return c.json({ token: session.token, address, expiresAt: isoOrNull(session.expiresAtSeconds) }, 201);
+  });
+
+  app.delete("/auth/session", (c) => {
+    const token = c.req.header("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+    if (token) ctx.auth?.close(token);
+    return c.json({ ok: true });
+  });
+
+  const meView = async (address: string): Promise<MeView> => {
+    const grant = (await ctx.delegation?.grant(address).catch(() => null)) ?? null;
+    return {
+      address,
+      chainId: ctx.chainId ?? "",
+      limit,
+      relayer: ctx.delegation?.relayer ?? null,
+      permission: grant ? { expiresAt: grant.expiration } : null,
+      messages: ctx.delegation?.messages(address) ?? null,
+      follows: mine(address).map((f) => followerView(f, state, dailyCap)),
+    };
+  };
+
+  app.get("/me", async (c) => {
+    const me = who(c);
+    if (!me) return c.json({ error: "signed-out" }, 401);
+    return c.json(await meView(me));
+  });
+
+  // What the signed-in user follows. The account that pays is the user's own wallet.
+  app.post("/me/follows", async (c) => {
+    const me = who(c);
+    if (!me) return c.json({ error: "signed-out" }, 401);
+    if (!ctx.delegation) return c.json({ error: "no-relayer" }, 503);
+    const { trader } = (await c.req.json().catch(() => ({}))) as { trader?: unknown };
+    if (typeof trader !== "string" || !TRADER_ADDRESS.test(trader)) return c.json({ error: "bad-trader" }, 400);
+    if (trader === me) return c.json({ error: "own-address" }, 400);
+    return oneAtATime(async () => {
+      const follows = mine(me);
+      if (follows.some((f) => f.trader === trader)) return c.json({ error: "already-followed" }, 409);
+      if (follows.length >= limit) return c.json({ error: "limit-reached", limit }, 409);
+      const follower = await add({ mirror: null, account: me, trader });
+      if (!follower) return c.json({ error: "not-saved" }, 500);
+      return c.json({ follower: followerView(follower, state, dailyCap) }, 201);
+    });
+  });
+
+  app.delete("/me/follows/:trader", (c) => {
+    const me = who(c);
+    if (!me) return c.json({ error: "signed-out" }, 401);
+    return oneAtATime(async () => {
+      const follower = mine(me).find((f) => f.trader === c.req.param("trader"));
+      if (!follower) return c.json({ error: "not-found" }, 404);
+      if (!(await remove(follower))) return c.json({ error: "not-saved" }, 500);
+      return c.json({ follows: mine(me).map((f) => followerView(f, state, dailyCap)) });
+    });
+  });
+
+  const setMine = (stopped: boolean): MiddlewareHandler => async (c) => {
+    const me = who(c);
+    if (!me) return c.json({ error: "signed-out" }, 401);
+    const follower = mine(me).find((f) => f.trader === c.req.param("trader"));
+    if (!follower) return c.json({ error: "not-found" }, 404);
+    follower.stopped = stopped;
+    return c.json({ follower: followerView(follower, state, dailyCap) });
+  };
+  app.post("/me/follows/:trader/stop", setMine(true));
+  app.post("/me/follows/:trader/start", setMine(false));
 
   const setStopped = (stopped: boolean): MiddlewareHandler => async (c) => {
     const follower = state.followers.find((f) => f.id === c.req.param("id"));
