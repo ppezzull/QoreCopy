@@ -1,0 +1,180 @@
+import { RULES } from "@/lib/rules";
+
+export const metadata = {
+  title: "How QoreCopy works",
+};
+
+function Box({ tone = "", children }: { tone?: string; children: React.ReactNode }) {
+  return (
+    <div className={`panel px-3 py-2 text-sm ${tone}`}>{children}</div>
+  );
+}
+
+function Arrow({ label }: { label?: string }) {
+  return (
+    <div className="flex flex-col items-center text-fog text-xs" aria-hidden="true">
+      <span>↓</span>
+      {label && <span className="mt-0.5">{label}</span>}
+    </div>
+  );
+}
+
+export default function HowPage() {
+  return (
+    <div className="space-y-12 max-w-3xl">
+      <header>
+        <h1 className="font-display text-3xl">How QoreCopy works</h1>
+      </header>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-xl">The problem</h2>
+        <p>
+          Skilled traders work the native AMM of QoreChain around the clock. Following them by hand is
+          hopeless: bursts of swaps land seconds apart, and every manual copy pays gas, slippage, and your
+          own hesitation. QoreCopy turns one choice, "follow this trader", into a deterministic daemon that
+          watches the chain and mirrors each qualifying swap on your funds, within limits you set.
+        </p>
+        <p>
+          The core promise is honesty about cost: every copy records, in the same transaction, a receipt on
+          the Native registry, and the dashboard measures the lag cost of each copy in basis points against
+          the trader's own price.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-xl">Six steps</h2>
+        <ol className="space-y-2 list-decimal list-inside text-chalk">
+          <li>
+            The Eye subscribes to the node's transaction events and keeps only swaps signed by followed
+            traders; if the websocket drops it falls back to polling every 10 seconds.
+          </li>
+          <li>
+            Each swap event goes to the Brain: eight deterministic rules, no model, no memo reading. The
+            first failing rule skips the copy and logs it.
+          </li>
+          <li>
+            The rules check the follow list, allowed pools, 60 second pacing, pool impact, token balance,
+            the daily budget, a fresh quote, and the slippage tolerance.
+          </li>
+          <li>
+            The Hand sends a <span className="data">MsgSwapExactIn</span> with a fixed copy size and a
+            minimum out taken from the quote minus tolerance.
+          </li>
+          <li>
+            The same transaction carries a second message that calls the QoreCopyJournal contract, writing
+            the receipt to the Native registry. Cosmos transactions are atomic over their messages: if the
+            receipt cannot be written, the swap is cancelled.
+          </li>
+          <li>
+            The Index rebuilds history from the chain into memory and serves it over HTTP; this dashboard
+            reads that API and updates from its event stream.
+          </li>
+        </ol>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-xl">Architecture</h2>
+        <div className="panel p-6 flex flex-col items-center gap-1">
+          <div className="flex flex-col items-center">
+            <Box>Trader swaps on a native AMM pool</Box>
+            <Arrow label="amm_swap event" />
+            <Box>The Eye: chain watcher, polling fallback</Box>
+            <Arrow label="event" />
+            <Box>The Brain: 8 rules, deterministic code</Box>
+          </div>
+          <div className="grid md:grid-cols-2 gap-6 w-full mt-2">
+            <div className="flex flex-col items-center">
+              <Arrow label="outside the rules" />
+              <Box tone="text-rust">Logged as skipped, with rule and reason</Box>
+            </div>
+            <div className="flex flex-col items-center">
+              <Arrow label="inside the rules" />
+              <Box>The Hand: fixed size, min out from quote</Box>
+              <Arrow label="one Cosmos transaction, two messages" />
+              <Box>
+                MsgSwapExactIn + MsgCrossVMCall to QoreCopyJournal
+              </Box>
+              <Arrow label="atomic: both or neither" />
+              <Box tone="text-mint">Pool swap done, receipt on the Native registry</Box>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-col items-center w-full">
+            <Arrow label="chain events feed history" />
+            <Box>The Index: in-memory stats, HTTP API</Box>
+            <Arrow label="JSON + SSE" />
+            <Box tone="text-gold">This dashboard, plus the Stop button</Box>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-xl">The eight rules</h2>
+        <table className="tables w-full">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Rule</th>
+              <th scope="col">What it protects</th>
+            </tr>
+          </thead>
+          <tbody>
+            {RULES.map((r) => (
+              <tr key={r.n}>
+                <td className="data">{r.n}</td>
+                <td>{r.name}</td>
+                <td className="text-fog">{r.why}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-xl">What the chain enforces vs what our code enforces</h2>
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="panel p-4">
+            <h3 className="text-mint font-display mb-2">Enforced by the chain</h3>
+            <ul className="list-disc list-inside space-y-1 text-sm">
+              <li>A single swap cannot move a pool price by more than 5%.</li>
+              <li>The two messages are atomic: receipt fails, swap reverts.</li>
+              <li>The journal contract accepts only printable notes of 1 to 140 characters, no quotes, no backslashes.</li>
+              <li>Only allowlisted targets can be called through the cross-VM bridge.</li>
+            </ul>
+          </div>
+          <div className="panel p-4">
+            <h3 className="text-gold font-display mb-2">Enforced by our code only</h3>
+            <ul className="list-disc list-inside space-y-1 text-sm">
+              <li>The follow list and the allowed pools (2, 4, 6, 7).</li>
+              <li>The 60 second pacing and the 1% pool impact rule.</li>
+              <li>The fixed copy size and the 30 QOR daily budget.</li>
+              <li>The 2% impact ceiling and the 1% slippage tolerance, both tighter than the chain's.</li>
+              <li>Stopping a follower, which the daemon decides, not the chain.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-xl">Limits, honestly</h2>
+        <ul className="list-disc list-inside space-y-1 text-sm text-fog">
+          <li>
+            Level B by default: the daemon holds the key of a separately funded mirror account. The daily
+            budget is the real limit by construction, because the account only holds that much.
+          </li>
+          <li>
+            Level A, where an agent key signs through a relayer, is still unverified on the live network.
+          </li>
+          <li>
+            No database: the index lives in memory and is rebuilt from the chain at startup. History older
+            than the query window is not shown.
+          </li>
+          <li>Decimals for QWAKK and Quantum Cat still need to be read from their contracts.</li>
+          <li>
+            Lag cost is measured against the trader's execution price within the same block window; on
+            fast pools part of it is inherent to copying, not a bug.
+          </li>
+        </ul>
+      </section>
+    </div>
+  );
+}

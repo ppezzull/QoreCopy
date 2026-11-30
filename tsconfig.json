@@ -15,7 +15,8 @@
     "packages/*/src",
     "packages/*/test",
     "apps/daemon/src",
-    "apps/daemon/test"
+    "apps/daemon/test",
+    "scripts"
   ],
   "exclude": [
     "packages/scaffold",

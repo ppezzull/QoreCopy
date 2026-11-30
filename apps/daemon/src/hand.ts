@@ -1,0 +1,178 @@
+// The Mano: builds, signs (hybrid) and sends the replica transactions. Testnet only.
+// Keys come from the environment (.env.local on the machine that runs the daemon) and are never logged.
+import { StargateClient } from "@cosmjs/stargate";
+import {
+  type EncodeObject,
+  EthNativeSigner,
+  buildRegisterPqcKeyMsg,
+  deriveUnifiedAccount,
+  fetchPqcStatus,
+  msg,
+  signProofOfPossession,
+  type UnifiedAccount,
+} from "@qorechain/sdk";
+import { encodeFunctionData, hexToBytes, parseAbi } from "viem";
+
+export const CHAIN_ID = "qorechain-diana";
+export { closeEvmWindowMsg, openEvmWindowMsg } from "@qorechain/sdk";
+export const REST = process.env.QORE_REST ?? "https://api-testnet.qore.host";
+export const RPC = process.env.QORE_RPC ?? "https://rpc-testnet.qore.host";
+/** uqor paid per gas unit. The chain's floor is 0.1. */
+const GAS_PRICE = 0.15;
+/** Gas used when simulation fails. The spike replaces this with a measured number. */
+const GAS_FALLBACK = 800_000;
+
+export async function balance(address: string, denom = "uqor"): Promise<bigint> {
+  const r = await fetch(`${REST}/cosmos/bank/v1beta1/balances/${address}`);
+  if (!r.ok) return 0n;
+  const b = ((await r.json()).balances as { denom: string; amount: string }[]).find((x) => x.denom === denom);
+  return BigInt(b?.amount ?? 0);
+}
+
+/** The account called `name` in the environment (HOUSE_MNEMONIC, FOLLOWER_1_MNEMONIC, ...). */
+export async function loadAccount(name: string): Promise<UnifiedAccount> {
+  const key = `${name.toUpperCase().replace(/-/g, "_")}_MNEMONIC`;
+  if (!process.env[key]) throw new Error(`missing ${key} in the environment: run with --env-file=.env.local`);
+  return deriveUnifiedAccount(process.env[key]!, 0);
+}
+
+/** account number and sequence over REST; zero for an account the chain has not seen yet. */
+async function sequence(address: string): Promise<{ accountNumber: bigint; sequence: bigint }> {
+  const r = await fetch(`${REST}/cosmos/auth/v1beta1/accounts/${address}`);
+  if (!r.ok) return { accountNumber: 0n, sequence: 0n };
+  const a = (await r.json()).account;
+  const base = a?.base_account ?? a ?? {};
+  return { accountNumber: BigInt(base.account_number ?? 0), sequence: BigInt(base.sequence ?? 0) };
+}
+
+/**
+ * Signs and broadcasts. Hybrid by default; `classical` only for the one-time ML-DSA-87 key registration.
+ * Returns the transaction hash, or throws with the chain's reason.
+ */
+export async function broadcast(acc: UnifiedAccount, messages: EncodeObject[], memo = "", mode: "hybrid" | "classical" = "hybrid"): Promise<string> {
+  const transport = await StargateClient.connect(RPC);
+  try {
+    const req = { chainId: CHAIN_ID, ...(await sequence(acc.cosmos)), memo, messages };
+    const signer = new EthNativeSigner(acc, { signMode: mode, rest: REST });
+    // The network switches the hybrid sign-bytes form from v1 to v2 at its own upgrade height.
+    const signBytesVersion = mode === "hybrid" ? await signer.resolveSignBytesVersion(CHAIN_ID) : undefined;
+    const fee = (gasLimit: number) => ({ amount: [{ denom: "uqor", amount: String(Math.ceil(gasLimit * GAS_PRICE)) }], gas: String(gasLimit) });
+    let gasLimit = GAS_FALLBACK;
+    try {
+      const probe = signer.sign({ ...req, signBytesVersion, fee: fee(GAS_FALLBACK) });
+      const sim = await fetch(`${REST}/cosmos/tx/v1beta1/simulate`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tx_bytes: Buffer.from(probe.txRawBytes).toString("base64") }),
+      });
+      const used = (await sim.json())?.gas_info?.gas_used;
+      if (sim.ok && used) gasLimit = Math.ceil(Number(used) * 1.3);
+    } catch {
+      // keep the fallback
+    }
+    let res: Awaited<ReturnType<typeof signer.signAndBroadcast>>;
+    try {
+      res = await signer.signAndBroadcast(transport, { ...req, fee: fee(gasLimit) });
+    } catch (e) {
+      // Refused before a block. The log can carry raw address bytes: keep it printable.
+      const err = e as { code?: number; codespace?: string; log?: string };
+      throw new Error(`refused, code ${err.code ?? "?"} (${err.codespace ?? "?"}): ${(err.log ?? String(e)).replace(/[^\x20-\x7E]/g, "?").slice(0, 400)}`);
+    }
+    if (res.code !== 0) throw new Error(`code ${res.code}: ${(res.rawLog ?? "").replace(/[^\x20-\x7E]/g, "?").slice(0, 400)}`);
+    return res.transactionHash;
+  } finally {
+    transport.disconnect();
+  }
+}
+
+export interface TxRecord {
+  code: number;
+  height: number;
+  gasUsed: bigint;
+  events: { type: string; attributes: Record<string, string> }[];
+}
+
+/** The chain's own record of a transaction: code, gas, events. Null until it is in a block. */
+export async function txEvents(hash: string): Promise<TxRecord | null> {
+  const r = await fetch(`${REST}/cosmos/tx/v1beta1/txs/${hash}`);
+  if (!r.ok) return null;
+  const t = (await r.json()).tx_response;
+  const events: { type: string; attributes: { key: string; value: string }[] }[] = t.events ?? [];
+  return {
+    code: t.code,
+    height: Number(t.height),
+    gasUsed: BigInt(t.gas_used ?? 0),
+    events: events.map((e) => ({ type: e.type, attributes: Object.fromEntries(e.attributes.map((a) => [a.key, a.value])) })),
+  };
+}
+
+/** Waits until the transaction is in a block and the REST index has it. */
+export async function waitForTx(hash: string, timeoutMs = 60_000): Promise<TxRecord> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const tx = await txEvents(hash);
+    if (tx) return tx;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw new Error(`transaction ${hash} not found after ${timeoutMs} ms`);
+}
+
+/** Registers the account's ML-DSA-87 key once. Returns the hash, or null when it was already registered. */
+export async function registerPqcKey(acc: UnifiedAccount): Promise<string | null> {
+  if ((await fetchPqcStatus({ rest: REST, address: acc.cosmos })).registered) return null;
+  const proofOfPossession = signProofOfPossession({ chainId: CHAIN_ID, account: acc.cosmos, keypair: acc.pqc });
+  return broadcast(acc, [buildRegisterPqcKeyMsg(acc.cosmos, { pqcKeypair: acc.pqc, proofOfPossession })], "register ML-DSA-87 key", "classical");
+}
+
+/** A fixed-in swap on a native AMM pool, with a minimum output. */
+export function swapMsg(acc: UnifiedAccount, poolId: number, denomIn: string, amountIn: bigint, denomOut: string, minOut: bigint): EncodeObject {
+  return msg.amm.swapExactIn({
+    sender: acc.cosmos,
+    poolId: String(poolId),
+    tokenIn: { denom: denomIn, amount: String(amountIn) },
+    denomOut,
+    minOut: String(minOut),
+  });
+}
+
+const JOURNAL_ABI = parseAbi(["function record(string note) returns (bytes)", "function recordAndRevert(string note)"]);
+
+/** A call to the journal contract from the account, executed inside this transaction. */
+export function receiptMsg(acc: UnifiedAccount, journal: `0x${string}`, note: string, fn: "record" | "recordAndRevert" = "record"): EncodeObject {
+  return {
+    typeUrl: "/qorechain.crossvm.v1.MsgCrossVMCall",
+    value: {
+      sender: acc.cosmos,
+      sourceVm: "cosmwasm", // ignored by the chain, kept for wire compatibility
+      targetVm: "evm",
+      targetContract: journal,
+      payload: hexToBytes(encodeFunctionData({ abi: JOURNAL_ABI, functionName: fn, args: [note] })),
+      funds: [],
+      async: false,
+      asyncGasLimit: "0",
+      asyncMaxFactor: "0",
+    },
+  };
+}
+
+export interface Quote {
+  amountOut: bigint;
+  fee: bigint;
+  impactBps: number;
+}
+
+export async function quote(poolId: number, denomIn: string, amountIn: bigint): Promise<Quote> {
+  const q = new URLSearchParams({ pool_id: String(poolId), denom_in: denomIn, amount_in: String(amountIn) });
+  const r = await fetch(`${REST}/qorechain/amm/v1/quote/exact_in?${q}`);
+  if (!r.ok) throw new Error(`quote failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+  const j = await r.json();
+  return { amountOut: BigInt(j.amount_out), fee: BigInt(j.fee), impactBps: j.impact_bps };
+}
+
+/** Reserves of a pool, by denom. */
+export async function poolReserves(poolId: number): Promise<Record<string, bigint>> {
+  const r = await fetch(`${REST}/qorechain/amm/v1/pools/${poolId}`);
+  if (!r.ok) throw new Error(`pool ${poolId} failed: HTTP ${r.status}`);
+  const p = await r.json();
+  return { [p.token_a]: BigInt(p.reserve_a), [p.token_b]: BigInt(p.reserve_b) };
+}
