@@ -85,6 +85,15 @@ describe("the brain", () => {
     expect(state.copies[0]).toMatchObject({ status: "skipped", rule: 1, reason: "stopped" });
   });
 
+  it("skips a trader swap that paid out nothing, instead of crashing on the lag", async () => {
+    const f = fakeHand();
+    const { state, brain } = setup(f.hand);
+    brain.onSwap(swap({ amountOut: 0n }));
+    await brain.idle();
+    expect(f.sent).toHaveLength(0);
+    expect(state.copies[0]).toMatchObject({ status: "skipped", rule: 7, reason: "zero-output" });
+  });
+
   it("records a copy the chain refuses as failed, with the reason, and keeps counting the fee", async () => {
     const f = fakeHand({ copy: async () => {
       throw new Error("code 13: min out not reached");

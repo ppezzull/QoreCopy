@@ -27,7 +27,6 @@ export interface CopyRequest {
 }
 
 const MAX_RECORDS = 500;
-const noOutput = (e: unknown) => void 0;
 
 export function createBrain(opts: {
   state: DaemonState;
@@ -94,6 +93,9 @@ export function createBrain(opts: {
       copyAmountIn = (policy.copySize * swap.amountIn) / swap.amountOut;
     }
 
+    // The lag divides by the trader's output: an event that paid out nothing cannot be priced.
+    if (swap.amountOut === 0n) return skip(7, "zero-output");
+
     const [q, reserve, balance] = await Promise.all([
       hand.quote(swap.poolId, swap.denomIn, copyAmountIn),
       hand.poolReserve(swap.poolId, swap.denomIn),
@@ -158,7 +160,13 @@ export function createBrain(opts: {
       state.swapsByTrader.set(swap.sender, history);
       const follower = state.followers.find((f) => f.trader === swap.sender);
       if (!follower) return;
-      queues.set(follower.id, (queues.get(follower.id) ?? Promise.resolve()).then(() => run(follower, swap)).catch(noOutput));
+      queues.set(
+        follower.id,
+        (queues.get(follower.id) ?? Promise.resolve())
+          .then(() => run(follower, swap))
+          // A crash must leave a trace: its record was never written.
+          .catch((e: unknown) => console.error(`copy of ${swap.txHash} for ${follower.id} crashed: ${String(e instanceof Error ? e.message : e).replace(/[^\x20-\x7E]/g, "?").slice(0, 300)}`)),
+      );
     },
     /** Waits for the copies in flight, for tests and shutdown. */
     async idle(): Promise<void> {

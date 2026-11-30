@@ -168,7 +168,8 @@ export function createApp(ctx: ApiContext): Hono {
   });
 
   const requireToken: MiddlewareHandler = async (c, next) => {
-    if (c.req.header("X-QoreCopy-Token") !== token) return c.json({ error: "unauthorized" }, 401);
+    // No token configured: nobody may write. An empty string would match an empty header.
+    if (!token || c.req.header("X-QoreCopy-Token") !== token) return c.json({ error: "unauthorized" }, 401);
     await next();
   };
 

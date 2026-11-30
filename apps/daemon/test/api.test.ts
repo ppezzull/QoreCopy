@@ -246,6 +246,15 @@ describe("POST /followers/:id/stop and /start", () => {
     expect(state.followers[0].stopped).toBe(false);
   });
 
+  it("rejects everyone when no token is configured, an empty header included", async () => {
+    const state = makeState();
+    const app = createApp({ state, token: "", tokenName, labFile });
+    const stop = { method: "POST" } as const;
+    expect((await app.request("/followers/follower-1/stop", stop)).status).toBe(401);
+    expect((await app.request("/followers/follower-1/stop", { ...stop, headers: { "X-QoreCopy-Token": "" } })).status).toBe(401);
+    expect(state.followers[0].stopped).toBe(false);
+  });
+
   it("stops and restarts with the right token, returning the follower", async () => {
     const state = makeState();
     const app = createApp({ state, token: TOKEN, tokenName, labFile });
