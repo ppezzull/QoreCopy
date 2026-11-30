@@ -360,6 +360,9 @@ describe("GET /lab/runs/:id", () => {
     expect((await (await app.request("/lab/runs/attack-2")).json()).run.outcome).toBe("unexpected");
     await rm(labFile);
     expect(await (await app.request("/lab/runs/attack-1")).json()).toEqual({ run: null });
+    // A damaged file is no run, not a 500.
+    await writeFile(labFile, "[{broken");
+    expect(await (await app.request("/lab/runs/attack-1")).json()).toEqual({ run: null });
   });
 });
 

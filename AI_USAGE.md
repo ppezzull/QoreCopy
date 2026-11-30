@@ -1,0 +1,86 @@
+# AI_USAGE
+
+Last updated: 2026-11-30. Work in progress: spike steps A, B and C have no on chain result yet (marked `TODO(spike ...)` below) and the submission is due 2026-12-02, 23:59 UTC. This document is updated as work proceeds. An agent session wrote it from the project docs, the git history and two session handoff notes.
+
+## Setup
+
+The project is built with Claude Code in named sessions on the owner's Mac:
+
+- `pezbrain`: research and planning. Read the owner's notes, wrote the internal plan in `docs/internal/01-piano.md` through `07-riferimenti.md`, then handed over.
+- `qorecopy`: all the code so far. Every commit in this repository is from this one session.
+
+The sources do not name the model versions behind these sessions, so this document does not either.
+
+Tooling: three MCP servers configured in `.mcp.json` (`@qorechain/mcp` for chain reads and simulation, `chrome-devtools` against a debug Chrome on port 9225, `next-devtools` for the web app), an inter-session message bus between sessions, and parallel read-only subagents for research. The scaffold `create-qorechain-dapp@0.14.0` and the official workshop code are third party sources used as inputs, credited in the README.
+
+## The hard rule: no model in the daemon
+
+The daemon copies trades with a user's funds, inside limits the user chose. Its inputs from a public chain (memos, token names, event data) are untrusted, and a prompt injected through a memo must not change what the daemon does. So the policy is pure deterministic code (`packages/core/src/policy.ts`), tested with unit tests, and no language model runs anywhere in the daemon's decision path. The agents wrote that code; none of them runs inside the daemon.
+
+## Workflow
+
+- Plan first, with a verifiable goal and acceptance criteria per step, before any code.
+- Spike before building: `docs/internal/03-spike.md` lists what must be proven on chain before the architecture is trusted.
+- Planning and building were separate sessions with a written handoff. One session owns the code: tests, fixes and refactoring that share context run in line, never in parallel agents.
+- Handoff files when the context grew too long: `pezbrain` handed over on 2026-11-30 at 06:18 CET; `qorecopy` wrote its own handoff the same morning at 07:00 CET, at about 239,000 tokens of context.
+- Subagents for work that is independent and reads a lot: research, and later one agent per public document and one for the evidence script, each on its own file. Their output is not verified until the main session re-checks it against the source.
+- Internal docs in Italian, code and public docs in English. Nothing pushed without a request from the owner.
+
+## What the agents generated
+
+All code by the `qorecopy` session, one area per commit:
+
+| Commit | Area |
+|---|---|
+| `bea95d0` | pnpm workspace, `packages/core` with tests on the swap fixture, official scaffold imported intact |
+| `576a1e0` | testnet account generator, SDK dependencies |
+| `91037a5` | policy, trader index, `QoreCopyJournal.sol` with Foundry tests |
+| `db2487b` | daemon and web packages, daemon state contract |
+| `cd76519` | hand, eye (watcher), HTTP API, five dashboard pages, spike scripts |
+| `75b51ed` | daemon loop, real hand, config, entry point |
+| `343888f` | live watcher, spike step D measured |
+| `a45e9b4` | attack lab: five attacks against the daemon's own brain and hand |
+| `e7af080` | two fixes found on a read-through: the API token check and a crash on a zero-output swap |
+| after it | `THREAT_MODEL.md`, this document and `scripts/evidence.mjs`, each drafted by a separate subagent and then corrected by the main session |
+
+Tests as of 2026-11-30, run today on this machine: `pnpm test` passes 94 tests in 9 files, including the policy against 1,466 real AMM swaps from 2026-11-29 and the index against the same day's leader numbers. `pnpm test:contracts` passes 14 Foundry tests, including a fuzz and invariant suite that keeps the receipt counter equal to successful bridge calls over 32 runs.
+
+## What the human decided and verified
+
+Decisions recorded in the plan and the handoffs:
+
+- No local chain. The public node build has stub keepers and the full binary never started on the owner's Mac (attempts of 2026-11-29). Everything that touches the chain is tested on the public testnet only.
+- Fixed copy size of 0.5 QOR, a daily budget cap, a 60 second pause between copies of the same trader.
+- The cut order if time runs out: shrink the attack lab, shrink the dashboard, never cut the spike, the hand, the journal or the full copy loop.
+- Subagents without rationing.
+- Secrets only in `.env.local` (git ignored), no push without a request, no writes to the owner's personal notes vault.
+
+What only a human can do here:
+
+- Fund the five test accounts. The faucet is behind a dashboard login, so the owner does it by hand. As of 2026-11-30 this is still pending ("Not yet", owner's words), which is why spike steps A, B and C have no result.
+- Register each of the three team members for the hackathon (GitHub, X, QoreX on testnet).
+- Own the dashboard design and texts: the agent wrote a working baseline, two teammates take it from there.
+
+What a person has verified so far: very little, and this document does not pretend otherwise. The agent sessions ran the test suites and one live measurement (step D below). No human has confirmed any on chain result, because none exists yet. The journal contract is not deployed. Step D was measured by the `qorecopy` session, not by a person: 10 live swaps of a real trader, median 1,657 ms and maximum 1,715 ms from the block timestamp, median 4 ms and maximum 13 ms from our first sighting of the block, at 05:53 UTC on 2026-11-30 (`docs/internal/03-spike.md`).
+
+## Mistakes and limits
+
+Only what the sources support.
+
+1. **The faucet assumption was wrong.** The `qorechain` MCP server exposes a `request_faucet` tool, and the plan counted on it. That tool always answers `NOT_AVAILABLE_ON_CHAIN`; funding needs a dashboard login. Consequence: spike steps A, B and C are blocked and the five accounts sit at zero. Fix: the owner funds by hand, still pending.
+2. **The local chain never worked.** The public build ships stub keepers and the full binary did not start on the owner's Mac. Consequence: a standing rule that chain code is validated on the public testnet, and Foundry tests use mocks (`vm.etch`) that prove nothing on chain, which the repo states plainly.
+3. **Level A is unproven.** The plan assumed a linked key with an `amm` spending rule can sign a swap. The only message types observed signed by linked keys so far are `MsgExecuteEVM` and `MsgExecuteCosmos`. The spike decides; until then level B (a funded mirror account) is the fallback path. TODO(spike A): the linked key may fail to sign the swap, which would settle the project on level B.
+4. **chrome-devtools MCP friction.** Page tools need a numeric `pageId` in the arguments, screenshots only save inside the working directory, and headless Chrome hangs. Consequence: there is not a single screenshot of the dashboard yet.
+5. **next-devtools indexes other servers.** It also discovers dev servers of unrelated projects on this Mac (one on port 3005). Every call must pass QoreCopy's port explicitly or it reads the wrong app.
+6. **The message bus truncated long messages** at about 400 characters. Fix: keep messages under 350 characters or point at a file instead.
+7. **The lab attacked the wrong rule.** The first version of attack 4 (empty budget) sent two swaps back to back and expected the second to be skipped by the budget rule. The pacing rule trips first, so the attack would have proven nothing about the budget. The unit test with a fake chain caught it before it ever ran on the testnet. Fix: the attack waits out the 60 second pause.
+8. **Two bugs shipped in the first daemon and were caught only by a read-through.** With `QORECOPY_TOKEN` unset, an empty header passed the token check and any local process could stop or start a follower. A trader swap paying out nothing crashed the copy, and the error was swallowed without a record. A subagent writing `THREAT_MODEL.md` found both while reading the code, several commits after it was written. Fix in `e7af080`, with a test each.
+9. **The budget runs on an assumed fee.** It counts 0.12 QOR per copy, the maximum the gas fallback of 800,000 allows, instead of a measured fee, and the hand keeps that fallback until a real fee exists. TODO(spike B): a real swap records the actual fee paid, which tightens the budget.
+
+## How to check this
+
+- `pnpm test`: 94 tests, 9 files. `pnpm test:contracts`: 14 tests. Both green on 2026-11-30.
+- `pnpm typecheck` and `pnpm build` in `apps/web` were green at the 06:55 CET handoff.
+- The fixture behind the policy and index tests: `fixtures/amm-swaps-2026-11-29.json.gz`, 1,466 swaps, plus `fixtures/amm-leaders-2026-11-29.json`.
+- `git log --oneline`: the commits in the table above, all by the `qorecopy` session that owns the code.
+- On chain evidence does not exist yet. It will land in two places: the results table of `docs/internal/03-spike.md` (steps A to D with transaction hashes) and `evidence/`, filled by `pnpm evidence`, which re-checks every README claim against the chain and exits non zero if one fails. The attack lab runs with `pnpm lab` and its results are served at `GET /lab/runs/:id`.

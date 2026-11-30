@@ -234,8 +234,8 @@ export function createApp(ctx: ApiContext): Hono {
   );
 
   app.get("/lab/runs/:id", async (c) => {
-    // Read on each call: the lab runs while the daemon is up. Absent file, no attack run yet.
-    const runs = JSON.parse(await readFile(ctx.labFile, "utf8").catch(() => "[]")) as LabRun[];
+    // Read on each call: the lab runs while the daemon is up. Absent or damaged file, no attack run yet.
+    const runs = (await readFile(ctx.labFile, "utf8").then(JSON.parse, () => []).catch(() => [])) as LabRun[];
     const run = runs.find((r) => r.id === c.req.param("id"));
     return c.json({ run: run ? labRunView(run) : null });
   });
