@@ -1,4 +1,4 @@
-import { Avatar, avatarSeed } from "@/components/avatar";
+import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { CountUp } from "@/components/count-up";
 import { LivePnl, PnlFigure } from "@/components/live-pnl";
@@ -12,6 +12,7 @@ import { copyTrades, pnlQor } from "@/lib/pnl";
 import { qorSeries } from "@/lib/price";
 import { TxLink } from "@/components/tx";
 import { apiBase, getJson } from "@/lib/api";
+import { badges, banner, nickname } from "@/lib/traits";
 import { fmtAgo, fmtAmount, fmtMinAgo, fmtNum, fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower, Leader, Swap } from "@/lib/types";
 
@@ -46,7 +47,8 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
   const copies = follower ? (copiesRes?.copies ?? []).filter((c) => c.followerId === follower.id) : [];
   if (leadersRes === null && swapsRes === null && followersRes === null) return <Down what="This trader's history" />;
 
-  const { hue } = avatarSeed(addr);
+  const look = banner(addr);
+  const earned = leader ? badges(leader, leadersRes?.leaders ?? []) : [];
   const series = qorSeries(swaps);
   // What our own copies of this trader made. Null until a copy goes through.
   const ours = pnlQor(copyTrades(copies));
@@ -59,12 +61,10 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
       <div className="stagger space-y-5 min-w-0">
         {/* Profile header: banner, face, name, stats, the follow button. */}
         <section className="glass overflow-hidden rounded-3xl">
-          <div
-            aria-hidden="true"
-            className="aurora relative h-32 overflow-hidden md:h-40"
-            style={{ backgroundImage: `radial-gradient(120% 160% at 80% 0%, rgba(153,57,255,0.85), hsl(${hue} 70% 35%) 45%, #123a35 75%, #0a0a0b)` }}
-          >
-            <QuantumOrb pulse={null} className="absolute -right-6 -top-24 h-[340px] w-[380px] opacity-80" />
+          {/* The banner is this trader's own: colours, pattern and the side of the lattice come from the address. */}
+          <div aria-hidden="true" className="relative h-32 overflow-hidden md:h-40" style={look.base}>
+            <div className="absolute inset-0" style={look.pattern} />
+            <QuantumOrb pulse={null} className={`absolute -top-24 h-[340px] w-[380px] opacity-80 ${look.orbLeft ? "-left-6" : "-right-6"}`} />
           </div>
           <div className="px-5 pb-5">
             <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
@@ -72,10 +72,11 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
                 <Avatar addr={addr} size={96} />
               </div>
               <div className="min-w-[9.5rem] flex-1 pb-1">
-                <h1 className="font-display text-2xl font-bold truncate" title={addr}>
-                  {short(addr, 12)}
+                {/* A nickname drawn from the address, like the face. The address under it is the identity. */}
+                <h1 className="font-display text-2xl font-bold truncate" title={`A name generated from the address ${addr}`}>
+                  {nickname(addr)}
                 </h1>
-                <p className="data text-xs text-fog">
+                <p className="data text-xs text-fog" title={addr}>
                   {addr.slice(0, 10)}...{addr.slice(-6)}
                 </p>
               </div>
@@ -91,6 +92,18 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
                 <Stat value={<CountUp value={leader.roundtrips} />} label="Round trips" />
                 <Stat value={leader.swapsPerDay === null ? "-" : <CountUp value={leader.swapsPerDay} decimals={1} />} label="Per day" />
               </div>
+            )}
+            {earned.length > 0 && (
+              <ul className="stagger mt-4 flex flex-wrap gap-2" aria-label="What sets this trader apart">
+                {earned.map((b) => (
+                  <li key={b.label} title={b.why} className="flex items-center gap-1.5 rounded-full border border-edge bg-raise px-3 py-1 text-xs font-semibold">
+                    <span aria-hidden="true" className="text-aqua">
+                      {b.glyph}
+                    </span>
+                    {b.label}
+                  </li>
+                ))}
+              </ul>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-fog">
               {follower ? (
