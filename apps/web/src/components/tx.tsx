@@ -8,7 +8,7 @@ export function TxLink({ hash }: { hash: string | null | undefined }) {
   return (
     <a
       href={url ?? "#"}
-      className="data underline decoration-edge underline-offset-2 hover:decoration-gold"
+      className="data underline decoration-edge underline-offset-2 hover:decoration-brand"
       title={hash}
     >
       {short(hash)}
@@ -21,7 +21,7 @@ export function AddrLink({ addr, label }: { addr: string; label?: string }) {
   return (
     <a
       href={`/leaders/${addr}`}
-      className="data underline decoration-edge underline-offset-2 hover:decoration-gold"
+      className="data underline decoration-edge underline-offset-2 hover:decoration-brand"
       title={addr}
     >
       {label ?? short(addr)}

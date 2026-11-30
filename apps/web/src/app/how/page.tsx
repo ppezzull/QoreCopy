@@ -6,7 +6,7 @@ export const metadata = {
 
 function Box({ tone = "", children }: { tone?: string; children: React.ReactNode }) {
   return (
-    <div className={`panel px-3 py-2 text-sm ${tone}`}>{children}</div>
+    <div className={`glass lift rounded-xl px-3 py-2 text-sm ${tone}`}>{children}</div>
   );
 }
 
@@ -21,13 +21,18 @@ function Arrow({ label }: { label?: string }) {
 
 export default function HowPage() {
   return (
-    <div className="space-y-12 max-w-3xl">
-      <header>
-        <h1 className="font-display text-3xl">How QoreCopy works</h1>
+    <div className="space-y-12">
+      <header className="rise">
+        <p className="label">eye, brain, hand, index</p>
+        <h1 className="font-display mt-2 text-4xl font-bold">
+          How qorecopy <span className="qgrad-text">works</span>
+        </h1>
       </header>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-xl">The problem</h2>
+      <div className="grid items-start gap-10 lg:grid-cols-2">
+        <div className="space-y-10">
+      <section className="reveal space-y-3">
+        <h2 className="font-display text-2xl font-bold">The problem</h2>
         <p>
           Skilled traders work the native AMM of QoreChain around the clock. Following them by hand is
           hopeless: bursts of swaps land seconds apart, and every manual copy pays gas, slippage, and your
@@ -41,9 +46,9 @@ export default function HowPage() {
         </p>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-xl">Six steps</h2>
-        <ol className="space-y-2 list-decimal list-inside text-chalk">
+      <section className="reveal space-y-3">
+        <h2 className="font-display text-2xl font-bold">Six steps</h2>
+        <ol className="space-y-2 list-decimal list-inside text-chalk [&>li]:rounded-xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-panel [&>li]:px-4 [&>li]:py-3">
           <li>
             The Eye subscribes to the node's transaction events and keeps only swaps signed by followed
             traders; if the websocket drops it falls back to polling every 10 seconds.
@@ -71,10 +76,11 @@ export default function HowPage() {
           </li>
         </ol>
       </section>
+        </div>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-xl">Architecture</h2>
-        <div className="panel p-6 flex flex-col items-center gap-1">
+      <section className="reveal space-y-3 lg:sticky lg:top-24">
+        <h2 className="font-display text-2xl font-bold">Architecture</h2>
+        <div className="glass rounded-3xl p-6 flex flex-col items-center gap-1">
           <div className="flex flex-col items-center">
             <Box>Trader swaps on a native AMM pool</Box>
             <Arrow label="amm_swap event" />
@@ -102,37 +108,29 @@ export default function HowPage() {
             <Arrow label="chain events feed history" />
             <Box>The Index: in-memory stats, HTTP API</Box>
             <Arrow label="JSON + SSE" />
-            <Box tone="text-gold">This dashboard, plus the Stop button</Box>
+            <Box tone="text-brand">This dashboard, plus the Stop button</Box>
           </div>
         </div>
       </section>
+      </div>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-xl">The eight rules</h2>
-        <table className="tables w-full">
-          <thead>
-            <tr>
-              <th scope="col">#</th>
-              <th scope="col">Rule</th>
-              <th scope="col">What it protects</th>
-            </tr>
-          </thead>
-          <tbody>
-            {RULES.map((r) => (
-              <tr key={r.n}>
-                <td className="data">{r.n}</td>
-                <td>{r.name}</td>
-                <td className="text-fog">{r.why}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <section className="reveal space-y-3">
+        <h2 className="font-display text-2xl font-bold">The eight rules</h2>
+        <ol className="stagger grid gap-3 list-none p-0 sm:grid-cols-2 lg:grid-cols-4">
+          {RULES.map((r) => (
+            <li key={r.n} className="glass lift rounded-2xl p-4">
+              <span className="qgrad-text font-display text-3xl font-bold">{r.n}</span>
+              <h3 className="mt-1 font-semibold">{r.name}</h3>
+              <p className="mt-1 text-sm text-fog">{r.why}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-xl">What the chain enforces vs what our code enforces</h2>
+      <section className="reveal space-y-3">
+        <h2 className="font-display text-2xl font-bold">What the chain enforces vs what our code enforces</h2>
         <div className="grid md:grid-cols-2 gap-4">
-          <div className="panel p-4">
+          <div className="glass lift rounded-2xl p-4">
             <h3 className="text-mint font-display mb-2">Enforced by the chain</h3>
             <ul className="list-disc list-inside space-y-1 text-sm">
               <li>A single swap cannot move a pool price by more than 5%.</li>
@@ -141,8 +139,8 @@ export default function HowPage() {
               <li>Only allowlisted targets can be called through the cross-VM bridge.</li>
             </ul>
           </div>
-          <div className="panel p-4">
-            <h3 className="text-gold font-display mb-2">Enforced by our code only</h3>
+          <div className="glass lift rounded-2xl p-4">
+            <h3 className="text-lilac font-display mb-2">Enforced by our code only</h3>
             <ul className="list-disc list-inside space-y-1 text-sm">
               <li>The follow list and the allowed pools (2, 4, 6, 7).</li>
               <li>The 60 second pacing and the 1% pool impact rule.</li>
@@ -154,9 +152,9 @@ export default function HowPage() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-xl">Limits, honestly</h2>
-        <ul className="list-disc list-inside space-y-1 text-sm text-fog">
+      <section className="reveal space-y-3">
+        <h2 className="font-display text-2xl font-bold">Limits, honestly</h2>
+        <ul className="list-disc list-inside space-y-2 text-sm text-fog lg:columns-2 lg:gap-10">
           <li>
             Level B by default: the daemon holds the key of a separately funded mirror account. The daily
             budget is the real limit by construction, because the account only holds that much.
@@ -168,7 +166,6 @@ export default function HowPage() {
             No database: the index lives in memory and is rebuilt from the chain at startup. History older
             than the query window is not shown.
           </li>
-          <li>Decimals for QWAKK and Quantum Cat still need to be read from their contracts.</li>
           <li>
             Lag cost is measured against the trader's execution price within the same block window; on
             fast pools part of it is inherent to copying, not a bug.

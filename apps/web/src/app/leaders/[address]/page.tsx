@@ -1,101 +1,217 @@
+import { Avatar, avatarSeed } from "@/components/avatar";
+import { CopiesFeed } from "@/components/copies-feed";
+import { CountUp } from "@/components/count-up";
+import { LivePnl, PnlFigure } from "@/components/live-pnl";
+import { QuantumOrb } from "@/components/quantum-orb";
 import { Down } from "@/components/down";
-import { FollowerCard } from "@/components/follower-card";
+import { FollowButton } from "@/components/follow-button";
+import { Money, Pill, TokenIcon } from "@/components/fomo";
+import { PriceChart } from "@/components/price-chart";
+import { copyTrades, pnlQor } from "@/lib/pnl";
+import { qorSeries } from "@/lib/price";
 import { TxLink } from "@/components/tx";
-import { getJson } from "@/lib/api";
-import { fmtAmount, fmtMinAgo, fmtNum } from "@/lib/format";
-import type { Follower, Leader, Swap } from "@/lib/types";
+import { apiBase, getJson } from "@/lib/api";
+import { fmtAgo, fmtAmount, fmtMinAgo, fmtNum, fmtUqor, short } from "@/lib/format";
+import type { Copy, Follower, Leader, Swap } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+// The API names known tokens; an unknown denom gets a short tag instead of a 40-character address.
+const tokenOf = (name: string | null | undefined, denom: string) => name ?? "T:" + denom.slice(-6);
+
+function Stat({ value, label }: { value: React.ReactNode; label: string }) {
+  return (
+    <div>
+      <p className="font-display text-lg font-bold">{value}</p>
+      <p className="text-xs text-fog">{label}</p>
+    </div>
+  );
+}
 
 export default async function LeaderPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   const addr = decodeURIComponent(address);
 
-  const [leadersRes, swapsRes, followersRes] = await Promise.all([
+  const [leadersRes, swapsRes, followersRes, copiesRes] = await Promise.all([
     getJson<{ leaders: Leader[] }>("/leaders"),
     getJson<{ swaps: Swap[] }>(`/leaders/${encodeURIComponent(addr)}/swaps`),
     getJson<{ followers: Follower[] }>("/followers"),
+    getJson<{ copies: Copy[] }>("/copies"),
   ]);
 
   const leader = leadersRes?.leaders.find((l) => l.addr === addr) ?? null;
   const swaps = swapsRes?.swaps ?? [];
   const follower = followersRes?.followers.find((f) => f.trader === addr) ?? null;
-  const nothingLoaded = leadersRes === null && swapsRes === null && followersRes === null;
+  const copies = follower ? (copiesRes?.copies ?? []).filter((c) => c.followerId === follower.id) : [];
+  if (leadersRes === null && swapsRes === null && followersRes === null) return <Down what="This trader's history" />;
+
+  const { hue } = avatarSeed(addr);
+  const series = qorSeries(swaps);
+  // What our own copies of this trader made. Null until a copy goes through.
+  const ours = pnlQor(copyTrades(copies));
+  const budget = Number(follower?.budgetDailyUqor ?? 0);
+  const spent = Number(follower?.spentTodayUqor ?? 0);
+  const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
 
   return (
-    <div className="space-y-8">
-      <header>
-        <p className="text-sm text-fog">
-          <a href="/" className="underline decoration-edge underline-offset-2 hover:decoration-gold">
-            Live
-          </a>{" "}
-          / trader
-        </p>
-        <h1 className="font-display text-2xl mt-1 data break-all">{addr}</h1>
-        {leader ? (
-          <p className="text-fog text-sm mt-1">
-            {fmtNum(leader.n)} swaps, {fmtNum(leader.volQOR)} QOR volume, {leader.inQOR} with QOR as input,{" "}
-            {fmtNum(leader.roundtrips)} round trips, last swap {fmtMinAgo(leader.lastSwapMinAgo)}.
-          </p>
-        ) : (
-          <p className="text-fog text-sm mt-1">Trader not in the current leaderboard.</p>
-        )}
-      </header>
-
-      {nothingLoaded && <Down what="This trader's history" />}
-
-      <section>
-        <h2 className="font-display text-xl mb-3">Copying</h2>
-        {follower ? (
-          <div className="max-w-xl">
-            <FollowerCard follower={follower} />
-            <p className="text-sm text-fog mt-2">
-              Mirror account <span className="data">{follower.account.slice(0, 12)}</span>, level{" "}
-              {follower.level}.
-            </p>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
+      <div className="stagger space-y-5 min-w-0">
+        {/* Profile header: banner, face, name, stats, the follow button. */}
+        <section className="glass overflow-hidden rounded-3xl">
+          <div
+            aria-hidden="true"
+            className="aurora relative h-32 overflow-hidden md:h-40"
+            style={{ backgroundImage: `radial-gradient(120% 160% at 80% 0%, rgba(153,57,255,0.85), hsl(${hue} 70% 35%) 45%, #123a35 75%, #0a0a0b)` }}
+          >
+            <QuantumOrb pulse={null} className="absolute -right-6 -top-24 h-[340px] w-[380px] opacity-80" />
           </div>
-        ) : (
-          <p className="text-fog max-w-prose">
-            Nobody copies this trader yet. If you want these swaps mirrored on your funds, add this
-            address to the daemon's follow list; the controls appear here once a follower exists.
-          </p>
-        )}
-      </section>
+          <div className="px-5 pb-5">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              <div className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-ink">
+                <Avatar addr={addr} size={96} />
+              </div>
+              <div className="min-w-[9.5rem] flex-1 pb-1">
+                <h1 className="font-display text-2xl font-bold truncate" title={addr}>
+                  {short(addr, 12)}
+                </h1>
+                <p className="data text-xs text-fog">
+                  {addr.slice(0, 10)}...{addr.slice(-6)}
+                </p>
+              </div>
+              {follower && (
+                <div className="pb-1">
+                  <FollowButton follower={follower} />
+                </div>
+              )}
+            </div>
+            {leader && (
+              <div className="mt-4 flex gap-8">
+                <Stat value={<CountUp value={leader.n} />} label="Swaps" />
+                <Stat value={<CountUp value={leader.roundtrips} />} label="Round trips" />
+                <Stat value={leader.swapsPerDay === null ? "-" : <CountUp value={leader.swapsPerDay} decimals={1} />} label="Per day" />
+              </div>
+            )}
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-fog">
+              {follower ? (
+                <Pill tone={follower.stopped ? "orange" : "blue"}>{follower.stopped ? "Copying stopped" : "Copying"}</Pill>
+              ) : (
+                <Pill tone="grey">Not copied</Pill>
+              )}
+              {leader && <span>Last swap {fmtMinAgo(leader.lastSwapMinAgo)}</span>}
+              {leader && <span>{fmtNum(leader.volQOR)} QOR volume</span>}
+              {leader?.spanDays != null && <span>Active {Math.round(leader.spanDays)} days</span>}
+            </div>
+            {!follower && (
+              <p className="mt-3 text-sm text-fog max-w-prose">
+                QoreCopy copies only the traders it was set up with, each from its own funded account. This one is not on
+                the list.
+              </p>
+            )}
+          </div>
+        </section>
 
-      <section>
-        <h2 className="font-display text-xl mb-3">Recent swaps</h2>
-        {swaps.length === 0 ? (
-          <p className="text-fog">No swaps recorded for this trader yet.</p>
-        ) : (
-          <table className="tables w-full">
-            <thead>
-              <tr>
-                <th scope="col">Height</th>
-                <th scope="col">Tx</th>
-                <th scope="col">Pool</th>
-                <th scope="col">Swap</th>
-                <th scope="col">Fee</th>
-              </tr>
-            </thead>
-            <tbody>
-              {swaps.map((s, i) => (
-                <tr key={`${s.txHash}-${s.msgIndex}-${i}`}>
-                  <td className="data">{s.height}</td>
-                  <td>
-                    <TxLink hash={s.txHash} />
-                  </td>
-                  <td className="data">{s.poolId}</td>
-                  <td className="data">
-                    {fmtAmount(s.amountIn, s.denomIn)} {s.denomIn} &gt; {fmtAmount(s.amountOut, s.denomOut)}{" "}
-                    {s.denomOut}
-                  </td>
-                  <td className="data text-fog">{s.feeBps !== null ? `${s.feeBps} bps` : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* FOMO's headline figure: the trader's result, live, next to what our copies made. */}
+        <section className="glass grid gap-5 rounded-3xl p-5 sm:grid-cols-2">
+          <LivePnl api={apiBase()} addr={addr} initial={swaps} />
+          {follower && (
+            <div className="sm:border-l sm:border-edge sm:pl-5">
+              <p className="text-sm text-fog">Our copies of this trader</p>
+              {ours ? (
+                <p className="text-4xl">
+                  <PnlFigure pnl={ours} />
+                </p>
+              ) : (
+                <p className="font-display text-4xl font-bold text-fog">-</p>
+              )}
+              <p className="mt-1 text-xs text-fog">
+                {!ours
+                  ? "Not measured yet: no copied swap so far."
+                  : ours.closed
+                    ? `Realised on ${ours.closed} sells back to QOR, out of ${ours.counted} copied swaps.`
+                    : `QOR spent on ${ours.counted} copied swaps still held. Nothing was sold back yet.`}
+              </p>
+            </div>
+          )}
+        </section>
+
+        {series && (
+          <section className="glass rounded-3xl p-5">
+            <PriceChart points={series.points} quote={series.quote} label={`QOR in pool ${series.pool}, from this trader's swaps`} />
+          </section>
         )}
-      </section>
+
+        {/* Budget as FOMO's big balance figure. */}
+        {follower && (
+          <section className="glass rounded-3xl p-5">
+            <p className="text-sm text-fog">Budget left today</p>
+            <Money value={fmtUqor(follower.remainingTodayUqor)} unit="QOR" className="text-4xl" />
+            <p className="mt-1 text-sm text-fog">
+              <span className="text-sun font-semibold">{fmtUqor(follower.spentTodayUqor)}</span> of {fmtUqor(follower.budgetDailyUqor)} QOR
+              spent · {follower.copies} copied · {follower.skipped} skipped · last copy {fmtAgo(follower.lastCopyAt)}
+            </p>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-raise" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Daily budget used">
+              <div className="barfill h-full rounded-full bg-sun" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-fog">
+              Mirror account <span className="data">{short(follower.account, 12)}</span>, level {follower.level}.
+            </p>
+          </section>
+        )}
+
+        {/* Swaps as FOMO position rows, with token names. */}
+        <section className="glass rounded-3xl p-2">
+          <h2 className="px-3 pt-3 pb-2 font-display text-lg font-bold">
+            Swaps <span className="text-fog text-sm font-normal">{swaps.length}</span>
+          </h2>
+          {swaps.length === 0 ? (
+            <p className="px-3 pb-3 text-fog text-sm">No swaps recorded for this trader yet.</p>
+          ) : (
+            <ul>
+              {swaps.map((s, i) => {
+                const tin = tokenOf(s.tokenIn, s.denomIn);
+                const tout = tokenOf(s.tokenOut, s.denomOut);
+                return (
+                  <li key={`${s.txHash}-${s.msgIndex}-${i}`} className="reveal flex items-center gap-3 rounded-xl border-t border-edge px-3 py-3 transition-colors first:border-t-0 hover:bg-white/[0.03]">
+                    <span className="relative h-9 w-12 shrink-0">
+                      <span className="absolute left-0 top-0"><TokenIcon token={tin} size={26} /></span>
+                      <span className="absolute right-0 bottom-0 rounded-full ring-2 ring-panel"><TokenIcon token={tout} size={26} /></span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">
+                        {tin} <span className="text-fog" aria-hidden="true">→</span>
+                        <span className="sr-only">to</span> {tout}
+                      </span>
+                      <span className="block text-xs text-fog">
+                        pool {s.poolId} · block {s.height} · <TxLink hash={s.txHash} />
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block font-semibold whitespace-nowrap">
+                        {fmtAmount(s.amountIn, tin)} <span className="text-fog font-normal">{tin}</span>
+                      </span>
+                      <span className="block text-xs text-mint whitespace-nowrap">
+                        {fmtAmount(s.amountOut, tout)} {tout}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* FOMO's profile feed: what we did with this trader's swaps. */}
+      <aside aria-label="Copies of this trader" className="rise glass rounded-3xl lg:sticky lg:top-20">
+        <h2 className="px-4 pt-4 font-display text-lg font-bold">Feed</h2>
+        <div className="px-3 pb-2">
+          {follower ? (
+            <CopiesFeed initial={copies} traders={{ [follower.id]: addr }} api={apiBase()} limit={20} />
+          ) : (
+            <p className="px-1 py-4 text-sm text-fog">Nothing is copied from this trader.</p>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }

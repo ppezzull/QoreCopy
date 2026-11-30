@@ -1,46 +1,83 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CountUp } from "@/components/count-up";
+import { QuantumOrb } from "@/components/quantum-orb";
 import type { Health } from "@/lib/types";
 
-// One hook, one EventSource per component that needs it. The daemon API
-// allows cross-origin GET from localhost, so the browser connects directly.
-export function useHealthStream(api: string, onCopyEvent?: (event: string, data: string) => void) {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [connected, setConnected] = useState(false);
+// One EventSource per page, shared by every component that listens. Browsers cap connections
+// per origin at six, so one stream per component runs out fast. The daemon API allows
+// cross-origin GET from localhost, so the browser connects directly.
+type Listener = (event: string, data: string) => void;
+const hub: {
+  api: string | null;
+  source: EventSource | null;
+  listeners: Set<Listener>;
+  health: Health | null;
+  connected: boolean;
+  retry: ReturnType<typeof setTimeout> | null;
+} = { api: null, source: null, listeners: new Set(), health: null, connected: false, retry: null };
 
-  useEffect(() => {
-    let source: EventSource | null = null;
-    let closed = false;
-    const open = () => {
-      source = new EventSource(`${api}/copies/stream`);
-      source.addEventListener("health", (e) => {
+const tell = (event: string, data: string) => hub.listeners.forEach((l) => l(event, data));
+
+function openHub(api: string) {
+  const source = new EventSource(`${api}/copies/stream`);
+  hub.api = api;
+  hub.source = source;
+  for (const name of ["health", "copy", "skip", "failed", "follower"]) {
+    source.addEventListener(name, (e) => {
+      const data = (e as MessageEvent).data as string;
+      if (name === "health") {
         try {
-          setHealth(JSON.parse((e as MessageEvent).data) as Health);
-          setConnected(true);
+          hub.health = JSON.parse(data) as Health;
+          hub.connected = true;
         } catch {
-          /* ignore malformed frames */
-        }
-      });
-      if (onCopyEvent) {
-        for (const name of ["copy", "skip", "failed"]) {
-          source.addEventListener(name, (e) => onCopyEvent(name, (e as MessageEvent).data));
+          return; // ignore malformed frames
         }
       }
-      source.onopen = () => setConnected(true);
-      source.onerror = () => {
-        setConnected(false);
-        // EventSource retries on its own; after a failed close, reconnect.
-        if (source && source.readyState === EventSource.CLOSED && !closed) {
-          source.close();
-          setTimeout(open, 3000);
-        }
-      };
+      tell(name, data);
+    });
+  }
+  source.onopen = () => {
+    hub.connected = true;
+    tell("open", "");
+  };
+  source.onerror = () => {
+    hub.connected = false;
+    tell("error", "");
+    // EventSource retries on its own; after a hard close, reconnect while someone listens.
+    if (source.readyState === EventSource.CLOSED && hub.source === source) {
+      hub.retry = setTimeout(() => hub.listeners.size && openHub(api), 3000);
+    }
+  };
+}
+
+function closeHub() {
+  if (hub.retry) clearTimeout(hub.retry);
+  hub.source?.close();
+  hub.source = null;
+  hub.connected = false;
+}
+
+export function useHealthStream(api: string, onCopyEvent?: (event: string, data: string) => void) {
+  const [health, setHealth] = useState<Health | null>(hub.health);
+  const [connected, setConnected] = useState(hub.connected);
+
+  useEffect(() => {
+    const listener: Listener = (event, data) => {
+      setHealth(hub.health);
+      setConnected(hub.connected);
+      if (onCopyEvent && (event === "copy" || event === "skip" || event === "failed")) onCopyEvent(event, data);
     };
-    open();
+    hub.listeners.add(listener);
+    if (!hub.source || hub.api !== api) {
+      closeHub();
+      openHub(api);
+    }
+    listener("sync", "");
     return () => {
-      closed = true;
-      source?.close();
+      hub.listeners.delete(listener);
+      if (hub.listeners.size === 0) closeHub();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
@@ -56,7 +93,7 @@ const WATCHING_LABEL: Record<Health["watching"], string> = {
 
 function tone(connected: boolean, watching: Health["watching"] | null): string {
   if (!connected || watching === null || watching === "down") return "text-rust";
-  return watching === "live" ? "text-mint" : "text-gold";
+  return watching === "live" ? "text-mint" : "text-brand";
 }
 
 export function HealthPill({ api }: { api: string }) {
@@ -73,27 +110,31 @@ export function HealthPill({ api }: { api: string }) {
   );
 }
 
-// Big status readout for the home hero.
-export function LiveStatus({ api, initial }: { api: string; initial: Health | null }) {
+// The live block height and eye status, for the home hero card.
+export function LiveBlock({ api, initial }: { api: string; initial: Health | null }) {
   const { health, connected } = useHealthStream(api);
-  const h = connected ? health : initial;
+  const h = (connected ? health : null) ?? initial;
   return (
-    <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-      <span className="text-fog">
-        Block{" "}
-        <span className="data text-chalk" role="status">
-          {h ? h.blockHeight.toLocaleString("en-US") : "-"}
-        </span>
-      </span>
-      <span className="text-fog">
-        Eye{" "}
-        <span className={`data ${tone(connected, h?.watching ?? null)}`}>
-          {h ? WATCHING_LABEL[h.watching] : "unknown"}
-        </span>
-      </span>
-      <span className="text-fog">
-        Level <span className="data text-chalk">{h ? h.level : "-"}</span>
-      </span>
+    <div>
+      <p className="relative flex items-center gap-2 text-sm text-white/80">
+        {h?.watching === "live" && <span className="pulse text-mint" aria-hidden="true" />}
+        {h ? WATCHING_LABEL[h.watching] : "daemon not connected"} · block
+      </p>
+      <p className="relative font-display text-4xl md:text-5xl font-bold tracking-tight text-white">
+        {h ? <CountUp value={Number(h.blockHeight)} duration={700} /> : "-"}
+      </p>
     </div>
+  );
+}
+
+// The hero's WebGL lattice, pulsing on each new block. Sits behind the card's content.
+export function HeroOrb({ api, initial }: { api: string; initial: Health | null }) {
+  const { health, connected } = useHealthStream(api);
+  const h = (connected ? health : null) ?? initial;
+  return (
+    <QuantumOrb
+      pulse={h ? Number(h.blockHeight) : null}
+      className="absolute -right-28 -top-10 h-[600px] w-[640px] opacity-90 md:-right-16 [mask-image:radial-gradient(closest-side,black_65%,transparent)]"
+    />
   );
 }

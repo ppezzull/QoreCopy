@@ -20,6 +20,11 @@ describe("fmtAmount", () => {
     expect(fmtAmount("1234567891000000000000", "fETH")).toBe("1,234.567891");
   });
 
+  it("keeps three significant digits for dust below 0.000001", () => {
+    expect(fmtAmount("71014390410", "fETH")).toBe("0.000000071");
+    expect(fmtAmount("1", "fETH")).toBe("0.000000000000000001");
+  });
+
   it("never throws on garbage", () => {
     expect(fmtAmount(null, "QOR")).toBe("-");
     expect(fmtAmount(undefined, "QOR")).toBe("-");

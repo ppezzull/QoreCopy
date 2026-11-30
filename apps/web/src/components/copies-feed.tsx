@@ -1,84 +1,125 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { Pill, TokenIcon, type PillTone } from "@/components/fomo";
 import { TxLink } from "@/components/tx";
 import { useHealthStream } from "@/components/live";
-import { fmtAgo, fmtAmount, fmtBps } from "@/lib/format";
+import { explorerTx, fmtAgo, fmtAmount, fmtBps, short } from "@/lib/format";
 import { ruleSentence } from "@/lib/rules";
 import type { Copy } from "@/lib/types";
 
-const STATUS_TONE: Record<Copy["status"], string> = {
-  copied: "text-mint",
-  skipped: "text-rust",
-  failed: "text-blood",
+// Status is always a word in a pill, never colour alone.
+const STATUS: Record<Copy["status"], { tone: PillTone; word: string }> = {
+  copied: { tone: "blue", word: "Copied" },
+  skipped: { tone: "orange", word: "Skipped" },
+  failed: { tone: "red", word: "Failed" },
 };
 
-function StatusBadge({ copy }: { copy: Copy }) {
+// One row of the feed, FOMO style: avatar, name, status pill, time; the swap on the line below;
+// for a copy, an inner card with what we did.
+export function FeedItem({ copy, trader, fresh, order }: { copy: Copy; trader?: string; fresh?: boolean; order?: number }) {
+  const who = trader ?? copy.followerId;
+  const s = STATUS[copy.status];
+  const traderTx = explorerTx(copy.traderTxHash);
   return (
-    <span className={`badge ${STATUS_TONE[copy.status]}`} title={`status: ${copy.status}`}>
-      {copy.status}
-    </span>
-  );
-}
-
-export function CopyRow({ copy, traders }: { copy: Copy; traders: Record<string, string> }) {
-  const trader = traders[copy.followerId];
-  return (
-    <>
-      <td>
-        {trader ? (
-          <a href={`/leaders/${trader}`} className="data underline decoration-edge underline-offset-2 hover:decoration-gold" title={trader}>
-            {trader.slice(0, 8)}
-          </a>
-        ) : (
-          <span className="data" title={copy.followerId}>
-            {copy.followerId.slice(0, 8)}
+    <article
+      className={`flex gap-3 rounded-xl border-b border-edge px-1 py-3.5 transition-colors last:border-b-0 hover:bg-white/[0.03] ${fresh ? "enter" : "rise"}`}
+      style={order === undefined ? undefined : ({ "--i": Math.min(order, 10) } as React.CSSProperties)}
+    >
+      <Avatar addr={who} size={36} />
+      <div className="min-w-0 flex-1">
+        <header className="flex items-center gap-2">
+          {trader ? (
+            <a href={`/leaders/${trader}`} className="font-semibold truncate hover:underline" title={trader}>
+              {short(trader, 10)}
+            </a>
+          ) : (
+            <span className="font-semibold truncate">{who}</span>
+          )}
+          <Pill tone={s.tone}>{s.word}</Pill>
+          <span className="ml-auto text-xs text-fog whitespace-nowrap" suppressHydrationWarning>
+            {traderTx ? (
+              <a href={traderTx} className="hover:text-chalk" title={`Trader transaction ${copy.traderTxHash}`} suppressHydrationWarning>
+                {fmtAgo(copy.at)}
+              </a>
+            ) : (
+              fmtAgo(copy.at)
+            )}
           </span>
-        )}
-      </td>
-      <td className="data">{copy.poolId}</td>
-      <td className="data">
-        {fmtAmount(copy.amountIn, copy.tokenIn)} {copy.tokenIn} &gt; {fmtAmount(copy.amountOut, copy.tokenOut)}{" "}
-        {copy.tokenOut}
-      </td>
-      <td>
-        <StatusBadge copy={copy} />
-      </td>
-      <td className="data">
-        {copy.status === "copied" ? `${fmtAmount(copy.copyAmountIn, copy.tokenIn)} ${copy.tokenIn}` : "-"}
-      </td>
-      <td className="data">{copy.status === "copied" ? fmtBps(copy.lagBps) : "-"}</td>
-      <td>{copy.status === "skipped" ? `Rule ${copy.rule ?? "?"}: ${ruleSentence(copy.rule)}` : <TxLink hash={copy.txHash} />}</td>
-      <td className="text-fog text-sm" title={copy.reason ?? undefined}>
-        {copy.status === "copied" && copy.receiptNote ? (
-          <span className="receipt">{copy.receiptNote}</span>
+        </header>
+
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[15px]">
+          <TokenIcon token={copy.tokenIn} />
+          <span className="font-semibold">{copy.tokenIn}</span>
+          <span className="text-fog" aria-hidden="true">→</span>
+          <span className="sr-only">to</span>
+          <TokenIcon token={copy.tokenOut} />
+          <span className="font-semibold">{copy.tokenOut}</span>
+          <span className="font-semibold ml-1">{fmtAmount(copy.amountIn, copy.tokenIn)}</span>
+          <span className="text-fog">{copy.tokenIn}</span>
+        </p>
+
+        {copy.status === "copied" ? (
+          <div className="mt-2 rounded-xl border border-edge bg-raise px-3 py-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs text-fog">We copied</p>
+                <p className="font-semibold">
+                  {fmtAmount(copy.copyAmountIn, copy.tokenIn)} {copy.tokenIn}
+                  <span className="text-fog font-normal"> → {fmtAmount(copy.copyAmountOut, copy.tokenOut)} {copy.tokenOut}</span>
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-fog">Lag cost</p>
+                <p className={`font-semibold ${copy.lagBps !== null && copy.lagBps > 0 ? "text-rust" : "text-mint"}`}>
+                  {fmtBps(copy.lagBps)}
+                </p>
+              </div>
+            </div>
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fog">
+              min out {fmtAmount(copy.minOut, copy.tokenOut)} · our tx <TxLink hash={copy.txHash} />
+              {copy.receiptNote && <span className="receipt">{copy.receiptNote}</span>}
+            </p>
+          </div>
+        ) : copy.status === "skipped" ? (
+          <p className="mt-1.5 text-sm text-fog">
+            Rule {copy.rule ?? "?"}: {ruleSentence(copy.rule)} · pool {copy.poolId}
+            {copy.reason && <span className="data text-xs"> · {copy.reason}</span>}
+          </p>
         ) : (
-          copy.reason ?? "-"
+          <p className="mt-1.5 text-sm text-blood">
+            {copy.reason ?? "The copy failed."}
+            {copy.txHash && <span className="text-fog"> · our tx <TxLink hash={copy.txHash} /></span>}
+          </p>
         )}
-      </td>
-      <td className="data text-fog text-sm">{fmtAgo(copy.at)}</td>
-    </>
+      </div>
+    </article>
   );
 }
 
-// Live feed of copies: server-rendered list, then SSE events prepend new rows.
+// Live feed: server-rendered list, then SSE events prepend new rows.
 export function CopiesFeed({
   initial,
   traders,
   api,
-  compact = false,
+  limit = 50,
 }: {
   initial: Copy[];
   traders: Record<string, string>;
   api: string;
-  compact?: boolean;
+  limit?: number;
 }) {
   const [copies, setCopies] = useState<Copy[]>(initial);
+  const [freshIds, setFreshIds] = useState<Set<number>>(new Set());
+  // Rows present at load come in one after another; the order is fixed so later arrivals do not replay it.
+  const [loadOrder] = useState(() => new Map(initial.map((c, i) => [c.id, i])));
   const onCopyEvent = useMemo(
     () => (_event: string, data: string) => {
       try {
         const copy = JSON.parse(data) as Copy;
         setCopies((prev) => [copy, ...prev.filter((c) => c.id !== copy.id)].slice(0, 50));
+        setFreshIds((prev) => new Set(prev).add(copy.id));
       } catch {
         /* ignore malformed frames */
       }
@@ -87,46 +128,27 @@ export function CopiesFeed({
   );
   const { connected } = useHealthStream(api, onCopyEvent);
 
-  if (copies.length === 0) {
-    return (
-      <p className="text-fog py-6">
-        No copies yet. When a followed trader swaps, the copy lands here with its receipt.
-      </p>
-    );
-  }
-
   return (
     <div>
-      <p className="text-sm mb-2" role="status">
+      <p className="text-xs px-1 pb-1 flex items-center gap-2" role="status">
         {connected ? (
-          <span className="text-mint">live, updating as the chain confirms</span>
+          <>
+            <span className="pulse text-mint" aria-hidden="true" />
+            <span className="text-mint">Live</span>
+          </>
         ) : (
-          <span className="text-rust">stream interrupted, showing the last known copies</span>
+          <span className="text-rust">Stream interrupted, showing the last known copies</span>
         )}
       </p>
-      <div aria-live="polite">
-        <table className="tables w-full">
-          <thead>
-            <tr>
-              <th scope="col">Trader</th>
-              <th scope="col">Pool</th>
-              <th scope="col">Trader swap</th>
-              <th scope="col">Status</th>
-              <th scope="col">Copy size</th>
-              <th scope="col">Lag cost</th>
-              <th scope="col">Our tx</th>
-              <th scope="col">Receipt or reason</th>
-              {!compact && <th scope="col">When</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {copies.slice(0, compact ? 8 : 50).map((copy) => (
-              <tr key={copy.id}>
-                <CopyRow copy={copy} traders={traders} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* The live region is always present, so the first arrival is announced too. */}
+      <div aria-live="polite" aria-relevant="additions">
+        {copies.length === 0 ? (
+          <p className="text-fog py-6 px-1">No copies yet. When a followed trader swaps, it shows up here with what we did.</p>
+        ) : (
+          copies.slice(0, limit).map((copy) => (
+            <FeedItem key={copy.id} copy={copy} trader={traders[copy.followerId]} fresh={freshIds.has(copy.id)} order={loadOrder.get(copy.id)} />
+          ))
+        )}
       </div>
     </div>
   );

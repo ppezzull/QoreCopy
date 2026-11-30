@@ -55,10 +55,10 @@ export type Follower = {
 export type CopyStatus = "copied" | "skipped" | "failed";
 
 export type Copy = {
-  id: string;
+  id: number;
   followerId: string;
   traderTxHash: string;
-  poolId: string;
+  poolId: number;
   tokenIn: string;
   tokenOut: string;
   amountIn: string;
