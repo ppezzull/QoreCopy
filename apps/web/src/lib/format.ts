@@ -34,11 +34,12 @@ export function fmtAmount(
   if (!/^\d+$/.test(digits)) return raw;
   const padded = digits.padStart(dec + 1, "0");
   const intPart = group(padded.slice(0, padded.length - dec));
-  // Keep at most 6 fraction digits so fETH values stay readable.
-  const frac = padded
-    .slice(padded.length - dec)
-    .replace(/0+$/, "")
-    .slice(0, 6);
+  // Keep at most 6 fraction digits so fETH values stay readable; below 1, keep
+  // 3 significant digits so dust like 0.00000007 fETH does not read as 0.000000.
+  const full = padded.slice(padded.length - dec).replace(/0+$/, "");
+  const firstSig = full.search(/[1-9]/);
+  const keep = intPart === "0" && firstSig >= 6 ? firstSig + 3 : 6;
+  const frac = full.slice(0, keep).replace(/0+$/, "");
   return `${neg ? "-" : ""}${intPart}${frac ? "." + frac : ""}`;
 }
 

@@ -7,7 +7,7 @@ import type { LabRun } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 const OUTCOME: Record<string, { label: string; tone: string }> = {
-  pending: { label: "running", tone: "text-gold" },
+  pending: { label: "running", tone: "text-brand" },
   "as-expected": { label: "as expected", tone: "text-mint" },
   unexpected: { label: "unexpected", tone: "text-blood" },
 };
@@ -15,11 +15,16 @@ const OUTCOME: Record<string, { label: string; tone: string }> = {
 export default async function LabPage() {
   const runs = await Promise.all(ATTACKS.map((a) => getJson<{ run: LabRun | null }>(`/lab/runs/${a.id}`)));
   const anyLoaded = runs.some((r) => r !== null);
+  const ran = runs.filter((r) => r?.run).length;
+  const asExpected = runs.filter((r) => r?.run?.outcome === "as-expected").length;
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-2xl">Attack lab</h1>
+      <header className="rise">
+        <p className="label">five attacks, one brain</p>
+        <h1 className="font-display mt-2 text-4xl font-bold">
+          Attack <span className="qgrad-text">lab</span>
+        </h1>
         <p className="text-fog text-sm mt-1 max-w-prose">
           Five attacks against the copy pipeline, each launched on the real testnet with its outcome read
           back from the chain.
@@ -36,17 +41,35 @@ export default async function LabPage() {
       )}
 
       {anyLoaded && (
-        <ol className="space-y-4 list-none p-0">
+        <ol className="stagger grid gap-4 list-none p-0 lg:grid-cols-2">
+          <li className="card-violet aurora flex flex-col justify-between rounded-3xl p-5">
+            <div>
+              <p className="label !text-aqua">scoreboard</p>
+              <p className="font-display mt-2 text-5xl font-bold text-white">
+                {ran} <span className="text-2xl font-medium text-white/70">of {ATTACKS.length} run</span>
+              </p>
+              <p className="mt-1 text-sm text-white/80">
+                {ran === 0
+                  ? "No attack has been launched yet. Each card fills in with the real outcome and its transactions once it runs."
+                  : `${asExpected} ended as expected.`}
+              </p>
+            </div>
+            <div className="mt-4 flex gap-1.5" aria-hidden="true">
+              {runs.map((r, i) => (
+                <span key={i} className={`h-2 flex-1 rounded-full ${r?.run ? (r.run.outcome === "as-expected" ? "bg-aqua" : "bg-rust") : "bg-white/20"}`} />
+              ))}
+            </div>
+          </li>
           {ATTACKS.map((attack, i) => {
             const run = runs[i]?.run ?? null;
             const outcome = run ? OUTCOME[run.outcome] : null;
             return (
-              <li key={attack.id} className="panel p-5">
+              <li key={attack.id} className="glass lift rounded-3xl p-5">
                 <div className="flex items-baseline gap-3 flex-wrap">
-                  <span className="font-display text-2xl text-fog" aria-hidden="true">
+                  <span className="qgrad-text font-display text-3xl font-bold" aria-hidden="true">
                     {i + 1}
                   </span>
-                  <h2 className="font-display text-lg">{attack.title}</h2>
+                  <h2 className="font-display text-xl font-bold">{attack.title}</h2>
                   <span className={`ml-auto badge ${outcome ? outcome.tone : "text-fog"}`}>
                     {run ? outcome?.label ?? run.outcome : "not run yet"}
                   </span>

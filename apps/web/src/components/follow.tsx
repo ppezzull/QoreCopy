@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 // Follow and unfollow go to our own route handlers, which attach the daemon token server side.
-// The token never reaches the browser.
+// The token never reaches the browser. Stop and Start live in follow-button.tsx.
 function useFollow() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -21,11 +21,11 @@ function useFollow() {
       if (res.ok) {
         router.refresh();
       } else if (res.status === 400) {
-        setError("That is not a qor1 account address.");
+        setError("Not a qor1 address.");
       } else if (res.status === 401) {
         setError("The daemon rejected the request: token missing or wrong.");
       } else if (res.status === 409) {
-        setError("This trader is already followed.");
+        setError("Already followed.");
       } else {
         setError("The daemon refused the request. Check that it is running.");
       }
@@ -44,12 +44,14 @@ function useFollow() {
   };
 }
 
-const BUTTON = "border border-edge rounded px-3 py-1 text-sm hover:border-gold hover:text-gold disabled:opacity-50";
+const BUTTON =
+  "shrink-0 rounded-xl border border-edge bg-raise px-4 py-1.5 text-sm font-semibold transition-opacity hover:border-aqua hover:text-aqua disabled:opacity-50";
 
-export function FollowButton({ trader, followed }: { trader: string; followed: boolean }) {
+/** Follow or unfollow one trader, whatever the daemon was started with. */
+export function FollowToggle({ trader, followed }: { trader: string; followed: boolean }) {
   const { pending, error, follow, unfollow } = useFollow();
   return (
-    <span className="inline-flex items-center gap-3">
+    <span className="flex flex-col items-end gap-1">
       <button
         type="button"
         onClick={() => void (followed ? unfollow(trader) : follow(trader))}
@@ -59,7 +61,7 @@ export function FollowButton({ trader, followed }: { trader: string; followed: b
         {pending ? "Working" : followed ? "Unfollow" : "Follow"}
       </button>
       {error && (
-        <span className="text-sm text-rust" role="alert">
+        <span className="text-xs text-rust" role="alert">
           {error}
         </span>
       )}
@@ -72,34 +74,36 @@ export function FollowForm() {
   const { pending, error, follow } = useFollow();
   return (
     <form
-      className="flex flex-wrap items-center gap-3"
+      className="flex flex-col items-end gap-1"
       onSubmit={(e) => {
         e.preventDefault();
         const trader = String(new FormData(e.currentTarget).get("trader") ?? "").trim();
         if (trader) void follow(trader);
       }}
     >
-      <label htmlFor="trader-address" className="text-sm text-fog">
-        Follow a trader by address
-      </label>
-      <input
-        id="trader-address"
-        name="trader"
-        required
-        pattern="qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}"
-        placeholder="qor1..."
-        spellCheck={false}
-        autoCapitalize="none"
-        autoCorrect="off"
-        className="data bg-transparent border border-edge rounded px-3 py-1 text-sm w-72 max-w-full focus:border-gold focus:outline-none"
-      />
-      <button type="submit" disabled={pending} className={BUTTON}>
-        {pending ? "Working" : "Follow"}
-      </button>
+      <span className="flex items-center gap-2">
+        <label htmlFor="trader-address" className="sr-only">
+          Follow a trader by address
+        </label>
+        <input
+          id="trader-address"
+          name="trader"
+          required
+          pattern="qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}"
+          placeholder="Paste a qor1 address"
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
+          className="w-44 rounded-xl border border-edge bg-raise px-3 py-1.5 text-sm text-chalk placeholder:text-fog focus:border-aqua focus:outline-none sm:w-56"
+        />
+        <button type="submit" disabled={pending} className={BUTTON}>
+          {pending ? "Working" : "Follow"}
+        </button>
+      </span>
       {error && (
-        <p className="text-sm text-rust basis-full" role="alert">
+        <span className="text-xs text-rust" role="alert">
           {error}
-        </p>
+        </span>
       )}
     </form>
   );

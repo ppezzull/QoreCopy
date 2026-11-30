@@ -1,20 +1,26 @@
 @import "tailwindcss";
 
-@theme {
-  /* Night-ledger palette: deep indigo field, chalk text, QOR gold for
-   anything that seals a value, mint for what went through on chain. */
-  --color-ink: #0e1322;
-  --color-panel: #171d33;
-  --color-edge: #2a3352;
-  --color-fog: #8e97b3;
-  --color-chalk: #e9ecf6;
-  --color-gold: #e6b954;
-  --color-mint: #56d6a0;
-  --color-rust: #e0785e;
-  --color-blood: #e15d72;
+@theme inline {
+  /* QoreChain's own palette (read from qorechain.io): near-black, purple #9939ff,
+   light purple #c084ff, aqua #3bffd8, zinc greys. Orange for skips, red for failures. */
+  --color-ink: #050506;
+  --color-panel: #17171d;
+  --color-raise: #23232d;
+  --color-edge: #383844;
+  --color-fog: #b6b6c6;
+  --color-chalk: #ffffff;
+  --color-brand: #9939ff;
+  --color-lilac: #c084ff;
+  --color-aqua: #3bffd8;
+  --color-violet: #9939ff;
+  --color-sun: #3bffd8;
+  --color-mint: #3bffd8;
+  --color-rust: #ff8a4c;
+  --color-blood: #ff5b6e;
 
-  --font-display: ui-serif, "New York", Georgia, serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-display: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 }
 
 html {
@@ -24,18 +30,19 @@ html {
 body {
   background: var(--color-ink);
   color: var(--color-chalk);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--color-gold);
+  background: var(--color-brand);
   color: var(--color-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-gold);
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
 
@@ -46,31 +53,51 @@ body {
   }
 }
 
+@layer components {
+/* Headlines: tight tracking. */
+.font-display {
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+
+/* Small mono label above a section. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-lilac); /* #9939ff is under 4.5:1 at this size on the dark field */
+}
+
 /* Shared pieces */
 
 .panel {
   background: var(--color-panel);
   border: 1px solid var(--color-edge);
-  border-radius: 6px;
+  border-radius: 16px;
 }
 
 .data {
   font-family: var(--font-mono);
   font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
 }
 
 .tables th {
   text-align: left;
-  font-weight: 500;
+  font-family: var(--font-mono);
+  font-weight: 400;
   color: var(--color-fog);
-  font-size: 0.8rem;
-  padding: 0.5rem 0.75rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.6rem 0.75rem;
   border-bottom: 1px solid var(--color-edge);
   white-space: nowrap;
 }
 
 .tables td {
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.75rem;
   border-bottom: 1px solid var(--color-edge);
   vertical-align: baseline;
 }
@@ -80,21 +107,271 @@ body {
 }
 
 .badge {
-  display: inline-block;
-  font-size: 0.72rem;
-  padding: 0.1rem 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 14%, transparent);
   white-space: nowrap;
 }
 
 .receipt {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  background: color-mix(in srgb, var(--color-gold) 9%, var(--color-panel));
-  border: 1px dashed color-mix(in srgb, var(--color-gold) 55%, transparent);
-  border-radius: 4px;
+  font-size: 0.75rem;
+  background: color-mix(in srgb, var(--color-brand) 10%, var(--color-panel));
+  border: 1px dashed color-mix(in srgb, var(--color-brand) 50%, transparent);
+  border-radius: 8px;
   padding: 0.25rem 0.5rem;
-  color: var(--color-gold);
+  color: var(--color-lilac);
   overflow-wrap: anywhere;
+}
+
+}
+
+/* Live dot: pulses unless reduced motion is on. */
+.pulse {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: currentColor;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* QoreChain surfaces with handles.gg gloss. */
+.qgrad-text {
+  background: linear-gradient(96deg, #9939ff, #c084ff 50%, #3bffd8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.glow-blue {
+  background: linear-gradient(96deg, #9939ff, #b266ff 55%, #3bffd8);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 6px 24px -6px rgba(153, 57, 255, 0.7);
+  color: #fff;
+}
+.card-violet {
+  background:
+    radial-gradient(60% 80% at 85% 10%, rgba(153, 57, 255, 0.8), transparent 70%),
+    radial-gradient(50% 70% at 10% 100%, rgba(59, 255, 216, 0.34), transparent 70%),
+    linear-gradient(135deg, #3a1a78, #0c0c10 60%, #0f4a42);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset, 0 24px 60px -24px rgba(153, 57, 255, 0.55);
+}
+.card-orange {
+  background: linear-gradient(96deg, #3bffd8 -8%, #9939ff 108%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+}
+/* Cards are solid and edged, so they stand off the near-black page. */
+.glass {
+  background: linear-gradient(180deg, #1d1d26, #14141a);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 20px 44px -22px rgba(0, 0, 0, 0.95);
+}
+/* QoreChain's button: mono, uppercase, one clipped corner. */
+.qbtn {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+/* Faint grid behind the page, like qorechain.io. */
+body {
+  background-image:
+    radial-gradient(60% 40% at 70% -10%, rgba(153, 57, 255, 0.3), transparent 70%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 0),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+  background-attachment: fixed;
+}
+
+/* A new card slides in at the top of the feed. */
+.enter {
+  animation: enter 0.35s ease-out;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------- Motion ----------
+   Every keyframe below only declares `from`, so with animations off (reduced motion, or an
+   unsupported feature) each element simply rests in its natural, visible state. */
+
+/* Entrance: fade up. Children of .stagger come in one after another. */
+.rise,
+.stagger > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.stagger > :nth-child(2) { --i: 1; }
+.stagger > :nth-child(3) { --i: 2; }
+.stagger > :nth-child(4) { --i: 3; }
+.stagger > :nth-child(5) { --i: 4; }
+.stagger > :nth-child(6) { --i: 5; }
+.stagger > :nth-child(7) { --i: 6; }
+.stagger > :nth-child(8) { --i: 7; }
+.stagger > :nth-child(n + 9) { --i: 8; }
+
+/* Below the fold: the same fade, driven by scroll position where the browser supports it. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: rise linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+}
+
+/* Cards lift toward the pointer. */
+.lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.lift:hover {
+  transform: translateY(-3px);
+  border-color: rgba(192, 132, 255, 0.4);
+  box-shadow: 0 14px 34px -14px rgba(153, 57, 255, 0.6);
+}
+
+/* Chart: the line draws itself, the fill fades in, the markers pop one by one. */
+.draw {
+  stroke-dasharray: 1;
+  animation: draw 1.4s ease-out 0.15s backwards;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.fade {
+  animation: fade 1s ease-out 0.9s backwards;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  animation-delay: calc(0.3s + var(--i, 0) * 110ms);
+}
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* Avatars blink, each on its own clock. */
+.blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 5.5s infinite;
+  animation-delay: calc(var(--b, 0) * -1s);
+}
+@keyframes blink {
+  0%, 95%, 100% { transform: scaleY(1); }
+  97.5% { transform: scaleY(0.08); }
+}
+
+/* The QoreChain gradient drifts across text, pills and the banner. Only with motion on: the
+   wider background would otherwise freeze on its purple end. Where an element also has an
+   entrance, both animations are listed together, since one `animation` replaces another. */
+@media (prefers-reduced-motion: no-preference) {
+  .qgrad-text,
+  .glow-blue,
+  .card-orange {
+    background-size: 220% 100%;
+    animation: drift 7s ease-in-out infinite alternate;
+  }
+  .aurora {
+    background-size: 180% 180%;
+    animation: drift 14s ease-in-out infinite alternate;
+  }
+  .rise.qgrad-text,
+  .stagger > .card-orange {
+    animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, drift 7s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i, 0) * 70ms), 0s;
+  }
+  .stagger > .aurora {
+    animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, drift 14s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i, 0) * 70ms), 0s;
+  }
+}
+@keyframes drift {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+/* Bars fill from the left. */
+.barfill {
+  transform-origin: left;
+  animation: barfill 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s backwards;
+}
+@keyframes barfill {
+  from { transform: scaleX(0); }
+}
+
+/* A value that just changed flashes once. */
+.flash {
+  animation: flash 0.9s ease-out;
+}
+@keyframes flash {
+  from {
+    text-shadow: 0 0 18px currentColor;
+    transform: scale(1.06);
+  }
+}
+
+.flash2 {
+  animation: flash2 0.9s ease-out;
+}
+@keyframes flash2 {
+  from {
+    text-shadow: 0 0 18px currentColor;
+    transform: scale(1.06);
+  }
+}
+
+/* Ticker: two copies of the row slide left forever; hover pauses it. */
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 60s linear infinite;
+}
+.marquee:hover,
+.marquee:focus-within {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Standing still, the second copy would just repeat the names. */
+  .marquee > :nth-child(2) {
+    display: none;
+  }
+}
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+/* Pages cross-fade on full navigations (Chromium). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }

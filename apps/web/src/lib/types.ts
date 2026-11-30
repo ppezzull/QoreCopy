@@ -27,15 +27,15 @@ export type Swap = {
   txHash: string;
   height: string;
   msgIndex: number;
-  poolId: string;
+  poolId: number;
   sender: string;
   denomIn: string;
   denomOut: string;
   amountIn: string;
   amountOut: string;
   feeBps: number | null;
-  tokenIn?: string | null;
-  tokenOut?: string | null;
+  tokenIn: string;
+  tokenOut: string;
 };
 
 export type Follower = {
@@ -58,10 +58,10 @@ export type Follower = {
 export type CopyStatus = "copied" | "skipped" | "failed";
 
 export type Copy = {
-  id: string;
+  id: number;
   followerId: string;
   traderTxHash: string;
-  poolId: string;
+  poolId: number;
   tokenIn: string;
   tokenOut: string;
   amountIn: string;
