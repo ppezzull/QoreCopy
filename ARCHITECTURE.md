@@ -1,0 +1,96 @@
+# QoreCopy, architecture
+
+QoreCopy is a copy trading daemon for QoreChain's native AMM, on the public testnet `qorechain-diana` only. It follows three real traders, copies each of their swaps from a mirror account inside fixed limits, and is built so that every copy leaves a receipt on a second ledger in the same transaction. One line: choose a trader, and every swap they make is copied inside your limits, with a receipt in the same transaction.
+
+The daemon is deterministic. No language model takes part in any decision: the trader's swap is the order, the policy is code, the chain is the last check.
+
+## The four parts
+
+```mermaid
+flowchart LR
+    T[Trader on the native pool] -->|amm_swap on chain| E[Eye]
+    E --> B[Brain]
+    B -->|outside the rules: skip recorded| S[Copy records]
+    B -->|inside the rules| H[Hand]
+    H -->|swap plus receipt, one transaction| C[Chain]
+    C -->|events and history| I[Index]
+    I --> A[API on 127.0.0.1:8787]
+    S --> A
+    A -->|SSE| W[Web dashboard]
+    W -->|stop, start| B
+```
+
+### The eye (`apps/daemon/src/watch.ts`)
+
+A WebSocket subscription on the consensus node, `tm.event='Tx'`, filtered in our code by the sender addresses we follow. It never decides and never signs. If the socket drops it falls back to polling `tx_search` (`message.module='amm'`) every 10 seconds, and it reports `live`, `polling` or `down` to the API. Measured on 10 live swaps of a real trader on 2026-11-30: the event was parsed a median 4 ms after we first spotted the block (maximum 13 ms), and a median 1,657 ms after the block's own header timestamp (`docs/internal/03-spike.md`, step D).
+
+### The brain (`packages/core/src/policy.ts`, `apps/daemon/src/brain.ts`)
+
+Input: the trader's `amm_swap` event, the mirror account's state, a fresh quote from the chain. Eight rules run in order, and the first that trips skips the copy. Who imposes each rule matters and is tabulated in `THREAT_MODEL.md`: `minOut` and the chain's 5 percent impact cap are chain guarantees, the rest is our code.
+
+| # | Rule | Starting value |
+|---|---|---|
+| 1 | Trader is followed and not stopped | config |
+| 2 | Pool is allowlisted | pools 2, 4, 6, 7 |
+| 3 | 60 seconds since our last copy of this trader | 60 s |
+| 4 | Trader's swap is at most 1 percent of the pool reserve of that token | 1 percent |
+| 5 | The mirror account holds the input token | balance |
+| 6 | Copy size plus maximum fee stays inside the daily cap | 30 QOR per day |
+| 7 | Quote gives output above zero and impact under 2 percent | 2 percent |
+| 8 | `minOut` equals the quote minus the tolerance | 1 percent |
+
+The copy size is fixed at 0.5 QOR. A swap whose input is not QOR is copied at the trader's own price on the same pool, and counted against the budget at its QOR value. Every skipped swap is recorded with the rule number and reason, and shown in the dashboard.
+
+### The hand (`apps/daemon/src/hand.ts`, `real-hand.ts`)
+
+Builds, signs and broadcasts. Every transaction is hybrid signed: an ML-DSA-87 key registered on chain with proof of possession, plus the classical key. Only the one-time key registration is classical. The budget counts the worst fee the gas fallback allows (800,000 gas at 0.15 uqor, 0.12 QOR per copy); a measured AMM transaction on this chain paid about 0.047 QOR, so the budget is conservative per copy.
+
+### The index and the API (`apps/daemon/src/main.ts`, `api/`)
+
+At startup the index downloads the AMM history with `tx_search` and rebuilds the leaderboard in memory: swaps, QOR volume, buys and sells, last swap per trader. After that it refreshes from the latest page every 10 seconds. There is no database: a restart rebuilds from the chain.
+
+The API is Hono on `127.0.0.1:8787`: `GET /health`, `/leaders`, `/leaders/:address/swaps`, `/followers`, `/copies`, `/copies/stream` (SSE), `/lab/runs/:id`, and `POST /followers/:id/stop` and `/start`, which require a token in `X-QoreCopy-Token` and refuse everyone when no token is configured.
+
+## The two messages of a replica
+
+One replica is one Cosmos transaction, which is atomic over its messages.
+
+1. **`MsgSwapExactIn`**: the fixed copy size, `minOut` taken from a fresh quote minus the 1 percent tolerance. The chain reverts the swap if the actual output is below `minOut`.
+2. **`MsgCrossVMCall`**: synchronous, toward the EVM contract `QoreCopyJournal` (`packages/contracts/src/QoreCopyJournal.sol`). The contract validates the receipt note, counts it, and calls the CrossVM bridge precompile at `0x...0901` with `{"record":{"note":"..."}}` toward the Native CosmWasm receipts contract `qday-receipts` (`qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8`). If the Native side refuses, the contract reverts, and the swap is undone with it.
+
+If the receipt fails, the swap fails with it. If the swap fails, nothing was spent except, in the worst case, the fee.
+
+The receipt note carries at most 140 printable ASCII characters, no quote and no backslash, so it cannot inject JSON:
+
+```
+qc1|t:<first 10 of the trader>|p:<pool>|a:<tokenIn>:<amount>:<tokenOut>:<amount>|h:<first 8 of the trader hash>
+```
+
+A follower that is stopped sends one last receipt with the note `qc|stop|<trader>` and then copies nothing until started again.
+
+TODO(spike C): whether the live chain accepts `MsgSwapExactIn` and `MsgCrossVMCall` in one transaction has not been measured. Until it is, the atomicity claim is design, not fact. Also still TODO(spike B): no swap signed by this code has landed on chain, and the journal is not deployed (`config/testnet.json` has `"journal": null`), so today a copy would be a bare swap without a receipt. That is a declared limitation of `apps/daemon/src/real-hand.ts`.
+
+## Configuration
+
+Everything variable lives in `config/testnet.json`: chain id and endpoints, the receipts contract, the journal address (null until deployed), the policy values of the eight rules, the token names and decimals, the three follower and trader pairs, the API port. Money values are decimal strings because JSON cannot hold big integers. `QORECOPY_CONFIG` selects a different file; `QORECOPY_JOURNAL` overrides the journal address. No `if` on the network anywhere in the code.
+
+Secrets are only in `.env.local` on the machine that runs the daemon: the mnemonics of `house`, `follower-1..3` and `relayer`, named `HOUSE_MNEMONIC`, `FOLLOWER_1_MNEMONIC` and so on, plus `AGENT_ED25519_KEY`. Nothing else is stored anywhere.
+
+## Level A or level B, and why
+
+- **Level A**: the agent's key is linked to the follower account with an `amm` permission and spending rules, and the chain enforces the limits. The plan's first choice, decided by spike step A.
+- **Level B**: the follower funds a separate mirror account with only what it is willing to lose, and the daemon holds that account's keys. Every limit is our code.
+
+TODO(spike A): level A is unproven. The only message types observed signed by linked keys so far are `MsgExecuteEVM` and `MsgExecuteCosmos`; whether a linked key can sign an `amm` swap has not been tested on the live chain, because the test accounts are unfunded. Until that is decided, the daemon runs level B (`apps/daemon/src/main.ts` hardcodes level B). Level B's accepted risk is stated in `THREAT_MODEL.md`: the 30 QOR daily cap binds our brain, not an attacker who holds the mirror keys.
+
+## What is proven and what is not
+
+| Claim | Proof |
+|---|---|
+| The eight rules hold on 1,466 real swaps of 2026-11-29 | 97 Vitest tests, `pnpm test`
+| The journal contract reverts if the bridge refuses | 14 Foundry tests with a mocked bridge, `pnpm test:contracts`. A mock proves nothing about the live chain |
+| The eye sees a trader's swap within milliseconds | Measured on 10 live swaps, 2026-11-30 (step D above) |
+| A hybrid signed swap on chain | TODO(spike B) |
+| Swap and receipt in one transaction | TODO(spike C) |
+| Level A limits enforced by the chain | TODO(spike A) |
+| A real copy, end to end | Never run. `pnpm evidence` re-checks every claim against the chain and exits non zero while any row is unconfirmed |
