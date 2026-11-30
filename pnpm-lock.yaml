@@ -11,6 +11,9 @@ importers:
       '@cosmjs/stargate':
         specifier: 0.39.0
         version: 0.39.0
+      '@noble/curves':
+        specifier: ^1.9.7
+        version: 1.9.7
       '@qorechain/evm':
         specifier: 0.14.0
         version: 0.14.0(viem@2.58.8(typescript@5.9.3))

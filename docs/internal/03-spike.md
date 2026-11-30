@@ -72,6 +72,6 @@ Compilare a fine spike.
 | A | TODO | | |
 | B | TODO | | |
 | C | TODO | | |
-| D | TODO | | |
+| D | Passato: l'evento arriva in meno di 5 secondi e il mittente è letto dall'attributo `sender` di `amm_swap` | | WebSocket live (`subscribe` con `tm.event='Tx'`, filtro mittente lato nostro): 10 swap del trader `qor1sad98a2y…` in raffica, mediana 1.657 ms e massimo 1.715 ms dall'ora del blocco (header del blocco letto via RPC `block`, risoluzione al millisecondo), mediana 4 ms e massimo 13 ms dal primo avvistamento del blocco da parte nostra; misurato il 30/11/2026 alle 05:53 UTC. Ripiego `tx_search` provato con un poll diretto: 100 tx AMM in pagina 1 di 1.926 totali, ultimo swap del trader a 0 minuti. Swap nostro del passo B: TODO |
 
 **Livello scelto:** TODO. **Ripiegamenti attivi:** TODO.
