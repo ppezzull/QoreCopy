@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "test:contracts": "cd packages/contracts && forge test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "forge-std": "cd packages/contracts && forge install foundry-rs/forge-std --no-git",
     "dev": "pnpm -r --parallel dev",
     "evidence": "node scripts/evidence.mjs"
   },

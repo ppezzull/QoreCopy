@@ -8,3 +8,6 @@ cache/
 out/
 *.tsbuildinfo
 .DS_Store
+
+# Foundry: forge-std is installed with `forge install foundry-rs/forge-std --no-git`
+packages/contracts/lib/
