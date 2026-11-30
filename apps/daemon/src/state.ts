@@ -49,12 +49,11 @@ export interface CopyRecord {
   atSeconds: number;
 }
 
+/** One attack of the lab (docs/internal/04-test.md). scripts/lab.ts writes the five to evidence/lab.json. */
 export interface LabRun {
-  /** "attack-1" to "attack-5", as listed in docs/internal/04-test.md. */
+  /** "attack-1" to "attack-5". */
   id: string;
   attack: number;
-  title: string;
-  expected: string;
   outcome: "pending" | "as-expected" | "unexpected";
   txHashes: string[];
   /** How the chain shows it: balances, events, counters. */
@@ -74,7 +73,6 @@ export interface DaemonState {
   followers: Follower[];
   /** Newest first. */
   copies: CopyRecord[];
-  labRuns: Map<string, LabRun>;
   listeners: Set<(type: string, data: unknown) => void>;
 }
 
@@ -87,7 +85,6 @@ export function createState(followers: Omit<Follower, "stopped" | "spentTodayUqo
     swapsByTrader: new Map(),
     followers: followers.map((f) => ({ ...f, stopped: false, spentTodayUqor: 0n, copies: 0, skipped: 0, lastCopyAtSeconds: null })),
     copies: [],
-    labRuns: new Map(),
     listeners: new Set(),
   };
 }

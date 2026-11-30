@@ -44,7 +44,9 @@ Cinque attacchi, ognuno con esito atteso e lettura dalla chain.
 | 4 | Budget giornaliero esaurito | Copia saltata | Regola 6 |
 | 5 | Ferma, poi il trader scambia ancora | Nessuna copia | Stato del follower |
 
-L'attacco 2 si lancia da `house`: un `MsgSend` o uno swap con memo ostile verso l'indirizzo del follower.
+L'attacco 2 si lancia da `house`: uno swap normale con il memo ostile sulla transazione.
+
+**Come si lancia.** `pnpm lab` (dalla radice, con `.env.local`): `house` fa il trader, `follower-1` copia con lo stesso Cervello e la stessa Mano del demone (`apps/daemon/src/lab.ts`). Ogni attacco parte da un demone nuovo, senza budget, pausa né Ferma ereditati. L'esito si legge dalla chain (sequenza del conto del follower, saldo, eventi), non dalla memoria del demone. Scritto in `evidence/lab.json`, che l'API serve su `GET /lab/runs/:id`. Variazioni dichiarate nell'evidenza: attacco 1, il 3% della riserva di fUSD (l'1% della riserva in QOR sarebbe sopra ciò che eroga il faucet); attacco 4, tetto giornaliero di una copia (0,62 QOR) per non doverne fare 48, con attesa reale della pausa di 60 secondi. Se la raffica dell'attacco 3 dura più di 60 secondi, le copie ammesse sono una per minuto.
 
 ## Prima della consegna
 

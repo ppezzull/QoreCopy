@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import type { AmmSwap, Leader } from "@qorecopy/core";
 import { createApp } from "../src/api/app.ts";
 import { createState, emit, type CopyRecord, type DaemonState, type LabRun } from "../src/state.ts";
@@ -86,8 +89,6 @@ const skipped: CopyRecord = {
 const labRun: LabRun = {
   id: "attack-1",
   attack: 1,
-  title: "duplicate copy",
-  expected: "only one copy lands",
   outcome: "as-expected",
   txHashes: ["COPY_TX"],
   evidence: "one receipt event",
@@ -105,11 +106,18 @@ function makeState(): DaemonState {
   state.swapsByTrader.set(TRADER, [swap({ txHash: "TX1", height: 100n }), swap({ txHash: "TX2", height: 101n })]);
   // Newest first, as the daemon keeps them.
   state.copies = [copied, skipped];
-  state.labRuns.set("attack-1", labRun);
   return state;
 }
 
-const makeApp = () => createApp({ state: makeState(), token: TOKEN, tokenName });
+// The lab file is written by a script, so each test gets its own.
+let labFile: string;
+beforeEach(async () => {
+  labFile = join(await mkdtemp(join(tmpdir(), "qorecopy-api-")), "lab.json");
+  await writeFile(labFile, JSON.stringify([labRun]));
+});
+afterEach(() => rm(dirname(labFile), { recursive: true, force: true }));
+
+const makeApp = () => createApp({ state: makeState(), token: TOKEN, tokenName, labFile });
 
 describe("GET /health", () => {
   it("returns the health view", async () => {
@@ -119,7 +127,7 @@ describe("GET /health", () => {
   });
 
   it("reflects a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
     expect(await (await app.request("/health")).json()).toEqual({ blockHeight: 0, watching: "down", level: "B" });
   });
 });
@@ -136,7 +144,7 @@ describe("GET /leaders", () => {
   });
 
   it("returns an empty list on a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
     expect(await (await app.request("/leaders")).json()).toEqual({ leaders: [] });
   });
 });
@@ -170,7 +178,7 @@ describe("GET /leaders/:address/swaps", () => {
       TRADER,
       Array.from({ length: 60 }, (_, i) => swap({ txHash: `TX${i}`, height: BigInt(i) })),
     );
-    const app = createApp({ state, token: TOKEN, tokenName });
+    const app = createApp({ state, token: TOKEN, tokenName, labFile });
     const { swaps } = await (await app.request(`/leaders/${TRADER}/swaps`)).json();
     expect(swaps).toHaveLength(50);
     expect(swaps[0].txHash).toBe("TX59");
@@ -190,7 +198,7 @@ describe("GET /followers", () => {
     const follower = state.followers[0];
     follower.lastCopyAtSeconds = 1700000000;
     follower.spentTodayUqor = 400000n;
-    const app = createApp({ state, token: TOKEN, tokenName });
+    const app = createApp({ state, token: TOKEN, tokenName, labFile });
     const res = await app.request("/followers");
     expect(res.status).toBe(200);
     const { followers } = await res.json();
@@ -212,7 +220,7 @@ describe("GET /followers", () => {
   });
 
   it("returns an empty list on a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
     expect(await (await app.request("/followers")).json()).toEqual({ followers: [] });
   });
 });
@@ -220,7 +228,7 @@ describe("GET /followers", () => {
 describe("POST /followers/:id/stop and /start", () => {
   it("rejects a missing token without touching the state", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName });
+    const app = createApp({ state, token: TOKEN, tokenName, labFile });
     const res = await app.request("/followers/follower-1/stop", { method: "POST" });
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "unauthorized" });
@@ -229,7 +237,7 @@ describe("POST /followers/:id/stop and /start", () => {
 
   it("rejects a wrong token without touching the state", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName });
+    const app = createApp({ state, token: TOKEN, tokenName, labFile });
     const res = await app.request("/followers/follower-1/stop", {
       method: "POST",
       headers: { "X-QoreCopy-Token": "wrong" },
@@ -240,7 +248,7 @@ describe("POST /followers/:id/stop and /start", () => {
 
   it("stops and restarts with the right token, returning the follower", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName });
+    const app = createApp({ state, token: TOKEN, tokenName, labFile });
     const headers = { "X-QoreCopy-Token": TOKEN };
     const stop = await app.request("/followers/follower-1/stop", { method: "POST", headers });
     expect(stop.status).toBe(200);
@@ -310,7 +318,7 @@ describe("GET /copies", () => {
   });
 
   it("returns an empty list on a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
     expect(await (await app.request("/copies")).json()).toEqual({ copies: [] });
   });
 });
@@ -323,8 +331,6 @@ describe("GET /lab/runs/:id", () => {
       run: {
         id: "attack-1",
         attack: 1,
-        title: "duplicate copy",
-        expected: "only one copy lands",
         outcome: "as-expected",
         txHashes: ["COPY_TX"],
         evidence: "one receipt event",
@@ -337,6 +343,14 @@ describe("GET /lab/runs/:id", () => {
     const res = await makeApp().request("/lab/runs/attack-9");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ run: null });
+  });
+
+  it("reads the file on each call, and no file means no run", async () => {
+    const app = makeApp();
+    await writeFile(labFile, JSON.stringify([{ ...labRun, id: "attack-2", attack: 2, outcome: "unexpected" }]));
+    expect((await (await app.request("/lab/runs/attack-2")).json()).run.outcome).toBe("unexpected");
+    await rm(labFile);
+    expect(await (await app.request("/lab/runs/attack-1")).json()).toEqual({ run: null });
   });
 });
 
@@ -370,7 +384,7 @@ describe("GET /copies/stream", () => {
 
   it("opens with a health frame, then relays state events", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName });
+    const app = createApp({ state, token: TOKEN, tokenName, labFile });
     const res = await app.request("/copies/stream");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/event-stream");

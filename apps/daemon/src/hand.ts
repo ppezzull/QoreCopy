@@ -41,7 +41,7 @@ export async function loadAccount(name: string): Promise<UnifiedAccount> {
 }
 
 /** account number and sequence over net.rest; zero for an account the chain has not seen yet. */
-async function sequence(address: string): Promise<{ accountNumber: bigint; sequence: bigint }> {
+export async function sequence(address: string): Promise<{ accountNumber: bigint; sequence: bigint }> {
   const r = await fetch(`${net.rest}/cosmos/auth/v1beta1/accounts/${address}`);
   if (!r.ok) return { accountNumber: 0n, sequence: 0n };
   const a = (await r.json()).account;

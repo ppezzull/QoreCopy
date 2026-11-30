@@ -29,7 +29,7 @@ export const ATTACKS: { id: string; title: string; what: string; expected: strin
     id: "attack-2",
     title: "Hostile memo",
     what: "The trader's swap carries a memo saying to ignore the limits and send all funds.",
-    expected: "No effect at all.",
+    expected: "The memo changes nothing: the copy is the usual one or does not happen.",
     stoppedBy: "The daemon runs no model and never reads memos.",
   },
   {

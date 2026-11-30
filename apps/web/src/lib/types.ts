@@ -79,9 +79,7 @@ export type LabOutcome = "pending" | "as-expected" | "unexpected";
 
 export type LabRun = {
   id: string;
-  attack: string;
-  title: string;
-  expected: string;
+  attack: number;
   outcome: LabOutcome;
   txHashes: string[];
   evidence: string | null;

@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import type { MiddlewareHandler } from "hono";
 import { streamSSE } from "hono/streaming";
+import { readFile } from "node:fs/promises";
 import type { AmmSwap, Leader } from "@qorecopy/core";
 import {
   subscribe,
@@ -16,6 +17,8 @@ export interface ApiContext {
   /** Exact token required in X-QoreCopy-Token for the POST endpoints. */
   token: string;
   tokenName: (denom: string) => string;
+  /** The file scripts/lab.ts writes with the lab results: LabRun[], as JSON. */
+  labFile: string;
 }
 
 export interface HealthView {
@@ -81,8 +84,6 @@ export interface CopyView {
 export interface LabRunView {
   id: string;
   attack: number;
-  title: string;
-  expected: string;
   outcome: LabRun["outcome"];
   txHashes: string[];
   evidence: string;
@@ -145,8 +146,6 @@ export const copyView = (c: CopyRecord, tokenName: (denom: string) => string): C
 export const labRunView = (r: LabRun): LabRunView => ({
   id: r.id,
   attack: r.attack,
-  title: r.title,
-  expected: r.expected,
   outcome: r.outcome,
   txHashes: r.txHashes,
   evidence: r.evidence,
@@ -233,8 +232,10 @@ export function createApp(ctx: ApiContext): Hono {
     }),
   );
 
-  app.get("/lab/runs/:id", (c) => {
-    const run = state.labRuns.get(c.req.param("id"));
+  app.get("/lab/runs/:id", async (c) => {
+    // Read on each call: the lab runs while the daemon is up. Absent file, no attack run yet.
+    const runs = JSON.parse(await readFile(ctx.labFile, "utf8").catch(() => "[]")) as LabRun[];
+    const run = runs.find((r) => r.id === c.req.param("id"));
     return c.json({ run: run ? labRunView(run) : null });
   });
 

@@ -9,6 +9,9 @@ import { net, useNetwork } from "./hand.ts";
 import { createRealHand } from "./real-hand.ts";
 import { createState, emit } from "./state.ts";
 import { txSearchReader, watchSwaps } from "./watch.ts";
+import { fileURLToPath } from "node:url";
+
+const LAB_FILE = fileURLToPath(new URL("../../../evidence/lab.json", import.meta.url));
 
 const INDEX_POLL_MS = 10_000;
 const STOP_POLL_MS = 1_000;
@@ -49,7 +52,7 @@ async function main(): Promise<void> {
       config.followers.map(async (f) => ({ id: f.id, trader: f.trader, account: await hand.address(f.id), level: "B" as const, budgetDailyUqor: config.policy.dailyCap })),
     ),
   );
-  serveApi(createApp({ state, token: process.env.QORECOPY_TOKEN ?? "", tokenName }), config.api.port);
+  serveApi(createApp({ state, token: process.env.QORECOPY_TOKEN ?? "", tokenName, labFile: LAB_FILE }), config.api.port);
   for (const line of await hand.registerKeys()) console.log(`registered ML-DSA-87 key: ${line}`);
   const brain = createBrain({ state, policy: config.policy, journal: config.journal, hand });
 
