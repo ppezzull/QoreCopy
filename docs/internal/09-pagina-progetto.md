@@ -36,7 +36,7 @@ Four pieces. The eye subscribes to new transactions with @qorechain/sdk and filt
 
 The receipt path is QoreCopyJournal.sol. It calls the Cross-VM precompile, which calls the approved Native receipts contract in the same transaction. The daemon runs at level B: it holds the mirror account keys and enforces the limits in its own code. Level A, a linked key whose limits the chain enforces, is written and not yet proven on chain.
 
-Kits in the repo: @qorechain/sdk 0.14.0, @qorechain/evm 0.14.0, and the create-qorechain-dapp 0.14.0 scaffold. Contracts are Foundry. Tests are Vitest and forge test. The repo's `.mcp.json` configures the official QoreChain MCP server for chain reads. What the chain has and has not accepted is recorded in JUDGES.md. How the code was written with AI tools is in AI_USAGE.md.
+Kits in the repo: @qorechain/sdk 0.14.0, @qorechain/evm 0.14.0, and the create-qorechain-dapp 0.14.0 scaffold. Contracts are Foundry. Tests are Vitest and forge test. The build used the official QoreChain MCP server for chain reads. What the chain has and has not accepted is recorded in JUDGES.md. How the code was written with AI tools is in AI_USAGE.md.
 ```
 
 **Public GitHub repository:** `https://github.com/ppezzull/QoreCopy`
