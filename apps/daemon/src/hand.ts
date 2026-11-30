@@ -177,6 +177,9 @@ export async function quote(poolId: number, denomIn: string, amountIn: bigint): 
 export async function poolReserves(poolId: number): Promise<Record<string, bigint>> {
   const r = await fetch(`${net.rest}/qorechain/amm/v1/pools/${poolId}`);
   if (!r.ok) throw new Error(`pool ${poolId} failed: HTTP ${r.status}`);
-  const p = await r.json();
+  // The chain wraps the pool as {"pool": {...}}; an unwrapped answer is accepted too.
+  const j = await r.json();
+  const p = j.pool ?? j;
+  if (p.reserve_a === undefined || p.reserve_b === undefined) throw new Error(`pool ${poolId}: no reserves in the answer`);
   return { [p.token_a]: BigInt(p.reserve_a), [p.token_b]: BigInt(p.reserve_b) };
 }

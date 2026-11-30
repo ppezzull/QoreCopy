@@ -1,7 +1,7 @@
 // The Cervello wiring: a trader's swap in, a copy, a skip or a failure out. Deterministic:
 // the policy is code, the chain has the last word. No model, no clock inside the decision.
 import { decide, lagBps, receiptNote, type AmmSwap, type PolicyConfig } from "@qorecopy/core";
-import { emit, type CopyRecord, type DaemonState, type Follower } from "./state.ts";
+import { emit, rememberSwap, type CopyRecord, type DaemonState, type Follower } from "./state.ts";
 
 /** What the brain needs from the hand. The real one talks to the chain; tests inject a fake. */
 export interface Hand {
@@ -159,10 +159,7 @@ export function createBrain(opts: {
   return {
     /** Records the swap in the index and, if a follower copies that trader, acts on it. */
     onSwap(swap: AmmSwap): void {
-      const history = state.swapsByTrader.get(swap.sender) ?? [];
-      history.push(swap);
-      if (history.length > 50) history.shift();
-      state.swapsByTrader.set(swap.sender, history);
+      rememberSwap(state, swap);
       const follower = state.followers.find((f) => f.trader === swap.sender);
       if (!follower) return;
       queues.set(

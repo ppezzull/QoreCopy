@@ -104,6 +104,21 @@ export function createState(
   };
 }
 
+const HISTORY_PER_TRADER = 50;
+
+/**
+ * Adds a swap to its trader's history: oldest first, at most 50, no duplicates. Both the eye (live
+ * swaps of followed traders) and the index (history of everyone) write here, in any order.
+ */
+export function rememberSwap(state: DaemonState, swap: AmmSwap): void {
+  const history = state.swapsByTrader.get(swap.sender) ?? [];
+  if (history.some((s) => s.txHash === swap.txHash && s.msgIndex === swap.msgIndex)) return;
+  history.push(swap);
+  history.sort((a, b) => (a.height < b.height ? -1 : a.height > b.height ? 1 : a.msgIndex - b.msgIndex));
+  if (history.length > HISTORY_PER_TRADER) history.splice(0, history.length - HISTORY_PER_TRADER);
+  state.swapsByTrader.set(swap.sender, history);
+}
+
 /** Push to the stream subscribers. Returns an unsubscribe function. */
 export function subscribe(state: DaemonState, listener: (type: string, data: unknown) => void): () => void {
   state.listeners.add(listener);
