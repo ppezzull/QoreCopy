@@ -43,7 +43,7 @@ All code by the `qorecopy` session, one area per commit:
 | `e7af080` | two fixes found on a read-through: the API token check and a crash on a zero-output swap |
 | after it | `THREAT_MODEL.md`, this document, `README.md`, `ARCHITECTURE.md`, `JUDGES.md` and `scripts/evidence.mjs`, each drafted by a separate subagent and then corrected by the main session |
 
-Tests as of 2026-11-30, run today on this machine: `pnpm test` passes 97 tests in 10 files, including the policy against 1,466 real AMM swaps from 2026-11-29 and the index against the same day's leader numbers. `pnpm test:contracts` passes 14 Foundry tests, including a fuzz and invariant suite that keeps the receipt counter equal to successful bridge calls over 32 runs.
+Tests as of 2026-11-30, run today on this machine: `pnpm test` passes 98 tests in 10 files, including the policy against 1,466 real AMM swaps from 2026-11-29 and the index against the same day's leader numbers. `pnpm test:contracts` passes 14 Foundry tests, including a fuzz and invariant suite that keeps the receipt counter equal to successful bridge calls over 32 runs.
 
 ## What the human decided and verified
 
@@ -80,7 +80,7 @@ Only what the sources support.
 
 ## How to check this
 
-- `pnpm test`: 97 tests, 10 files. `pnpm test:contracts`: 14 tests. Both green on 2026-11-30.
+- `pnpm test`: 98 tests, 10 files. `pnpm test:contracts`: 14 tests. Both green on 2026-11-30.
 - `pnpm typecheck` and `pnpm build` in `apps/web` were green at the 06:55 CET handoff.
 - The fixture behind the policy and index tests: `fixtures/amm-swaps-2026-11-29.json.gz`, 1,466 swaps, plus `fixtures/amm-leaders-2026-11-29.json`.
 - `git log --oneline`: the commits in the table above, all by the `qorecopy` session that owns the code.

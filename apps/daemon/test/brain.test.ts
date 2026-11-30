@@ -85,6 +85,16 @@ describe("the brain", () => {
     expect(state.copies[0]).toMatchObject({ status: "skipped", rule: 1, reason: "stopped" });
   });
 
+  it("skips a swap on a pool that is not allowed, with that reason and not a sizing one", async () => {
+    const f = fakeHand();
+    const { state, brain } = setup(f.hand);
+    // Pool 3 is fUSD/fETH, outside the allowlist: seen live, it was reported as "no-qor-side".
+    brain.onSwap(swap({ poolId: 3, denomIn: FUSD, denomOut: "erc20:feth", amountIn: 30n, amountOut: 2n }));
+    await brain.idle();
+    expect(f.sent).toHaveLength(0);
+    expect(state.copies[0]).toMatchObject({ status: "skipped", rule: 2, reason: "pool-not-allowed" });
+  });
+
   it("skips a trader swap that paid out nothing, instead of crashing on the lag", async () => {
     const f = fakeHand();
     const { state, brain } = setup(f.hand);

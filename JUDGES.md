@@ -8,7 +8,7 @@ An honest note first: the code and its local tests are in place, but no copy has
 
 ```sh
 pnpm i
-pnpm test             # 97 tests, including the 8 rules against 1,466 real swaps of 2026-11-29
+pnpm test             # 98 tests, including the 8 rules against 1,466 real swaps of 2026-11-29
 pnpm test:contracts   # 14 Foundry tests of the journal contract (first time: pnpm forge-std)
 pnpm --filter @qorecopy/web dev   # dashboard on http://localhost:3000, shows its "daemon down" state
 ```

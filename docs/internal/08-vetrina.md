@@ -27,7 +27,7 @@ Cinque pagine, tutte in inglese, tutte già collegate all'API vera: `/`, `/leade
 
 - **Palette:** deliberata e coerente ("Night-ledger": fondo `#0e1322`, pannelli `#171d33`, oro `#e6b954`, verde menta per ciò che è riuscito, ruggine per ciò che è saltato). Cinque classi condivise in `globals.css`: `.panel`, `.data`, `.tables`, `.badge`, `.receipt`.
 - **Baseline, non design:** tipografia (solo font di sistema), bottoni, titoli, spaziatura sono utility Tailwind inline. Il bottone Ferma è definito dentro `follower-card.tsx`, lo stile dei link è ripetuto in cinque punti. Niente favicon, niente immagine Open Graph, niente `loading.tsx`, `error.tsx`, `not-found.tsx`.
-- **Nessuno screenshot mai fatto.** Primo passo: guardare le pagine.
+- **Primi screenshot del 30/11 alle 22:51** (demone live, dati veri): `docs/screenshots/baseline-home-desktop.png` e `baseline-home-mobile.png`. Le pagine renderizzano con i dati della chain; su mobile le tabelle escono dallo schermo.
 
 ## 4. Il contratto: API del demone
 
@@ -79,6 +79,9 @@ Lo stream live dal browser funziona solo se la pagina è servita da `localhost` 
 1. Guardare le cinque pagine e fare gli screenshot (strumento consigliato: `chrome-devtools` dell'MCP, con il `pageId` numerico).
 2. Bug: la tabella degli swap del trader (`leaders/[address]/page.tsx`, righe 87-90) usa i denom grezzi (`erc20:0x...`) al posto dei nomi dei token e scala male fBTC (8 decimali) e fETH (18). L'API dà già `tokenIn` e `tokenOut`: usarli.
 3. Bug: l'etichetta "Last tx" nella classifica linka "history" e non mostra l'ultima transazione.
+4. Bug (visto nello screenshot mobile): errore di hydration sulla home in dev, "Hydration failed because the server rendered HTML didn't match the client". I tempi relativi sono calcolati con `Date.now()` al render (`fmtAgo` in `lib/format.ts`): calcolarli solo sul client.
+5. Mobile (visto nello screenshot): le tabelle escono dallo schermo (la home è larga 753 px a 390), la navigazione va a capo e la pillola di stato finisce fuori. Servono lo scroll orizzontale delle tabelle e un'intestazione pensata per 390 px.
+6. Colonna "Swaps/day": sovrastima chi ha una finestra di storia corta nell'indice (nel primo screenshot 6.350 al giorno per un trader con 635 swap). Mostrare "negli ultimi N ore" oppure toglierla finché il backend non la ricalcola.
 
 **P1, design system** (in `globals.css` e in componenti)
 

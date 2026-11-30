@@ -87,7 +87,7 @@ TODO(spike A): level A is unproven. The only message types observed signed by li
 
 | Claim | Proof |
 |---|---|
-| The eight rules hold on 1,466 real swaps of 2026-11-29 | 97 Vitest tests, `pnpm test`
+| The eight rules hold on 1,466 real swaps of 2026-11-29 | 98 Vitest tests, `pnpm test`
 | The journal contract reverts if the bridge refuses | 14 Foundry tests with a mocked bridge, `pnpm test:contracts`. A mock proves nothing about the live chain |
 | The eye sees a trader's swap within milliseconds | Measured on 10 live swaps, 2026-11-30 (step D above) |
 | A hybrid signed swap on chain | TODO(spike B) |

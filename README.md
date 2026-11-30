@@ -14,7 +14,7 @@ One line: choose a trader, and every swap they make is copied inside your limits
 
 | Part | State |
 |---|---|
-| Brain: eight copy rules, pure deterministic code | Done, 97 Vitest tests green, including all 1,466 swaps of the 2026-11-29 fixture |
+| Brain: eight copy rules, pure deterministic code | Done, 98 Vitest tests green, including all 1,466 swaps of the 2026-11-29 fixture |
 | Eye: live swap watcher on the testnet | Done and measured: it reads a trader's swap a median 4 ms after first spotting the block (10 live swaps, 2026-11-30) |
 | Index: trader leaderboard from chain history | Done, matches the recorded fixture numbers |
 | API and dashboard | API done and tested. Dashboard: a working baseline, five pages, live over SSE, Stop and Start buttons; the design pass is in progress |
@@ -30,7 +30,7 @@ One line: choose a trader, and every swap they make is copied inside your limits
 
 ```sh
 pnpm i
-pnpm test             # 97 tests, about 1 s
+pnpm test             # 98 tests, about 1 s
 pnpm test:contracts   # 14 tests; first time only: pnpm forge-std (needs Foundry 1.7.1)
 pnpm typecheck
 ```

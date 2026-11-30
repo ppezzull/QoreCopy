@@ -87,6 +87,9 @@ export function createBrain(opts: {
 
     // The copy is worth a fixed amount of QOR. When the trader spends another token, the copy is
     // sized in that token at the trader's own price on the same pool.
+    // Before anything else the pool must be one of ours: the reason shown is then the true one.
+    if (!policy.allowedPoolIds.includes(swap.poolId)) return skip(2, "pool-not-allowed");
+
     let copyAmountIn = policy.copySize;
     if (swap.denomIn !== "uqor") {
       if (swap.denomOut !== "uqor" || swap.amountOut === 0n) return skip(2, "no-qor-side");
