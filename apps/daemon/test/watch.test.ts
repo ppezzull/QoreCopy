@@ -81,13 +81,13 @@ interface Recorder {
   watch: Watcher;
 }
 
-function recorder(opts: { client: SubscriptionClient; reader: PageReader; maxSeen?: number }): Recorder {
+function recorder(opts: { client: SubscriptionClient; reader: PageReader; maxSeen?: number; traders?: () => readonly string[] }): Recorder {
   const swaps: AmmSwap[] = [];
   const statuses: string[] = [];
   const blocks: number[] = [];
   const watch = watchSwaps({
     rpcUrl: "https://rpc-testnet.qore.host",
-    traders: TRADERS,
+    traders: () => TRADERS,
     onSwap: (s) => swaps.push(s),
     onStatus: (s) => statuses.push(s),
     onBlock: (h) => blocks.push(h),
@@ -127,6 +127,20 @@ describe("watchSwaps", () => {
       amountOut: expect.any(BigInt),
       feeBps: 30,
     });
+  });
+
+  it("reads the followed list on every swap: a trader followed while the daemon runs is delivered", async () => {
+    const fake = fakeClient();
+    let followed: string[] = [];
+    const rec = recorder({ client: fake.client, reader: emptyReader, traders: () => followed });
+    await flush();
+
+    fake.emitTx(txEvent(traderTx));
+    expect(rec.swaps).toHaveLength(0);
+
+    followed = TRADERS;
+    fake.emitTx(txEvent({ ...traderTx, hash: "ABCD" }));
+    expect(rec.swaps.map((s) => s.txHash)).toEqual(["ABCD"]);
   });
 
   it("delivers a swap seen by both the catch-up poll and the subscription exactly once", async () => {

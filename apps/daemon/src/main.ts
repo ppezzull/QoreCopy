@@ -7,11 +7,12 @@ import { createBrain } from "./brain.ts";
 import { loadConfig } from "./config.ts";
 import { net, useNetwork } from "./hand.ts";
 import { createRealHand } from "./real-hand.ts";
-import { createState, emit } from "./state.ts";
+import { createState, emit, readFollows, writeFollows } from "./state.ts";
 import { txSearchReader, watchSwaps } from "./watch.ts";
 import { fileURLToPath } from "node:url";
 
 const LAB_FILE = fileURLToPath(new URL("../../../evidence/lab.json", import.meta.url));
+const FOLLOWS_FILE = process.env.QORECOPY_FOLLOWS ?? fileURLToPath(new URL("../../../data/follows.json", import.meta.url));
 
 const INDEX_POLL_MS = 10_000;
 const STOP_POLL_MS = 1_000;
@@ -43,16 +44,22 @@ async function main(): Promise<void> {
   const config = await loadConfig();
   useNetwork(config.network);
   const tokenName = (denom: string) => config.policy.tokens[denom]?.name ?? "T:" + denom.slice(-6);
-  const hand = await createRealHand(
-    config.followers.map((f) => f.id),
-    config.journal,
-  );
+  const hand = await createRealHand(config.mirrors, config.journal);
   const state = createState(
-    await Promise.all(
-      config.followers.map(async (f) => ({ id: f.id, trader: f.trader, account: await hand.address(f.id), level: "B" as const, budgetDailyUqor: config.policy.dailyCap })),
-    ),
+    await Promise.all(config.mirrors.map(async (id) => ({ id, account: await hand.address(id) }))),
+    ((await readFollows(FOLLOWS_FILE)) ?? config.examples).map((f) => ({ ...f, level: "B" as const })),
   );
-  serveApi(createApp({ state, token: process.env.QORECOPY_TOKEN ?? "", tokenName, labFile: LAB_FILE }), config.api.port);
+  serveApi(
+    createApp({
+      state,
+      token: process.env.QORECOPY_TOKEN ?? "",
+      tokenName,
+      dailyCap: config.policy.dailyCap,
+      labFile: LAB_FILE,
+      saveFollows: (followers) => writeFollows(FOLLOWS_FILE, followers),
+    }),
+    config.api.port,
+  );
   for (const line of await hand.registerKeys()) console.log(`registered ML-DSA-87 key: ${line}`);
   const brain = createBrain({ state, policy: config.policy, journal: config.journal, hand });
 
@@ -90,7 +97,7 @@ async function main(): Promise<void> {
   // The eye: live subscription for the followed traders, polling when the socket drops.
   const eye = watchSwaps({
     rpcUrl: net.rpc,
-    traders: config.followers.map((f) => f.trader),
+    traders: () => state.followers.map((f) => f.trader),
     onSwap: brain.onSwap,
     onStatus: (status) => {
       state.watching = status;

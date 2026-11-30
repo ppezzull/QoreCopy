@@ -39,8 +39,11 @@ export type Swap = {
 };
 
 export type Follower = {
+  /** The trader's address: a trader is followed at most once. */
   id: string;
   trader: string;
+  /** The mirror account's name, for example "follower-1"; `account` is its address. */
+  mirror: string;
   account: string;
   level: "A" | "B";
   stopped: boolean;

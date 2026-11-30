@@ -175,7 +175,8 @@ async function rowCopy({ rest, cfg, copies }, follower) {
 
 async function rowStop({ cfg, copies, receipts }) {
   const claim = "stop: no copy after the stop";
-  for (const f of cfg.followers) {
+  // The pairs the daemon follows: identified by trader, as the daemon keeps them.
+  for (const f of cfg.examples.map((e) => ({ ...e, id: e.trader }))) {
     const stop = copies.find((c) => c.followerId === f.id && c.status === "skipped" && c.reason === "stopped"); // newest first
     if (!stop) continue;
     const later = copies.slice(0, copies.indexOf(stop)).filter((c) => c.followerId === f.id);
@@ -277,7 +278,7 @@ async function main() {
   await push("receipt written by record()", rowReceipt(ctx));
   await push("swap and receipt in one tx", rowSameTx(ctx));
   await push("reverted tx left nothing", rowReverted(ctx));
-  for (const f of cfg.followers) await push(`copy by ${f.id}`, rowCopy(ctx, f));
+  for (const f of cfg.examples.map((e) => ({ ...e, id: e.trader }))) await push(`copy by ${f.id}`, rowCopy(ctx, f));
   await push("stop: no copy after the stop", rowStop(ctx));
   await push("mirror accounts and keys", rowAddresses(ctx));
   rows.push(...(await labRows(ctx)));

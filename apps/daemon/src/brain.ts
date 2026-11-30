@@ -7,15 +7,15 @@ import { emit, type CopyRecord, type DaemonState, type Follower } from "./state.
 export interface Hand {
   quote(poolId: number, denomIn: string, amountIn: bigint): Promise<{ amountOut: bigint; impactBps: number }>;
   poolReserve(poolId: number, denom: string): Promise<bigint>;
-  balance(followerId: string, denom: string): Promise<bigint>;
+  balance(mirror: string, denom: string): Promise<bigint>;
   /** The most a replica transaction can cost in uqor. */
   maxFeeUqor(): bigint;
   /** Sends the swap, followed by the receipt on the journal. Returns our transaction hash. */
-  copy(followerId: string, swap: { poolId: number; denomIn: string; copyAmountIn: bigint; denomOut: string; minOut: bigint }, note: string): Promise<string>;
+  copy(mirror: string, swap: { poolId: number; denomIn: string; copyAmountIn: bigint; denomOut: string; minOut: bigint }, note: string): Promise<string>;
   /** What our transaction's swap paid out; null if it did not swap. */
   swappedOut(txHash: string): Promise<bigint | null>;
   /** Sends a receipt on its own, for example when the follower is stopped. */
-  receipt(followerId: string, note: string): Promise<string>;
+  receipt(mirror: string, note: string): Promise<string>;
 }
 
 export interface CopyRequest {
@@ -38,7 +38,8 @@ export function createBrain(opts: {
 }) {
   const { state, policy, hand } = opts;
   const now = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
-  const queues = new Map<string, Promise<void>>(); // one transaction at a time per mirror account
+  const queues = new Map<string, Promise<void>>(); // one transaction at a time per mirror account, keyed by its name
+  const mirrors = new Map(state.mirrors.map((m) => [m.id, m]));
   const days = new Map<string, number>();
   const stopReceipts = new Map<string, string>();
   const name = (denom: string) => policy.tokens[denom]?.name ?? "T:" + denom.slice(-6);
@@ -78,11 +79,12 @@ export function createBrain(opts: {
       finish("skip");
     };
 
-    // The daily budget restarts at each UTC day.
+    // The daily budget is the mirror account's and restarts at each UTC day.
+    const mirror = mirrors.get(follower.mirror)!;
     const day = Math.floor(at / 86_400);
-    if (days.get(follower.id) !== day) {
-      follower.spentTodayUqor = 0n;
-      days.set(follower.id, day);
+    if (days.get(mirror.id) !== day) {
+      mirror.spentTodayUqor = 0n;
+      days.set(mirror.id, day);
     }
 
     // The copy is worth a fixed amount of QOR. When the trader spends another token, the copy is
@@ -102,7 +104,7 @@ export function createBrain(opts: {
     const [q, reserve, balance] = await Promise.all([
       hand.quote(swap.poolId, swap.denomIn, copyAmountIn),
       hand.poolReserve(swap.poolId, swap.denomIn),
-      hand.balance(follower.id, swap.denomIn),
+      hand.balance(follower.mirror, swap.denomIn),
     ]);
     const decision = decide({
       config: { ...policy, copySize: copyAmountIn },
@@ -111,7 +113,7 @@ export function createBrain(opts: {
         stopped: follower.stopped,
         trader: follower.trader,
         tokenInBalance: balance,
-        spentToday: follower.spentTodayUqor,
+        spentToday: mirror.spentTodayUqor,
         lastCopyAtSeconds: follower.lastCopyAtSeconds,
       },
       swap,
@@ -135,11 +137,11 @@ export function createBrain(opts: {
       txHash: swap.txHash,
     });
     follower.lastCopyAtSeconds = at;
-    follower.spentTodayUqor += policy.copySize + hand.maxFeeUqor();
+    mirror.spentTodayUqor += policy.copySize + hand.maxFeeUqor();
 
     const request: CopyRequest = { poolId: swap.poolId, denomIn: swap.denomIn, copyAmountIn, denomOut: swap.denomOut, minOut: decision.minOut };
     try {
-      record.txHash = await hand.copy(follower.id, request, record.receiptNote);
+      record.txHash = await hand.copy(follower.mirror, request, record.receiptNote);
       record.copyAmountOut = await hand.swappedOut(record.txHash);
       if (record.copyAmountOut === null) {
         record.status = "failed";
@@ -164,8 +166,8 @@ export function createBrain(opts: {
       const follower = state.followers.find((f) => f.trader === swap.sender);
       if (!follower) return;
       queues.set(
-        follower.id,
-        (queues.get(follower.id) ?? Promise.resolve())
+        follower.mirror,
+        (queues.get(follower.mirror) ?? Promise.resolve())
           .then(() => run(follower, swap))
           // A crash must leave a trace: its record was never written.
           .catch((e: unknown) => console.error(`copy of ${swap.txHash} for ${follower.id} crashed: ${String(e instanceof Error ? e.message : e).replace(/[^\x20-\x7E]/g, "?").slice(0, 300)}`)),
@@ -178,7 +180,7 @@ export function createBrain(opts: {
     /** One last receipt when the follower is stopped; nothing until it is started again. */
     async stopReceipt(follower: Follower): Promise<string | null> {
       if (!opts.journal || stopReceipts.has(follower.id)) return null;
-      const txHash = await hand.receipt(follower.id, `qc|stop|${follower.trader}`);
+      const txHash = await hand.receipt(follower.mirror, `qc|stop|${follower.trader}`);
       stopReceipts.set(follower.id, txHash);
       return txHash;
     },

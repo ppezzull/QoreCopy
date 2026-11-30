@@ -1,19 +1,28 @@
 // The daemon's memory: the eye, the brain and the hand write, the API reads. No database.
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { AmmSwap, Leader } from "@qorecopy/core";
 
 export type Level = "A" | "B";
 
-/** One mirror account and the trader it copies. */
-export interface Follower {
-  /** The account name in config, for example "follower-1". */
+/** A mirror account: its address and what it spent today. The daily cap is per account, shared by every trader it follows. */
+export interface Mirror {
+  /** The account name in the environment, for example "follower-1". */
   id: string;
-  trader: string;
-  /** The mirror account, qor1... */
+  /** The account on chain, qor1... */
   account: string;
+  spentTodayUqor: bigint;
+}
+
+/** One mirror account following one trader. */
+export interface Follower {
+  /** The trader's address: a trader is followed at most once, so it names the pair. */
+  id: string;
+  /** The mirror account, by name. */
+  mirror: string;
+  trader: string;
   stopped: boolean;
   level: Level;
-  budgetDailyUqor: bigint;
-  spentTodayUqor: bigint;
   copies: number;
   skipped: number;
   lastCopyAtSeconds: number | null;
@@ -70,20 +79,26 @@ export interface DaemonState {
   leaders: Leader[];
   /** Last 50 swaps per trader address, oldest first. */
   swapsByTrader: Map<string, AmmSwap[]>;
+  mirrors: Mirror[];
+  /** The followed traders, changed at runtime by the API. */
   followers: Follower[];
   /** Newest first. */
   copies: CopyRecord[];
   listeners: Set<(type: string, data: unknown) => void>;
 }
 
-export function createState(followers: Omit<Follower, "stopped" | "spentTodayUqor" | "copies" | "skipped" | "lastCopyAtSeconds">[]): DaemonState {
+export function createState(
+  mirrors: Omit<Mirror, "spentTodayUqor">[],
+  followed: { mirror: string; trader: string; level: Level }[] = [],
+): DaemonState {
   return {
     blockHeight: 0,
     watching: "down",
     level: "B",
     leaders: [],
     swapsByTrader: new Map(),
-    followers: followers.map((f) => ({ ...f, stopped: false, spentTodayUqor: 0n, copies: 0, skipped: 0, lastCopyAtSeconds: null })),
+    mirrors: mirrors.map((m) => ({ ...m, spentTodayUqor: 0n })),
+    followers: followed.map((f) => ({ ...f, id: f.trader, stopped: false, copies: 0, skipped: 0, lastCopyAtSeconds: null })),
     copies: [],
     listeners: new Set(),
   };
@@ -97,4 +112,21 @@ export function subscribe(state: DaemonState, listener: (type: string, data: unk
 
 export function emit(state: DaemonState, type: string, data: unknown): void {
   for (const listener of state.listeners) listener(type, data);
+}
+
+/** The followed pairs on disk, so they survive a restart. Null when the file does not exist yet. */
+export async function readFollows(file: string): Promise<{ mirror: string; trader: string }[] | null> {
+  try {
+    return JSON.parse(await readFile(file, "utf8")) as { mirror: string; trader: string }[];
+  } catch (e) {
+    // A damaged file must not be overwritten with the examples: the daemon stops instead.
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw new Error(`the follows file ${file} is not valid JSON`);
+  }
+}
+
+export async function writeFollows(file: string, followers: Follower[]): Promise<void> {
+  const pairs = followers.map(({ mirror, trader }) => ({ mirror, trader }));
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify(pairs));
 }

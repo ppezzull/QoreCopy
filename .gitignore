@@ -5,6 +5,8 @@ dist/
 coverage/
 cache/
 .next/
+# The daemon's followed traders: local state, never committed
+data/
 out/
 *.tsbuildinfo
 .DS_Store

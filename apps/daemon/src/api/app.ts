@@ -17,9 +17,16 @@ export interface ApiContext {
   /** Exact token required in X-QoreCopy-Token for the POST endpoints. */
   token: string;
   tokenName: (denom: string) => string;
+  /** The daily cap of each mirror account, in uqor: the policy's dailyCap. */
+  dailyCap: bigint;
   /** The file scripts/lab.ts writes with the lab results: LabRun[], as JSON. */
   labFile: string;
+  /** Saves the followed pairs, before the daemon keeps a change. Absent in tests and in the lab. */
+  saveFollows?: (followers: Follower[]) => Promise<void>;
 }
+
+/** A trader to follow: an account address of the chain. */
+const TRADER_ADDRESS = /^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/;
 
 export interface HealthView {
   blockHeight: number;
@@ -49,6 +56,8 @@ export interface SwapView {
 export interface FollowerView {
   id: string;
   trader: string;
+  /** The mirror account's name, for example "follower-1"; `account` is its address. */
+  mirror: string;
   account: string;
   level: Follower["level"];
   stopped: boolean;
@@ -108,19 +117,23 @@ export const swapView = (s: AmmSwap, tokenName: (denom: string) => string): Swap
   tokenOut: tokenName(s.denomOut),
 });
 
-export const followerView = (f: Follower): FollowerView => ({
-  id: f.id,
-  trader: f.trader,
-  account: f.account,
-  level: f.level,
-  stopped: f.stopped,
-  budgetDailyUqor: f.budgetDailyUqor.toString(),
-  spentTodayUqor: f.spentTodayUqor.toString(),
-  remainingTodayUqor: (f.budgetDailyUqor - f.spentTodayUqor).toString(),
-  copies: f.copies,
-  skipped: f.skipped,
-  lastCopyAt: isoOrNull(f.lastCopyAtSeconds),
-});
+export const followerView = (f: Follower, state: DaemonState, dailyCap: bigint): FollowerView => {
+  const mirror = state.mirrors.find((m) => m.id === f.mirror)!;
+  return {
+    id: f.id,
+    trader: f.trader,
+    mirror: f.mirror,
+    account: mirror.account,
+    level: f.level,
+    stopped: f.stopped,
+    budgetDailyUqor: dailyCap.toString(),
+    spentTodayUqor: mirror.spentTodayUqor.toString(),
+    remainingTodayUqor: (dailyCap - mirror.spentTodayUqor).toString(),
+    copies: f.copies,
+    skipped: f.skipped,
+    lastCopyAt: isoOrNull(f.lastCopyAtSeconds),
+  };
+};
 
 export const copyView = (c: CopyRecord, tokenName: (denom: string) => string): CopyView => ({
   id: c.id,
@@ -156,7 +169,7 @@ export const labRunView = (r: LabRun): LabRunView => ({
 const localOrigin = (origin: string) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
 export function createApp(ctx: ApiContext): Hono {
-  const { state, token, tokenName } = ctx;
+  const { state, token, tokenName, dailyCap } = ctx;
   const app = new Hono();
 
   const health = (): HealthView => ({ blockHeight: state.blockHeight, watching: state.watching, level: state.level });
@@ -186,13 +199,46 @@ export function createApp(ctx: ApiContext): Hono {
     return c.json({ swaps: swaps.slice(-50).reverse().map((s) => swapView(s, tokenName)) });
   });
 
-  app.get("/followers", (c) => c.json({ followers: state.followers.map(followerView) }));
+  app.get("/followers", (c) => c.json({ followers: state.followers.map((f) => followerView(f, state, dailyCap)) }));
+
+  // Saved before the daemon keeps the change: an unsaved pair is not followed.
+  const save = async (followers: Follower[]): Promise<boolean> => {
+    if (!ctx.saveFollows) return true;
+    try {
+      await ctx.saveFollows(followers);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  app.post("/follows", requireToken, async (c) => {
+    const { trader } = (await c.req.json().catch(() => ({}))) as { trader?: unknown };
+    if (typeof trader !== "string" || !TRADER_ADDRESS.test(trader)) return c.json({ error: "bad-trader" }, 400);
+    if (state.followers.some((f) => f.trader === trader)) return c.json({ error: "already-followed" }, 409);
+    // A trader is followed once. The pair goes to the mirror account with the fewest traders.
+    const load = (id: string) => state.followers.filter((f) => f.mirror === id).length;
+    const mirror = state.mirrors.toSorted((a, b) => load(a.id) - load(b.id))[0];
+    if (!mirror) return c.json({ error: "no-mirror-account" }, 503);
+    const follower: Follower = { id: trader, mirror: mirror.id, trader, stopped: false, level: state.level, copies: 0, skipped: 0, lastCopyAtSeconds: null };
+    if (!(await save([...state.followers, follower]))) return c.json({ error: "not-saved" }, 500);
+    state.followers.push(follower);
+    return c.json({ follower: followerView(follower, state, dailyCap) }, 201);
+  });
+
+  app.delete("/follows/:id", requireToken, async (c) => {
+    const rest = state.followers.filter((f) => f.id !== c.req.param("id"));
+    if (rest.length === state.followers.length) return c.json({ error: "not-found" }, 404);
+    if (!(await save(rest))) return c.json({ error: "not-saved" }, 500);
+    state.followers = rest;
+    return c.json({ followers: rest.map((f) => followerView(f, state, dailyCap)) });
+  });
 
   const setStopped = (stopped: boolean): MiddlewareHandler => async (c) => {
     const follower = state.followers.find((f) => f.id === c.req.param("id"));
     if (!follower) return c.json({ error: "not-found" }, 404);
     follower.stopped = stopped;
-    return c.json({ follower: followerView(follower) });
+    return c.json({ follower: followerView(follower, state, dailyCap) });
   };
 
   app.post("/followers/:id/stop", requireToken, setStopped(true));
@@ -215,7 +261,7 @@ export function createApp(ctx: ApiContext): Hono {
             type === "copy" || type === "skip" || type === "failed"
               ? copyView(data as CopyRecord, tokenName)
               : type === "follower"
-                ? followerView(data as Follower)
+                ? followerView(data as Follower, state, dailyCap)
                 : type === "health"
                   ? health()
                   : data;

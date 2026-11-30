@@ -9,7 +9,10 @@ export interface DaemonConfig {
   /** Address of QoreCopyJournal (0x...), or null until it is deployed. */
   journal: string | null;
   policy: PolicyConfig;
-  followers: { id: string; trader: string }[];
+  /** The mirror accounts, by their name in the environment. A new pair goes to the one with the fewest traders. */
+  mirrors: string[];
+  /** Followed on a first run, before anyone chooses: examples for the demo. Then the daemon's own follows file wins. */
+  examples: { mirror: string; trader: string }[];
   api: { port: number };
 }
 

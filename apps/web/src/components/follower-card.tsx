@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { FollowButton } from "@/components/follow";
 import { fmtAgo, fmtUqor } from "@/lib/format";
 import type { Follower } from "@/lib/types";
 
@@ -45,7 +46,7 @@ export function FollowerCard({ follower }: { follower: Follower }) {
     <div className="panel p-4">
       <div className="flex items-baseline justify-between gap-4 mb-3">
         <h3 className="font-display text-lg">
-          Follower <span className="data">{follower.id}</span>
+          Copying <span className="data">{follower.trader}</span>
         </h3>
         <span className={`badge ${follower.stopped ? "text-rust" : "text-mint"}`}>
           {follower.stopped ? "stopped" : "following"}
@@ -75,8 +76,9 @@ export function FollowerCard({ follower }: { follower: Follower }) {
           disabled={pending}
           className="border border-edge rounded px-4 py-1.5 text-sm hover:border-gold hover:text-gold disabled:opacity-50"
         >
-          {pending ? "Working" : follower.stopped ? "Start following" : "Stop"}
+          {pending ? "Working" : follower.stopped ? "Start" : "Stop"}
         </button>
+        <FollowButton trader={follower.trader} followed />
         {error && (
           <p className="text-sm text-rust" role="alert">
             {error}

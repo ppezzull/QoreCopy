@@ -1,6 +1,7 @@
 import { AddrLink } from "@/components/tx";
 import { CopiesFeed } from "@/components/copies-feed";
 import { Down } from "@/components/down";
+import { FollowButton, FollowForm } from "@/components/follow";
 import { LiveStatus } from "@/components/live";
 import { getJson, apiBase } from "@/lib/api";
 import { fmtMinAgo, fmtNum, fmtAmount, fmtBps } from "@/lib/format";
@@ -57,7 +58,10 @@ export default async function HomePage() {
       ) : (
         <>
           <section>
-            <h2 className="font-display text-xl mb-3">Leaderboard</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
+              <h2 className="font-display text-xl">Leaderboard</h2>
+              <FollowForm />
+            </div>
             {ranked.length === 0 ? (
               <p className="text-fog">
                 No leaders yet. Once traders swap on the native pools, they rank here.
@@ -73,7 +77,7 @@ export default async function HomePage() {
                     <th scope="col">Round trips</th>
                     <th scope="col">Last swap</th>
                     <th scope="col">Last tx</th>
-                    <th scope="col">Followed</th>
+                    <th scope="col">Follow</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -96,11 +100,7 @@ export default async function HomePage() {
                         </a>
                       </td>
                       <td>
-                        {l.followed ? (
-                          <span className="badge text-gold">followed</span>
-                        ) : (
-                          <span className="text-fog text-sm">no</span>
-                        )}
+                        <FollowButton trader={l.addr} followed={l.followed} />
                       </td>
                     </tr>
                   ))}

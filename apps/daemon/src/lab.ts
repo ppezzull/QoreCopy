@@ -108,7 +108,7 @@ const attacks: Attack[] = [
     await c.pause(c.policy.cooldownSeconds); // the next swap must get past rule 3 to reach rule 6
     const second = await react(d, await c.chain.traderSwap(SWAP));
     return {
-      passed: first.status === "copied" && second.rule === 6 && d.follower.spentTodayUqor === cap,
+      passed: first.status === "copied" && second.rule === 6 && d.state.mirrors[0].spentTodayUqor === cap,
       evidence: `Daily cap set to ${qor(cap)}, the price of one copy. The first swap was ${outcome(first)} and used the whole budget; the second was ${outcome(second)}.`,
       txHashes: [first.traderTxHash, ...[first.txHash, second.traderTxHash].filter((h) => h !== null)],
     };
@@ -144,7 +144,7 @@ export async function runLab(opts: {
   const runs: LabRun[] = [];
   for (const [i, attack] of attacks.entries()) {
     const fresh = (dailyCap = opts.policy.dailyCap): Daemon => {
-      const state = createState([{ id: "follower-1", trader: opts.trader, account: "", level: "B", budgetDailyUqor: dailyCap }]);
+      const state = createState([{ id: "follower-1", account: "" }], [{ mirror: "follower-1", trader: opts.trader, level: "B" }]);
       const brain = createBrain({ state, policy: { ...opts.policy, dailyCap }, journal: opts.journal, hand: opts.hand, nowSeconds: now });
       return { state, brain, follower: state.followers[0] };
     };

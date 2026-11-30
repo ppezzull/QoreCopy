@@ -1,4 +1,5 @@
 import { Down } from "@/components/down";
+import { FollowButton } from "@/components/follow";
 import { FollowerCard } from "@/components/follower-card";
 import { TxLink } from "@/components/tx";
 import { getJson } from "@/lib/api";
@@ -50,15 +51,18 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
           <div className="max-w-xl">
             <FollowerCard follower={follower} />
             <p className="text-sm text-fog mt-2">
-              Mirror account <span className="data">{follower.account.slice(0, 12)}</span>, level{" "}
-              {follower.level}.
+              Mirror account <span className="data">{follower.mirror}</span> (
+              <span className="data">{follower.account.slice(0, 12)}</span>), level {follower.level}.
             </p>
           </div>
         ) : (
-          <p className="text-fog max-w-prose">
-            Nobody copies this trader yet. If you want these swaps mirrored on your funds, add this
-            address to the daemon's follow list; the controls appear here once a follower exists.
-          </p>
+          <div className="flex flex-wrap items-center gap-4 max-w-prose">
+            <p className="text-fog">
+              Nobody copies this trader yet. Follow it and its next swaps are copied on a mirror
+              account's funds, inside the limits.
+            </p>
+            <FollowButton trader={addr} followed={false} />
+          </div>
         )}
       </section>
 

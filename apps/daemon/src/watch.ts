@@ -19,7 +19,8 @@ export type PageReader = () => Promise<TxsPage>;
 export interface WatchOptions {
   /** Consensus RPC endpoint, for example https://rpc-testnet.qore.host. */
   rpcUrl: string;
-  traders: readonly string[];
+  /** The followed traders, read on every swap: the list changes while the daemon runs. */
+  traders: () => readonly string[];
   onSwap: (swap: AmmSwap) => void;
   onStatus?: (status: Watching) => void;
   onBlock?: (height: number) => void;
@@ -145,7 +146,7 @@ export function watchSwaps(opts: WatchOptions): Watcher {
     }
   };
 
-  const isTrader = (swap: AmmSwap): boolean => traders.includes(swap.sender);
+  const isTrader = (swap: AmmSwap): boolean => traders().includes(swap.sender);
 
   async function pollOnce(): Promise<void> {
     if (closed || pollInFlight) return;

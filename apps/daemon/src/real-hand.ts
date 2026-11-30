@@ -15,13 +15,13 @@ import {
 } from "./hand.ts";
 
 export type RealHand = Hand & {
-  /** The follower's account on chain, qor1... */
-  address(followerId: string): Promise<string>;
+  /** A mirror account's address on chain, qor1... */
+  address(mirror: string): Promise<string>;
   /** Registers each mirror account's ML-DSA-87 key once, so it can sign hybrid. */
   registerKeys(): Promise<string[]>;
 };
 
-export async function createRealHand(followerIds: string[], journal: string | null): Promise<RealHand> {
+export async function createRealHand(mirrors: string[], journal: string | null): Promise<RealHand> {
   const accounts = new Map<string, Promise<UnifiedAccount>>();
   const account = (id: string) => {
     if (!accounts.has(id)) accounts.set(id, loadAccount(id));
@@ -50,7 +50,7 @@ export async function createRealHand(followerIds: string[], journal: string | nu
     receipt: async (id, note) => send(id, [receiptMsg(await account(id), journalAddress!, note)]),
     registerKeys: async () => {
       const hashes: string[] = [];
-      for (const id of followerIds) {
+      for (const id of mirrors) {
         try {
           const hash = await registerPqcKey(await account(id));
           if (hash) hashes.push(`${id}: ${hash}`);

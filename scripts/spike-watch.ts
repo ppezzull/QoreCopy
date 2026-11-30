@@ -123,7 +123,7 @@ async function finish(): Promise<void> {
 
 const watcher = watchSwaps({
   rpcUrl: RPC,
-  traders: TRADERS,
+  traders: () => TRADERS,
   onSwap: (swap) => {
     if (done) return;
     const arrivedAt = Date.now();

@@ -96,9 +96,7 @@ const labRun: LabRun = {
 };
 
 function makeState(): DaemonState {
-  const state = createState([
-    { id: "follower-1", trader: TRADER, account: MIRROR, level: "A", budgetDailyUqor: 1000000n },
-  ]);
+  const state = createState([{ id: "follower-1", account: MIRROR }], [{ mirror: "follower-1", trader: TRADER, level: "A" }]);
   state.blockHeight = 42123;
   state.watching = "live";
   state.level = "B";
@@ -117,7 +115,7 @@ beforeEach(async () => {
 });
 afterEach(() => rm(dirname(labFile), { recursive: true, force: true }));
 
-const makeApp = () => createApp({ state: makeState(), token: TOKEN, tokenName, labFile });
+const makeApp = () => createApp({ state: makeState(), token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
 
 describe("GET /health", () => {
   it("returns the health view", async () => {
@@ -127,7 +125,7 @@ describe("GET /health", () => {
   });
 
   it("reflects a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     expect(await (await app.request("/health")).json()).toEqual({ blockHeight: 0, watching: "down", level: "B" });
   });
 });
@@ -144,7 +142,7 @@ describe("GET /leaders", () => {
   });
 
   it("returns an empty list on a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     expect(await (await app.request("/leaders")).json()).toEqual({ leaders: [] });
   });
 });
@@ -178,7 +176,7 @@ describe("GET /leaders/:address/swaps", () => {
       TRADER,
       Array.from({ length: 60 }, (_, i) => swap({ txHash: `TX${i}`, height: BigInt(i) })),
     );
-    const app = createApp({ state, token: TOKEN, tokenName, labFile });
+    const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     const { swaps } = await (await app.request(`/leaders/${TRADER}/swaps`)).json();
     expect(swaps).toHaveLength(50);
     expect(swaps[0].txHash).toBe("TX59");
@@ -197,16 +195,17 @@ describe("GET /followers", () => {
     const state = makeState();
     const follower = state.followers[0];
     follower.lastCopyAtSeconds = 1700000000;
-    follower.spentTodayUqor = 400000n;
-    const app = createApp({ state, token: TOKEN, tokenName, labFile });
+    state.mirrors[0].spentTodayUqor = 400000n;
+    const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     const res = await app.request("/followers");
     expect(res.status).toBe(200);
     const { followers } = await res.json();
     expect(followers).toEqual([
       {
-        id: "follower-1",
+        id: TRADER,
         trader: TRADER,
         account: MIRROR,
+        mirror: "follower-1",
         level: "A",
         stopped: false,
         budgetDailyUqor: "1000000",
@@ -220,7 +219,7 @@ describe("GET /followers", () => {
   });
 
   it("returns an empty list on a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     expect(await (await app.request("/followers")).json()).toEqual({ followers: [] });
   });
 });
@@ -228,8 +227,8 @@ describe("GET /followers", () => {
 describe("POST /followers/:id/stop and /start", () => {
   it("rejects a missing token without touching the state", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName, labFile });
-    const res = await app.request("/followers/follower-1/stop", { method: "POST" });
+    const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
+    const res = await app.request(`/followers/${TRADER}/stop`, { method: "POST" });
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "unauthorized" });
     expect(state.followers[0].stopped).toBe(false);
@@ -237,8 +236,8 @@ describe("POST /followers/:id/stop and /start", () => {
 
   it("rejects a wrong token without touching the state", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName, labFile });
-    const res = await app.request("/followers/follower-1/stop", {
+    const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
+    const res = await app.request(`/followers/${TRADER}/stop`, {
       method: "POST",
       headers: { "X-QoreCopy-Token": "wrong" },
     });
@@ -248,25 +247,25 @@ describe("POST /followers/:id/stop and /start", () => {
 
   it("rejects everyone when no token is configured, an empty header included", async () => {
     const state = makeState();
-    const app = createApp({ state, token: "", tokenName, labFile });
+    const app = createApp({ state, token: "", tokenName, dailyCap: 1000000n, labFile });
     const stop = { method: "POST" } as const;
-    expect((await app.request("/followers/follower-1/stop", stop)).status).toBe(401);
-    expect((await app.request("/followers/follower-1/stop", { ...stop, headers: { "X-QoreCopy-Token": "" } })).status).toBe(401);
+    expect((await app.request(`/followers/${TRADER}/stop`, stop)).status).toBe(401);
+    expect((await app.request(`/followers/${TRADER}/stop`, { ...stop, headers: { "X-QoreCopy-Token": "" } })).status).toBe(401);
     expect(state.followers[0].stopped).toBe(false);
   });
 
   it("stops and restarts with the right token, returning the follower", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName, labFile });
+    const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     const headers = { "X-QoreCopy-Token": TOKEN };
-    const stop = await app.request("/followers/follower-1/stop", { method: "POST", headers });
+    const stop = await app.request(`/followers/${TRADER}/stop`, { method: "POST", headers });
     expect(stop.status).toBe(200);
-    expect((await stop.json()).follower).toMatchObject({ id: "follower-1", stopped: true });
+    expect((await stop.json()).follower).toMatchObject({ id: TRADER, stopped: true });
     expect(state.followers[0].stopped).toBe(true);
 
-    const start = await app.request("/followers/follower-1/start", { method: "POST", headers });
+    const start = await app.request(`/followers/${TRADER}/start`, { method: "POST", headers });
     expect(start.status).toBe(200);
-    expect((await start.json()).follower).toMatchObject({ id: "follower-1", stopped: false });
+    expect((await start.json()).follower).toMatchObject({ id: TRADER, stopped: false });
     expect(state.followers[0].stopped).toBe(false);
   });
 
@@ -327,7 +326,7 @@ describe("GET /copies", () => {
   });
 
   it("returns an empty list on a fresh state", async () => {
-    const app = createApp({ state: createState([]), token: TOKEN, tokenName, labFile });
+    const app = createApp({ state: createState([]), token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     expect(await (await app.request("/copies")).json()).toEqual({ copies: [] });
   });
 });
@@ -396,7 +395,7 @@ describe("GET /copies/stream", () => {
 
   it("opens with a health frame, then relays state events", async () => {
     const state = makeState();
-    const app = createApp({ state, token: TOKEN, tokenName, labFile });
+    const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     const res = await app.request("/copies/stream");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/event-stream");
@@ -424,5 +423,80 @@ describe("GET /copies/stream", () => {
     expect(buf.text).toContain(`data: {"id":"${state.followers[0].id}"`);
 
     await reader.cancel();
+  });
+});
+
+describe("POST /follows and DELETE /follows/:id", () => {
+  const headers = { "X-QoreCopy-Token": TOKEN, "content-type": "application/json" };
+  // Account addresses as the chain writes them: 38 bech32 characters after "qor1" (no 1, b, i, o).
+  const A = "qor1" + "a".repeat(38);
+  const B = "qor1" + "c".repeat(38);
+  const C = "qor1" + "d".repeat(38);
+  const D = "qor1" + "e".repeat(38);
+  /** Two mirror accounts, the followed traders all on the first. */
+  const withTraders = (...traders: string[]) =>
+    createState(
+      [{ id: "follower-1", account: MIRROR }, { id: "follower-2", account: MIRROR }],
+      traders.map((trader) => ({ mirror: "follower-1", trader, level: "B" as const })),
+    );
+  const appFor = (state: DaemonState, saveFollows?: (f: Parameters<NonNullable<Parameters<typeof createApp>[0]["saveFollows"]>>[0]) => Promise<void>) =>
+    createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile, saveFollows });
+  const follow = (app: ReturnType<typeof createApp>, trader: string) =>
+    app.request("/follows", { method: "POST", headers, body: JSON.stringify({ trader }) });
+
+  it("follows a new trader, then unfollows it", async () => {
+    const state = withTraders(A);
+    state.leaders = [leader(A), leader(B)];
+    const app = appFor(state);
+    const res = await follow(app, B);
+    expect(res.status).toBe(201);
+    expect((await res.json()).follower).toMatchObject({ id: B, trader: B, mirror: "follower-2", account: MIRROR, stopped: false });
+    expect(await (await app.request("/leaders")).json()).toMatchObject({ leaders: [{ addr: A, followed: true }, { addr: B, followed: true }] });
+
+    const gone = await app.request(`/follows/${B}`, { method: "DELETE", headers });
+    expect(gone.status).toBe(200);
+    expect(state.followers.map((f) => f.trader)).toEqual([A]);
+    expect((await (await app.request("/leaders")).json()).leaders[1].followed).toBe(false);
+  });
+
+  it("gives each new trader to the mirror account with the fewest traders", async () => {
+    const app = appFor(withTraders(A));
+    const mirrors = [];
+    for (const trader of [B, C, D]) mirrors.push((await (await follow(app, trader)).json()).follower.mirror);
+    expect(mirrors).toEqual(["follower-2", "follower-1", "follower-2"]);
+  });
+
+  it("refuses an address that is not a qor1 account, a trader already followed, and a missing token", async () => {
+    const app = appFor(withTraders(A));
+    expect((await follow(app, "cosmos1nope")).status).toBe(400);
+    expect((await follow(app, "qor1" + "o".repeat(38))).status).toBe(400); // "o" is not a bech32 character
+    expect((await follow(app, A)).status).toBe(409);
+    expect((await app.request("/follows", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ trader: B }) })).status).toBe(401);
+    expect((await app.request(`/follows/${A}`, { method: "DELETE" })).status).toBe(401);
+    expect((await app.request(`/follows/${B}`, { method: "DELETE", headers })).status).toBe(404);
+    expect(withTraders(A).followers).toHaveLength(1);
+  });
+
+  it("follows nobody when the pair cannot be saved, and keeps a pair that cannot be removed", async () => {
+    const state = withTraders(A);
+    const app = appFor(state, async () => {
+      throw new Error("disk full");
+    });
+    expect((await follow(app, B)).status).toBe(500);
+    expect(state.followers).toHaveLength(1);
+    expect((await app.request(`/follows/${A}`, { method: "DELETE", headers })).status).toBe(500);
+    expect(state.followers).toHaveLength(1);
+  });
+
+  it("shows one budget for every trader on the same mirror account", async () => {
+    const state = withTraders(A);
+    const app = appFor(state);
+    await follow(app, B);
+    state.mirrors[1].spentTodayUqor = 400000n;
+    const { followers } = await (await app.request("/followers")).json();
+    expect(followers).toMatchObject([
+      { trader: A, account: MIRROR, spentTodayUqor: "0", remainingTodayUqor: "1000000" },
+      { trader: B, account: MIRROR, spentTodayUqor: "400000", remainingTodayUqor: "600000" },
+    ]);
   });
 });

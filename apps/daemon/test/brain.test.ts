@@ -44,7 +44,7 @@ function fakeHand(over: Partial<Hand> = {}) {
 }
 
 function setup(hand: Hand, journal: string | null = "0x1111111111111111111111111111111111111111") {
-  const state = createState([{ id: "follower-1", trader: TRADER, account: "qor1mirror", level: "B", budgetDailyUqor: defaultPolicyConfig.dailyCap }]);
+  const state = createState([{ id: "follower-1", account: "qor1mirror" }], [{ mirror: "follower-1", trader: TRADER, level: "B" }]);
   const brain = createBrain({ state, policy: defaultPolicyConfig, journal, hand, nowSeconds: () => 1_000_000 });
   return { state, brain };
 }
@@ -56,13 +56,14 @@ describe("the brain", () => {
     brain.onSwap(swap());
     await brain.idle();
     const c = state.copies[0];
-    expect(c).toMatchObject({ status: "copied", followerId: "follower-1", copyAmountIn: 500_000n, minOut: 2_167n, copyAmountOut: 2_185n, txHash: "TX1", rule: null });
+    expect(c).toMatchObject({ status: "copied", followerId: TRADER, copyAmountIn: 500_000n, minOut: 2_167n, copyAmountOut: 2_185n, txHash: "TX1", rule: null });
     expect(c.receiptNote).toBe("qc1|t:qor1q8xqrz|p:2|a:QOR:500000:fUSD:2188|h:55EF8E91");
     // trader: 1,000,000 / 4,376 per unit; ours: 500,000 / 2,188 per unit
     // trader: 1,000,000 / 4,376 per unit; ours: 500,000 / 2,188 per unit
     expect(c.lagBps).toBe(lagBps((1_000_000n * 10n ** 12n) / 4_376n, (500_000n * 10n ** 12n) / 2_188n));
     expect(f.sent[0]).toMatchObject({ followerId: "follower-1", note: c.receiptNote, request: { poolId: 2, denomIn: "uqor", copyAmountIn: 500_000n, denomOut: FUSD, minOut: 2_167n } });
-    expect(state.followers[0]).toMatchObject({ copies: 1, skipped: 0, spentTodayUqor: 620_000n, lastCopyAtSeconds: 1_000_000 });
+    expect(state.followers[0]).toMatchObject({ copies: 1, skipped: 0, lastCopyAtSeconds: 1_000_000 });
+    expect(state.mirrors[0]).toMatchObject({ id: "follower-1", spentTodayUqor: 620_000n });
   });
 
   it("does not copy twice inside the cooldown: 20 swaps in a minute give one copy", async () => {
@@ -112,7 +113,8 @@ describe("the brain", () => {
     brain.onSwap(swap());
     await brain.idle();
     expect(state.copies[0]).toMatchObject({ status: "failed", reason: "code 13: min out not reached", txHash: null });
-    expect(state.followers[0]).toMatchObject({ copies: 0, skipped: 1, spentTodayUqor: 620_000n });
+    expect(state.followers[0]).toMatchObject({ copies: 0, skipped: 1 });
+    expect(state.mirrors[0].spentTodayUqor).toBe(620_000n);
   });
 
   it("is failed when our transaction lands without a swap", async () => {
@@ -130,7 +132,7 @@ describe("the brain", () => {
     brain.onSwap(swap({ denomIn: FUSD, denomOut: "uqor", amountIn: 4_376n, amountOut: 1_000_000n }));
     await brain.idle();
     expect(f.sent[0].request).toMatchObject({ denomIn: FUSD, denomOut: "uqor", copyAmountIn: 2_188n });
-    expect(state.followers[0].spentTodayUqor).toBe(620_000n);
+    expect(state.mirrors[0].spentTodayUqor).toBe(620_000n);
   });
 
   it("restarts the daily budget on a new UTC day", async () => {
@@ -138,12 +140,12 @@ describe("the brain", () => {
     const f = fakeHand();
     const { state, brain } = setup(f.hand);
     const dated = createBrain({ state, policy: defaultPolicyConfig, journal: null, hand: f.hand, nowSeconds: () => now });
-    state.followers[0].spentTodayUqor = defaultPolicyConfig.dailyCap;
+    state.mirrors[0].spentTodayUqor = defaultPolicyConfig.dailyCap;
     // The first swap of a day always starts from a fresh budget.
     dated.onSwap(swap());
     await dated.idle();
     expect(state.copies[0].status).toBe("copied");
-    state.followers[0].spentTodayUqor = defaultPolicyConfig.dailyCap;
+    state.mirrors[0].spentTodayUqor = defaultPolicyConfig.dailyCap;
     now += 120;
     dated.onSwap(swap({ txHash: "SAMEDAY" }));
     await dated.idle();
@@ -152,7 +154,7 @@ describe("the brain", () => {
     dated.onSwap(swap({ txHash: "NEXTDAY" }));
     await dated.idle();
     expect(state.copies[0].status).toBe("copied");
-    expect(state.followers[0].spentTodayUqor).toBe(620_000n);
+    expect(state.mirrors[0].spentTodayUqor).toBe(620_000n);
   });
 
   it("writes one stop receipt per stop, and again after a restart", async () => {
@@ -187,5 +189,24 @@ describe("the brain", () => {
     expect(state.followers[0].copies).toBeGreaterThan(0);
     const copied: DaemonState["copies"] = state.copies.filter((c) => c.status === "copied");
     for (const c of copied) expect(c.receiptNote!.length).toBeLessThanOrEqual(140);
+  });
+
+  it("shares the mirror account's daily budget between the traders it follows", async () => {
+    const OTHER = "qor1other0000000000000000000000000000000000";
+    const f = fakeHand();
+    // One copy worth of budget, two traders on the same mirror account.
+    const cap = defaultPolicyConfig.copySize + f.hand.maxFeeUqor();
+    const state = createState([{ id: "follower-1", account: "qor1mirror" }], [{ mirror: "follower-1", trader: TRADER, level: "B" }, { mirror: "follower-1", trader: OTHER, level: "B" }]);
+    const brain = createBrain({ state, policy: { ...defaultPolicyConfig, dailyCap: cap }, journal: null, hand: f.hand, nowSeconds: () => 1_000_000 });
+    brain.onSwap(swap());
+    await brain.idle();
+    brain.onSwap(swap({ sender: OTHER, txHash: "OTHER1" }));
+    await brain.idle();
+    expect(f.sent).toHaveLength(1);
+    expect(f.sent[0].followerId).toBe("follower-1");
+    expect(state.copies.map((c) => [c.followerId, c.status, c.rule])).toEqual([
+      [OTHER, "skipped", 6],
+      [TRADER, "copied", null],
+    ]);
   });
 });
