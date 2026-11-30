@@ -168,8 +168,10 @@ export default function HowPage() {
             back at any time.
           </li>
           <li>
-            That permission carries no amount limit on chain. The copy size and the daily budget are enforced by the
-            daemon&apos;s code. A copy through it has not been run on the live network yet.
+            That permission carries no amount limit on chain: it covers any swap from the account, in any pool. The copy
+            size, the allowed pools and the daily budget are enforced by the daemon&apos;s code. Whoever held the relayer key
+            could trade the account badly on purpose, so use an account that holds only what you are ready to lose. A copy
+            through this permission has not been run on the live network yet.
           </li>
           <li>
             No database: the index lives in memory and is rebuilt from the chain at startup. History older

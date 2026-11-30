@@ -30,7 +30,7 @@ const BUTTON = "rounded-xl px-4 py-1.5 text-sm font-semibold transition-opacity 
 const QUIET = `${BUTTON} border border-edge bg-raise hover:border-aqua hover:text-aqua`;
 
 /** Header control: connect the wallet and sign in, or show who is signed in. */
-export function WalletButton({ me, chainId }: { me: Me | null; chainId: string }) {
+export function WalletButton({ me, chainId, insecure = false }: { me: Me | null; chainId: string; insecure?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,9 +46,9 @@ export function WalletButton({ me, chainId }: { me: Me | null; chainId: string }
       const json = { "content-type": "application/json" };
       const challenge = await fetch("/api/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address }) });
       if (!challenge.ok) return setError("The daemon did not start a sign-in. Check that it is running.");
-      const { message } = (await challenge.json()) as { message: string };
+      const { id, message } = (await challenge.json()) as { id: string; message: string };
       const signature = await wallet.signArbitrary(chainId, address, message);
-      const session = await fetch("/api/auth/session", { method: "POST", headers: json, body: JSON.stringify({ address, signature }) });
+      const session = await fetch("/api/auth/session", { method: "POST", headers: json, body: JSON.stringify({ id, address, signature }) });
       if (session.status === 401) return setError("The signature did not verify. If this account has never sent a transaction, send one from QoreX first.");
       if (!session.ok) return setError("The daemon refused the sign-in.");
       router.refresh();
@@ -79,7 +79,12 @@ export function WalletButton({ me, chainId }: { me: Me | null; chainId: string }
     );
   }
   return (
-    <span className="relative flex flex-col items-end">
+    <span className="relative flex items-center gap-2">
+      {insecure && (
+        <span className="rounded-md border border-rust px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rust" title="This daemon accepts any signature at sign-in. Local development only.">
+          dev sign-in
+        </span>
+      )}
       <button type="button" onClick={() => void signIn()} disabled={pending} className={`${BUTTON} glow-blue`}>
         {pending ? "Check QoreX" : "Connect QoreX"}
       </button>
@@ -132,8 +137,8 @@ export function Permission({ me }: { me: Me }) {
           <span className="font-semibold">{me.permission ? `Copying is allowed${until ? ` until ${until}` : ""}.` : "Copying is not allowed yet."}</span>{" "}
           <span className="text-fog">
             {me.permission
-              ? "QoreCopy's relayer can send swaps from your account. Take the permission back at any time."
-              : "Sign one permission in QoreX: the relayer may then send swaps from your account. It covers the swap message only and cannot move your tokens to another account."}
+              ? "QoreCopy's relayer can make swaps from your account. Take the permission back at any time."
+              : "Sign one permission in QoreX: QoreCopy's relayer may then make swaps from your account, for 30 days or until you take it back."}
           </span>
         </p>
         {me.permission ? (
@@ -147,7 +152,9 @@ export function Permission({ me }: { me: Me }) {
         )}
       </div>
       <p className="mt-2 text-xs text-fog">
-        Your tokens stay in your wallet. The copy size and the daily budget are limits of QoreCopy&apos;s code, not of the chain.
+        Your tokens stay in your wallet and the relayer cannot send them to another account. The permission itself has no size
+        limit: it covers any swap, in any pool. The copy size, the allowed pools and the daily budget are limits of QoreCopy&apos;s
+        code, not of the chain. Use an account that holds only what you are ready to lose.
       </p>
       {error && (
         <p role="alert" className="mt-2 text-xs text-rust">
