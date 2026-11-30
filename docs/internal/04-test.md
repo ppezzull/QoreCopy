@@ -22,6 +22,8 @@ Riferimento già misurato sul Mac: i 13 test dei due workshop girano in meno di 
 
 ## Testnet, con uno script che ricontrolla
 
+Senza fondi la chain non risponde: `scripts/spike-dry-run.ts` firma swap e ricevuta e li manda in simulazione (`/cosmos/tx/v1beta1/simulate`, che non cambia stato), ma la simulazione si ferma nell'ante handler con `fee payer address ... does not exist: unknown address` per un conto mai visto in chain (provato il 30/11/2026 alle 22:55 CET, con swap, ricevuta e i due insieme). Quindi niente routing dei messaggi e niente verifica della firma finché il conto non esiste, e un conto esiste solo dopo una prima transazione. Lo script resta utile per firmare offline.
+
 `pnpm evidence` esegue `scripts/evidence.mjs` e stampa una tabella: affermazione, esito, hash, lettura dalla chain che lo conferma. Esce con codice 1 se una riga non è confermata. Righe attese:
 
 1. Swap firmato con firma ibrida: `pqc_hybrid_verify` con `status=verified`.
