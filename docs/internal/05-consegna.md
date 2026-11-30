@@ -55,12 +55,7 @@ Requisito della categoria Cross-VM: un contratto EVM che chiama in modo atomico 
 
 ## Pagina progetto
 
-- **Titolo:** QoreCopy
-- **Una riga:** Copy trading on QoreChain's native AMM. Every copied swap leaves a receipt on a second ledger, in the same transaction.
-- **Categoria:** Cross-VM
-- **Paese:** Italy
-- **Descrizione:** tre paragrafi. Il problema, come funziona in sei passi, cosa è dimostrato on chain.
-- **How it's made:** contratto, demone, vetrina, test, livello A o B, collegamento a `JUDGES.md` e a `AI_USAGE.md`.
+Testi pronti da incollare, indirizzi, kit e feature: `docs/internal/09-pagina-progetto.md`. Categoria Cross-VM, Paese Italy.
 
 ## Video, massimo 3 minuti
 
