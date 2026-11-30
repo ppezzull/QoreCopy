@@ -4,7 +4,7 @@ import type { Leader } from "./types";
 
 const leader = (over: Partial<Leader>): Leader => ({
   addr: "qor1" + "a".repeat(38), n: 1, volQOR: 0, inQOR: 0, roundtrips: 0, liq: 0, createdPools: 0, pools: {}, pairs: { "QOR>fUSD": 1 },
-  lastSwapMinAgo: 5000, spanDays: 0, swapsPerDay: 0.1, lastTx: null, followed: false, ...over,
+  lastSwapMinAgo: 5000, spanDays: 0, swapsPerDay: 0.1, lastTx: null, followed: false, copiers: 0, ...over,
 });
 const addrs = Array.from({ length: 200 }, (_, i) => "qor1" + i.toString(36).padStart(38, "q"));
 
