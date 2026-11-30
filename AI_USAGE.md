@@ -9,7 +9,7 @@ The project is built with Claude Code in named sessions on the owner's Mac:
 - `pezbrain`: research and planning. Read the owner's notes, wrote the internal plan in `docs/internal/01-piano.md` through `07-riferimenti.md`, then handed over.
 - `qorecopy`: all the code so far. Every commit in this repository is from this one session.
 
-The sources do not name the model versions behind these sessions, so this document does not either.
+Both sessions ran on GLM. CraftHost AI, the agency's self-hosted models, were used once, for the test described under Mistakes: nothing in the repository comes from them.
 
 Tooling: three MCP servers configured in `.mcp.json` (`@qorechain/mcp` for chain reads and simulation, `chrome-devtools` against a debug Chrome on port 9225, `next-devtools` for the web app), an inter-session message bus between sessions, and parallel read-only subagents for research. The scaffold `create-qorechain-dapp@0.14.0` and the official workshop code are third party sources used as inputs, credited in the README.
 
@@ -75,7 +75,8 @@ Only what the sources support.
 6. **The message bus truncated long messages** at about 400 characters. Fix: keep messages under 350 characters or point at a file instead.
 7. **The lab attacked the wrong rule.** The first version of attack 4 (empty budget) sent two swaps back to back and expected the second to be skipped by the budget rule. The pacing rule trips first, so the attack would have proven nothing about the budget. The unit test with a fake chain caught it before it ever ran on the testnet. Fix: the attack waits out the 60 second pause.
 8. **Two bugs shipped in the first daemon and were caught only by a read-through.** With `QORECOPY_TOKEN` unset, an empty header passed the token check and any local process could stop or start a follower. A trader swap paying out nothing crashed the copy, and the error was swallowed without a record. A subagent writing `THREAT_MODEL.md` found both while reading the code, several commits after it was written. Fix in `e7af080`, with a test each.
-9. **The budget runs on an assumed fee.** It counts 0.12 QOR per copy, the maximum the gas fallback of 800,000 allows, instead of a measured fee, and the hand keeps that fallback until a real fee exists. TODO(spike B): a real swap records the actual fee paid, which tightens the budget.
+9. **A test on the self-hosted models failed.** On 2026-11-30 at 22:44 CET one small task (add three tests to an existing test file) was given to CraftHost AI's self-hosted models through the proxy, in an isolated copy of the repository: 10 calls, 201 seconds. The model replaced the whole file instead of adding to it, deleted the 56 lines of tests that were there, pointed the import at a wrong path, and could not correct that path in four consecutive attempts. Nothing from that run was kept. The task is small and the run was a single attempt on one model, so this says nothing about what those models can do with more context or a better brief. It is recorded because the earlier version of this document could not say whether they had been used at all.
+10. **The budget runs on an assumed fee.** It counts 0.12 QOR per copy, the maximum the gas fallback of 800,000 allows, instead of a measured fee, and the hand keeps that fallback until a real fee exists. TODO(spike B): a real swap records the actual fee paid, which tightens the budget.
 
 ## How to check this
 
