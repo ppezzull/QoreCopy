@@ -1,13 +1,13 @@
 // QoreCopy daemon: eye, brain, hand, index and API. Testnet. Deterministic.
 //   node --env-file=.env.local apps/daemon/src/main.ts
-import { buildLeaders, type RpcTransaction } from "@qorecopy/core";
+import { buildLeaders, swapsInTxs, type RpcTransaction } from "@qorecopy/core";
 import { createApp } from "./api/app.ts";
 import { serveApi } from "./api/server.ts";
 import { createBrain } from "./brain.ts";
 import { loadConfig } from "./config.ts";
 import { net, useNetwork } from "./hand.ts";
 import { createRealHand } from "./real-hand.ts";
-import { createState, emit } from "./state.ts";
+import { createState, emit, rememberSwap } from "./state.ts";
 import { txSearchReader, watchSwaps } from "./watch.ts";
 import { fileURLToPath } from "node:url";
 
@@ -69,12 +69,15 @@ async function main(): Promise<void> {
           const txs = await historyPage(net.rpc, page);
           history.push(...txs);
           for (const t of txs) known.add(t.hash);
+          // History only: these swaps are shown on the trader pages, they are never copied.
+          for (const s of swapsInTxs(txs)) rememberSwap(state, s);
           if (txs.length < 100) break;
         }
       } else {
         const fresh = (await txSearchReader(net.rpc)()).txs.filter((t) => !known.has(t.hash));
         for (const t of fresh) known.add(t.hash);
         history.unshift(...fresh);
+        for (const s of swapsInTxs(fresh)) rememberSwap(state, s);
       }
       const block = (await getJson(`${net.rest}/cosmos/base/tendermint/v1beta1/blocks/latest`)) as { block?: { header?: { height: number } } };
       state.blockHeight = block.block?.header?.height ?? state.blockHeight;
