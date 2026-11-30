@@ -1,4 +1,5 @@
 packages:
   - packages/*
+  - apps/*
   # The scaffold stays a standalone project: its own lockfile and node_modules, untouched.
   - '!packages/scaffold'

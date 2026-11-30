@@ -7,7 +7,6 @@ import type { AmmSwap } from "./amm.ts";
 
 export interface TokenInfo {
   name: string;
-  /** -1 means not yet read from the token contract (TODO for QWAKK and Quantum Cat). */
   decimals: number;
 }
 
@@ -40,8 +39,8 @@ export const defaultPolicyConfig: PolicyConfig = {
     "erc20:0x97143B771D34ddb9130b807b135Ae675A5a963CA": { name: "fUSD", decimals: 6 },
     "erc20:0x4604e7E45b2ecdbfbDc157103f5B2b62cb16451A": { name: "fBTC", decimals: 8 },
     "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28": { name: "fETH", decimals: 18 },
-    "erc20:0xa5b3c3Fb92E2E89555F9909b9004C65F3542eE23": { name: "QWAKK", decimals: -1 },
-    "erc20:0x36a4D630898e22dedD8eF5978FC8C527D1698456": { name: "Quantum Cat", decimals: -1 },
+    "erc20:0xa5b3c3Fb92E2E89555F9909b9004C65F3542eE23": { name: "QWAKK", decimals: 6 },
+    "erc20:0x36a4D630898e22dedD8eF5978FC8C527D1698456": { name: "QCAT", decimals: 6 },
   },
 };
 
