@@ -163,6 +163,15 @@ export default function HowPage() {
             Level A, where an agent key signs through a relayer, is still unverified on the live network.
           </li>
           <li>
+            Wallet users sign in with QoreX and follow up to two traders, each with its own daily budget. The tokens
+            stay in the user&apos;s wallet: the user gives the relayer one permission, for the swap message, and can take it
+            back at any time.
+          </li>
+          <li>
+            That permission carries no amount limit on chain. The copy size and the daily budget are enforced by the
+            daemon&apos;s code. A copy through it has not been run on the live network yet.
+          </li>
+          <li>
             No database: the index lives in memory and is rebuilt from the chain at startup. History older
             than the query window is not shown.
           </li>

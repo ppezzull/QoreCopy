@@ -8,9 +8,12 @@ export function apiBase(): string {
   return process.env.QORECOPY_API || DEFAULT_API;
 }
 
+/** Reads as the signed-in user when there is one, so the daemon can say what that user follows. */
 export async function getJson<T>(path: string): Promise<T | null> {
   try {
+    const { authHeader } = await import("@/lib/session");
     const res = await fetch(apiBase() + path, {
+      headers: await authHeader(),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

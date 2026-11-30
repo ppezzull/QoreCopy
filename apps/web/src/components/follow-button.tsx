@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Follower } from "@/lib/types";
 
-// FOMO's Follow button, wired to Stop and Start. The POST goes to our own route handler,
-// which attaches the daemon token server side; the token never reaches the browser.
+// FOMO's Follow button, wired to pause and resume. The POST goes to our own route handler,
+// which acts for the signed-in wallet.
 export function FollowButton({ follower }: { follower: Follower }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -16,9 +16,9 @@ export function FollowButton({ follower }: { follower: Follower }) {
     setError(null);
     try {
       const action = follower.stopped ? "start" : "stop";
-      const res = await fetch(`/api/followers/${encodeURIComponent(follower.id)}/${action}`, { method: "POST" });
+      const res = await fetch(`/api/me/follows/${encodeURIComponent(follower.trader)}/${action}`, { method: "POST" });
       if (res.ok) router.refresh();
-      else if (res.status === 401) setError("The daemon rejected the request: token missing or wrong.");
+      else if (res.status === 401) setError("Connect QoreX first.");
       else setError("The daemon refused the request. Check that it is running.");
     } catch {
       setError("Could not reach the daemon.");

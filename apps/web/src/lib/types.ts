@@ -20,7 +20,26 @@ export type Leader = {
   spanDays: number | null;
   swapsPerDay: number | null;
   lastTx: string | null;
+  /** Followed by whoever asks: the signed-in user, or a mirror account when nobody is signed in. */
   followed: boolean;
+  /** How many accounts copy this trader, all users together. */
+  copiers: number;
+};
+
+/** A message as a wallet takes it from a page: its type and its protobuf bytes in base64. */
+export type WalletMessage = { typeUrl: string; value: string };
+
+/** The signed-in user. */
+export type Me = {
+  address: string;
+  chainId: string;
+  /** How many traders this account may follow at a time. */
+  limit: number;
+  relayer: string | null;
+  /** The swap permission the chain holds now: null when there is none or it ran out. */
+  permission: { expiresAt: string | null } | null;
+  messages: { grant: WalletMessage; revoke: WalletMessage } | null;
+  follows: Follower[];
 };
 
 export type Swap = {
@@ -39,11 +58,11 @@ export type Swap = {
 };
 
 export type Follower = {
-  /** The trader's address: a trader is followed at most once. */
   id: string;
   trader: string;
-  /** The mirror account's name, for example "follower-1"; `account` is its address. */
-  mirror: string;
+  /** The mirror account's name when the daemon holds the key; null when a wallet user pays from their own account. */
+  mirror: string | null;
+  /** The paying account: the user's own wallet, or a mirror account's address. */
   account: string;
   level: "A" | "B";
   stopped: boolean;
@@ -60,6 +79,9 @@ export type CopyStatus = "copied" | "skipped" | "failed";
 export type Copy = {
   id: number;
   followerId: string;
+  /** The paying account and the trader copied. */
+  account: string;
+  trader: string;
   traderTxHash: string;
   poolId: number;
   tokenIn: string;

@@ -6,6 +6,8 @@ import { FollowForm, FollowToggle } from "@/components/follow";
 import { HomeTabs } from "@/components/home-tabs";
 import { HeroOrb, LiveBlock } from "@/components/live";
 import { LivePnl } from "@/components/live-pnl";
+import { Permission } from "@/components/wallet";
+import { getMe } from "@/lib/session";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { PriceChart } from "@/components/price-chart";
 import { qorSeries } from "@/lib/price";
@@ -65,11 +67,13 @@ function FollowTile({ l, swaps, api }: { l: Leader; swaps: Swap[]; api: string }
 }
 
 export default async function HomePage() {
-  const [health, leadersRes, copiesRes, followersRes] = await Promise.all([
+  const [health, leadersRes, copiesRes, followersRes, me, config] = await Promise.all([
     getJson<Health>("/health"),
     getJson<{ leaders: Leader[] }>("/leaders"),
     getJson<{ copies: Copy[] }>("/copies"),
     getJson<{ followers: Follower[] }>("/followers"),
+    getMe(),
+    getJson<{ signIn: boolean; limit: number }>("/auth/config"),
   ]);
 
   const leaders = leadersRes?.leaders ?? [];
@@ -79,7 +83,11 @@ export default async function HomePage() {
   for (const f of followers) traders[f.id] = f.trader;
 
   const byVolume = [...leaders].sort((a, b) => b.volQOR - a.volQOR);
-  const followed = byVolume.filter((l) => l.followed);
+  // Signed in: the traders this wallet follows, also one the index has not seen swap yet.
+  // Signed out: the pairs the daemon's own mirror accounts run.
+  const unseen = (addr: string): Leader =>
+    ({ addr, n: 0, volQOR: 0, inQOR: 0, roundtrips: 0, liq: 0, createdPools: 0, pools: {}, pairs: {}, lastSwapMinAgo: null, spanDays: null, swapsPerDay: null, lastTx: null, followed: true, copiers: 1 });
+  const followed = me ? me.follows.map((f) => leaders.find((l) => l.addr === f.trader) ?? unseen(f.trader)) : byVolume.filter((l) => l.followed);
 
   // The QOR line for the hero: the followed trader whose swaps give the most price points.
   const swapLists = await Promise.all(
@@ -156,13 +164,30 @@ export default async function HomePage() {
             <h2 id="following" className="font-display text-xl font-bold">
               Following
             </h2>
-            <span className="rounded-md bg-brand/15 px-1.5 py-0.5 text-xs font-bold text-brand">{followed.length}</span>
-            <span className="ml-auto">
-              <FollowForm />
+            <span className="rounded-md bg-brand/15 px-1.5 py-0.5 text-xs font-bold text-brand">
+              {followed.length}
+              {me ? ` of ${me.limit}` : ""}
             </span>
+            {me && (
+              <span className="ml-auto">
+                <FollowForm />
+              </span>
+            )}
           </div>
+          {me ? (
+            <div className="mb-3">
+              <Permission me={me} />
+            </div>
+          ) : (
+            config?.signIn && (
+              <p className="mb-3 text-sm text-fog">
+                These pairs run on the daemon&apos;s own accounts. Connect QoreX to choose your own traders, up to {config.limit} at a
+                time, copied from your wallet.
+              </p>
+            )
+          )}
           {followed.length === 0 ? (
-            <p className="text-sm text-fog">No trader is followed yet.</p>
+            <p className="text-sm text-fog">{me ? "You follow no trader yet. Pick one from the Traders tab, or paste an address." : "No trader is followed yet."}</p>
           ) : (
             <div className="stagger grid gap-3 grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
               {followed.map((l, i) => (

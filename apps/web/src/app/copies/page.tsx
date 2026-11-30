@@ -3,6 +3,7 @@ import { CopiesFeed } from "@/components/copies-feed";
 import { Down } from "@/components/down";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { apiBase, getJson } from "@/lib/api";
+import { getMe } from "@/lib/session";
 import { fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower } from "@/lib/types";
 
@@ -14,7 +15,9 @@ export default async function CopiesPage() {
     getJson<{ followers: Follower[] }>("/followers"),
   ]);
 
-  const followers = followersRes?.followers ?? [];
+  // Signed in: this wallet's budgets. Signed out: the daemon's own mirror pairs.
+  const me = await getMe();
+  const followers = me ? me.follows : (followersRes?.followers ?? []).filter((f) => f.mirror !== null);
   const copies = copiesRes?.copies ?? [];
   const traders: Record<string, string> = {};
   for (const f of followers) traders[f.id] = f.trader;
@@ -51,7 +54,7 @@ export default async function CopiesPage() {
               <Bars rows={ruleRows(copies)} />
             </Panel>
 
-            <Panel title="Budgets today" note="The daily cap is per mirror account, shared by the traders it follows.">
+            <Panel title={me ? "Your budgets today" : "Budgets today"} note="Each followed trader has its own daily cap.">
               <ul className="space-y-4">
                 {followers.map((f) => {
                   const budget = Number(f.budgetDailyUqor);

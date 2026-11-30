@@ -12,6 +12,7 @@ import { copyTrades, pnlQor } from "@/lib/pnl";
 import { qorSeries } from "@/lib/price";
 import { TxLink } from "@/components/tx";
 import { apiBase, getJson } from "@/lib/api";
+import { getMe } from "@/lib/session";
 import { fmtAgo, fmtAmount, fmtMinAgo, fmtNum, fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower, Leader, Swap } from "@/lib/types";
 
@@ -42,7 +43,9 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
 
   const leader = leadersRes?.leaders.find((l) => l.addr === addr) ?? null;
   const swaps = swapsRes?.swaps ?? [];
-  const follower = followersRes?.followers.find((f) => f.trader === addr) ?? null;
+  // Signed in: this wallet's own pair with the trader. Signed out: the daemon's mirror pair, if any, read only.
+  const me = await getMe();
+  const follower = (me ? me.follows : (followersRes?.followers ?? []).filter((f) => f.mirror !== null)).find((f) => f.trader === addr) ?? null;
   const copies = follower ? (copiesRes?.copies ?? []).filter((c) => c.followerId === follower.id) : [];
   if (leadersRes === null && swapsRes === null && followersRes === null) return <Down what="This trader's history" />;
 
@@ -81,8 +84,8 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
               </div>
               {/* Not followed: Follow. Followed: Unfollow next to Stop and Start. */}
               <div className="flex items-center gap-2 pb-1">
-                <FollowToggle trader={addr} followed={follower !== null} />
-                {follower && <FollowButton follower={follower} />}
+                {me && <FollowToggle trader={addr} followed={follower !== null} />}
+                {me && follower && <FollowButton follower={follower} />}
               </div>
             </div>
             {leader && (
@@ -104,8 +107,9 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
             </div>
             {!follower && (
               <p className="mt-3 text-sm text-fog max-w-prose">
-                Nobody copies this trader yet. Follow it and its next swaps are copied on a mirror account's funds, inside
-                the limits.
+                {me
+                  ? "You do not follow this trader. Follow it and its next swaps are copied from your wallet, inside the limits."
+                  : "Connect QoreX to follow this trader. Its next swaps are then copied from your wallet, inside the limits."}
               </p>
             )}
           </div>
@@ -116,7 +120,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
           <LivePnl api={apiBase()} addr={addr} initial={swaps} />
           {follower && (
             <div className="sm:border-l sm:border-edge sm:pl-5">
-              <p className="text-sm text-fog">Our copies of this trader</p>
+              <p className="text-sm text-fog">{me ? "Your copies of this trader" : "Our copies of this trader"}</p>
               {ours ? (
                 <p className="text-4xl">
                   <PnlFigure pnl={ours} />
@@ -154,8 +158,16 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
               <div className="barfill h-full rounded-full bg-sun" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-2 text-xs text-fog">
-              Mirror account <span className="data">{follower.mirror}</span> (
-              <span className="data">{short(follower.account, 12)}</span>), level {follower.level}.
+              {follower.mirror ? (
+                <>
+                  Mirror account <span className="data">{follower.mirror}</span> (<span className="data">{short(follower.account, 12)}</span>),
+                  level {follower.level}.
+                </>
+              ) : (
+                <>
+                  Paid from your wallet <span className="data">{short(follower.account, 12)}</span>. This budget is for this trader only.
+                </>
+              )}
             </p>
           </section>
         )}

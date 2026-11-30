@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist_Mono, Outfit } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Account } from "@/components/account";
 import { HealthPill } from "@/components/live";
 import { Nav } from "@/components/nav";
 import { Ticker } from "@/components/ticker";
@@ -29,8 +30,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="hidden md:block">
               <Nav />
             </div>
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-3">
               <HealthPill api={apiBase()} />
+              <Suspense fallback={null}>
+                <Account />
+              </Suspense>
             </div>
           </div>
         </header>

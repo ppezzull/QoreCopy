@@ -61,7 +61,7 @@ describe("pnlQor", () => {
 
 describe("copyTrades", () => {
   it("keeps only copies that went through", () => {
-    const base = { followerId: "f", traderTxHash: "H", poolId: 2, tokenIn: "QOR", tokenOut: "fUSD", amountIn: "1", amountOut: "1", minOut: null, lagBps: null, rule: null, reason: null, txHash: null, receiptNote: null, at: "2026-11-30T10:00:00.000Z" };
+    const base = { followerId: "f", account: "qor1me", trader: "qor1t", traderTxHash: "H", poolId: 2, tokenIn: "QOR", tokenOut: "fUSD", amountIn: "1", amountOut: "1", minOut: null, lagBps: null, rule: null, reason: null, txHash: null, receiptNote: null, at: "2026-11-30T10:00:00.000Z" };
     const copies: Copy[] = [
       { ...base, id: 1, status: "copied", copyAmountIn: "5000000", copyAmountOut: "20000000" },
       { ...base, id: 2, status: "skipped", copyAmountIn: null, copyAmountOut: null },
