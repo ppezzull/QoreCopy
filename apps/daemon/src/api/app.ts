@@ -313,6 +313,9 @@ export function createApp(ctx: ApiContext): Hono {
     }),
   );
 
+  // What a page needs before anyone signs in: which chain the wallet must be on, and whether sign-in is on.
+  app.get("/auth/config", (c) => c.json({ chainId: ctx.chainId ?? "", signIn: Boolean(ctx.auth), relayer: ctx.delegation?.relayer ?? null, limit }));
+
   // Sign-in with a wallet: a one-time message, signed in the wallet, checked here.
   app.post("/auth/challenge", async (c) => {
     if (!ctx.auth) return c.json({ error: "sign-in-off" }, 503);

@@ -84,6 +84,7 @@ function setup(state: DaemonState = createState([]), opts: { saveFollows?: Param
 describe("wallet sign-in", () => {
   it("opens a session for a good signature over the one-time message, and only once", async () => {
     const { app, json } = setup();
+    expect(await (await app.request("/auth/config")).json()).toEqual({ chainId: "qorechain-diana", signIn: true, relayer: RELAYER, limit: 2 });
     const { message, chainId } = await (await app.request("/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address: ALICE }) })).json();
     expect(message).toContain(`Address: ${ALICE}`);
     expect(message).toContain("Chain: qorechain-diana");
