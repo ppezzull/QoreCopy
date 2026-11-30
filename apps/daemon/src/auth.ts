@@ -13,26 +13,30 @@ const MAX_OPEN = 10_000;
 
 export function createAuth(opts: { chainId: string; verify: VerifyLogin; nowSeconds?: () => number }) {
   const now = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
-  const challenges = new Map<string, { message: string; expires: number }>();
+  // Keyed by a random id, not by address: asking for a challenge in someone's name does not cancel theirs.
+  const challenges = new Map<string, { address: string; message: string; expires: number }>();
   const sessions = new Map<string, { address: string; expires: number }>();
   const trim = (m: Map<string, unknown>) => {
     while (m.size > MAX_OPEN) m.delete(m.keys().next().value!);
   };
 
   return {
-    /** The text the wallet shows and signs. One per address, good for five minutes, used once. */
-    challenge(address: string): string {
-      const message = `QoreCopy sign-in\nAddress: ${address}\nChain: ${opts.chainId}\nNonce: ${randomBytes(16).toString("hex")}\nIssued: ${new Date(now() * 1000).toISOString()}`;
-      challenges.delete(address);
-      challenges.set(address, { message, expires: now() + CHALLENGE_SECONDS });
+    /**
+     * The text the wallet shows and signs, good for five minutes, used once. It names the site, so a
+     * user asked to sign it on any other page can see the request does not belong there.
+     */
+    challenge(address: string, site: string): { id: string; message: string } {
+      const id = randomBytes(16).toString("hex");
+      const message = `Sign in to QoreCopy at ${site}\nAddress: ${address}\nChain: ${opts.chainId}\nNonce: ${randomBytes(16).toString("hex")}\nIssued: ${new Date(now() * 1000).toISOString()}`;
+      challenges.set(id, { address, message, expires: now() + CHALLENGE_SECONDS });
       trim(challenges);
-      return message;
+      return { id, message };
     },
     /** A session token when the signature is good; null otherwise. The challenge is spent either way. */
-    async open(address: string, signature: unknown): Promise<{ token: string; expiresAtSeconds: number } | null> {
-      const challenge = challenges.get(address);
-      challenges.delete(address);
-      if (!challenge || challenge.expires < now()) return null;
+    async open(id: string, address: string, signature: unknown): Promise<{ token: string; expiresAtSeconds: number } | null> {
+      const challenge = challenges.get(id);
+      challenges.delete(id);
+      if (!challenge || challenge.address !== address || challenge.expires < now()) return null;
       const ok = await opts.verify({ address, message: challenge.message, signature }).catch(() => false);
       if (!ok) return null;
       const token = randomBytes(32).toString("hex");

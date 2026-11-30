@@ -28,6 +28,10 @@ export interface ApiContext {
   chainId?: string;
   /** How many traders one account may follow at a time. Default 2. */
   tradersPerUser?: number;
+  /** The chain's height right now, read fresh for each new pair. Absent: the daemon's last known height is used. */
+  height?: () => Promise<bigint>;
+  /** True when sign-in accepts any signature (local development). Pages show it. */
+  insecureLogin?: boolean;
   /** How wallet users let the daemon swap for them. Absent: the daemon has no relayer, so they cannot follow. */
   delegation?: {
     /** The relayer's address: the only account a user gives the swap permission to. */
@@ -254,7 +258,8 @@ export function createApp(ctx: ApiContext): Hono {
     return c.json({ swaps: swaps.slice(-50).reverse().map((s) => swapView(s, tokenName)) });
   });
 
-  app.get("/followers", (c) => c.json({ followers: state.followers.map((f) => followerView(f, state, dailyCap)) }));
+  // Public: the daemon's own mirror pairs. What a wallet user follows is theirs to see, under /me.
+  app.get("/followers", (c) => c.json({ followers: state.followers.filter((f) => f.mirror !== null).map((f) => followerView(f, state, dailyCap)) }));
 
   // Saved before the daemon keeps the change: an unsaved pair is not followed.
   const save = async (followers: Follower[]): Promise<boolean> => {
@@ -274,8 +279,18 @@ export function createApp(ctx: ApiContext): Hono {
     changing = next.catch(() => undefined);
     return next;
   };
-  const add = async (pair: { mirror: string | null; account: string; trader: string }): Promise<Follower | null> => {
-    const follower = newFollower(pair, state.level, BigInt(state.blockHeight));
+  // What a pair had spent and when it last copied, kept when it is unfollowed: following the same
+  // trader again the same day does not hand out a second budget or skip the cooldown.
+  const left = new Map<string, Pick<Follower, "spentTodayUqor" | "budgetDay" | "lastCopyAtSeconds">>();
+  /** "no-height" when the chain cannot say where it is: a pair with a stale start would copy old swaps. */
+  const add = async (pair: { mirror: string | null; account: string; trader: string }): Promise<Follower | "no-height" | null> => {
+    let height: bigint;
+    try {
+      height = ctx.height ? await ctx.height() : BigInt(state.blockHeight);
+    } catch {
+      return "no-height";
+    }
+    const follower = Object.assign(newFollower(pair, state.level, height), left.get(`${pair.account}:${pair.trader}`));
     if (!(await save([...state.followers, follower]))) return null;
     state.followers.push(follower);
     return follower;
@@ -284,6 +299,9 @@ export function createApp(ctx: ApiContext): Hono {
     const rest = state.followers.filter((f) => f !== follower);
     if (!(await save(rest))) return false;
     state.followers = rest;
+    const { spentTodayUqor, budgetDay, lastCopyAtSeconds } = follower;
+    left.set(`${follower.account}:${follower.trader}`, { spentTodayUqor, budgetDay, lastCopyAtSeconds });
+    while (left.size > 10_000) left.delete(left.keys().next().value!);
     return true;
   };
 
@@ -299,6 +317,7 @@ export function createApp(ctx: ApiContext): Hono {
       if (!mirror) return c.json({ error: "no-mirror-account" }, 503);
       if (load(mirror.id) >= limit) return c.json({ error: "limit-reached", limit }, 409);
       const follower = await add({ mirror: mirror.id, account: mirror.account, trader });
+      if (follower === "no-height") return c.json({ error: "chain-unreachable" }, 503);
       if (!follower) return c.json({ error: "not-saved" }, 500);
       return c.json({ follower: followerView(follower, state, dailyCap) }, 201);
     });
@@ -314,21 +333,25 @@ export function createApp(ctx: ApiContext): Hono {
   );
 
   // What a page needs before anyone signs in: which chain the wallet must be on, and whether sign-in is on.
-  app.get("/auth/config", (c) => c.json({ chainId: ctx.chainId ?? "", signIn: Boolean(ctx.auth), relayer: ctx.delegation?.relayer ?? null, limit }));
+  app.get("/auth/config", (c) =>
+    c.json({ chainId: ctx.chainId ?? "", signIn: Boolean(ctx.auth), relayer: ctx.delegation?.relayer ?? null, limit, insecure: ctx.insecureLogin === true }),
+  );
 
   // Sign-in with a wallet: a one-time message, signed in the wallet, checked here.
   app.post("/auth/challenge", async (c) => {
     if (!ctx.auth) return c.json({ error: "sign-in-off" }, 503);
-    const { address } = (await c.req.json().catch(() => ({}))) as { address?: unknown };
+    const { address, site } = (await c.req.json().catch(() => ({}))) as { address?: unknown; site?: unknown };
     if (typeof address !== "string" || !TRADER_ADDRESS.test(address)) return c.json({ error: "bad-address" }, 400);
-    return c.json({ message: ctx.auth.challenge(address), chainId: ctx.chainId ?? "" });
+    // The site is the dashboard's own host, set by its server. It is shown in the wallet, so only a plain host passes.
+    if (typeof site !== "string" || !/^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(site)) return c.json({ error: "bad-site" }, 400);
+    return c.json({ ...ctx.auth.challenge(address, site), chainId: ctx.chainId ?? "" });
   });
 
   app.post("/auth/session", async (c) => {
     if (!ctx.auth) return c.json({ error: "sign-in-off" }, 503);
-    const { address, signature } = (await c.req.json().catch(() => ({}))) as { address?: unknown; signature?: unknown };
-    if (typeof address !== "string" || !TRADER_ADDRESS.test(address) || signature === undefined) return c.json({ error: "bad-request" }, 400);
-    const session = await ctx.auth.open(address, signature);
+    const { id, address, signature } = (await c.req.json().catch(() => ({}))) as { id?: unknown; address?: unknown; signature?: unknown };
+    if (typeof id !== "string" || typeof address !== "string" || !TRADER_ADDRESS.test(address) || signature === undefined) return c.json({ error: "bad-request" }, 400);
+    const session = await ctx.auth.open(id, address, signature);
     if (!session) return c.json({ error: "bad-signature" }, 401);
     return c.json({ token: session.token, address, expiresAt: isoOrNull(session.expiresAtSeconds) }, 201);
   });
@@ -371,6 +394,7 @@ export function createApp(ctx: ApiContext): Hono {
       if (follows.some((f) => f.trader === trader)) return c.json({ error: "already-followed" }, 409);
       if (follows.length >= limit) return c.json({ error: "limit-reached", limit }, 409);
       const follower = await add({ mirror: null, account: me, trader });
+      if (follower === "no-height") return c.json({ error: "chain-unreachable" }, 503);
       if (!follower) return c.json({ error: "not-saved" }, 500);
       return c.json({ follower: followerView(follower, state, dailyCap) }, 201);
     });

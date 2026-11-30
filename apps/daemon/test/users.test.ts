@@ -18,6 +18,7 @@ const T2 = addr("e");
 const T3 = addr("f");
 const RELAYER = addr("g");
 const FUSD = "erc20:0x97143B771D34ddb9130b807b135Ae675A5a963CA";
+const SITE = "qorecopy.example";
 
 const swap = (over: Partial<AmmSwap> = {}): AmmSwap => ({
   txHash: "TX",
@@ -53,7 +54,7 @@ function fakeHand(over: Partial<Hand> = {}) {
 }
 
 /** An app with sign-in on. `good` is the only signature the fake wallet check accepts. */
-function setup(state: DaemonState = createState([]), opts: { saveFollows?: Parameters<typeof createApp>[0]["saveFollows"] } = {}) {
+function setup(state: DaemonState = createState([]), opts: { saveFollows?: Parameters<typeof createApp>[0]["saveFollows"]; height?: () => Promise<bigint> } = {}) {
   const auth = createAuth({ chainId: "qorechain-diana", verify: async ({ signature }) => signature === "good" });
   const app = createApp({
     state,
@@ -64,6 +65,7 @@ function setup(state: DaemonState = createState([]), opts: { saveFollows?: Param
     auth,
     chainId: "qorechain-diana",
     saveFollows: opts.saveFollows,
+    height: opts.height,
     delegation: {
       relayer: RELAYER,
       grant: async (user) => (user === ALICE ? { msg: SWAP_TYPE_URL, expiration: "2099-01-01T00:00:00Z" } : null),
@@ -72,8 +74,8 @@ function setup(state: DaemonState = createState([]), opts: { saveFollows?: Param
   });
   const json = { "content-type": "application/json" };
   const signIn = async (address: string, signature = "good") => {
-    await app.request("/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address }) });
-    const res = await app.request("/auth/session", { method: "POST", headers: json, body: JSON.stringify({ address, signature }) });
+    const { id } = await (await app.request("/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address, site: SITE }) })).json();
+    const res = await app.request("/auth/session", { method: "POST", headers: json, body: JSON.stringify({ id, address, signature }) });
     return res.status === 201 ? ((await res.json()).token as string) : null;
   };
   const as = (token: string | null) => ({ ...json, ...(token ? { Authorization: `Bearer ${token}` } : {}) });
@@ -84,12 +86,14 @@ function setup(state: DaemonState = createState([]), opts: { saveFollows?: Param
 describe("wallet sign-in", () => {
   it("opens a session for a good signature over the one-time message, and only once", async () => {
     const { app, json } = setup();
-    expect(await (await app.request("/auth/config")).json()).toEqual({ chainId: "qorechain-diana", signIn: true, relayer: RELAYER, limit: 2 });
-    const { message, chainId } = await (await app.request("/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address: ALICE }) })).json();
+    expect(await (await app.request("/auth/config")).json()).toEqual({ chainId: "qorechain-diana", signIn: true, relayer: RELAYER, limit: 2, insecure: false });
+    const ask = (address: string) => app.request("/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address, site: SITE }) });
+    const { id, message, chainId } = await (await ask(ALICE)).json();
+    expect(message).toContain(`Sign in to QoreCopy at ${SITE}`); // the wallet shows which site asks
     expect(message).toContain(`Address: ${ALICE}`);
     expect(message).toContain("Chain: qorechain-diana");
     expect(chainId).toBe("qorechain-diana");
-    const open = (signature: string) => app.request("/auth/session", { method: "POST", headers: json, body: JSON.stringify({ address: ALICE, signature }) });
+    const open = (signature: string) => app.request("/auth/session", { method: "POST", headers: json, body: JSON.stringify({ id, address: ALICE, signature }) });
     const first = await open("good");
     expect(first.status).toBe(201);
     expect((await first.json()).token).toMatch(/^[0-9a-f]{64}$/);
@@ -97,24 +101,37 @@ describe("wallet sign-in", () => {
     expect((await open("good")).status).toBe(401);
   });
 
-  it("refuses a bad signature, a missing challenge and a malformed address", async () => {
+  it("refuses a bad signature, a missing challenge, another address's challenge, and malformed input", async () => {
     const { app, signIn, json } = setup();
     expect(await signIn(ALICE, "forged")).toBeNull();
-    expect((await app.request("/auth/session", { method: "POST", headers: json, body: JSON.stringify({ address: BOB, signature: "good" }) })).status).toBe(401);
-    expect((await app.request("/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address: "qor1nope" }) })).status).toBe(400);
+    const post = (path: string, body: unknown) => app.request(path, { method: "POST", headers: json, body: JSON.stringify(body) });
+    expect((await post("/auth/session", { id: "0".repeat(32), address: BOB, signature: "good" })).status).toBe(401);
+    const { id } = await (await post("/auth/challenge", { address: ALICE, site: SITE })).json();
+    expect((await post("/auth/session", { id, address: BOB, signature: "good" })).status).toBe(401); // Alice's challenge does not sign Bob in
+    expect((await post("/auth/challenge", { address: "qor1nope", site: SITE })).status).toBe(400);
+    expect((await post("/auth/challenge", { address: ALICE, site: "evil.example/\nAddress: x" })).status).toBe(400);
+    expect((await post("/auth/challenge", { address: ALICE })).status).toBe(400);
+  });
+
+  it("cannot be blocked by someone asking for challenges in the user's name", async () => {
+    const { app, json } = setup();
+    const ask = async () => (await (await app.request("/auth/challenge", { method: "POST", headers: json, body: JSON.stringify({ address: ALICE, site: SITE }) })).json()).id as string;
+    const mine = await ask();
+    for (let i = 0; i < 5; i++) await ask(); // an attacker asks again and again
+    const res = await app.request("/auth/session", { method: "POST", headers: json, body: JSON.stringify({ id: mine, address: ALICE, signature: "good" }) });
+    expect(res.status).toBe(201);
   });
 
   it("forgets a session that is closed or has run out", async () => {
     let now = 1_000;
     const auth = createAuth({ chainId: "c", verify: async () => true, nowSeconds: () => now });
-    auth.challenge(ALICE);
-    const s = (await auth.open(ALICE, "x"))!;
+    const s = (await auth.open(auth.challenge(ALICE, SITE).id, ALICE, "x"))!;
     expect(auth.who(s.token)).toBe(ALICE);
     now += 24 * 3600 + 1;
     expect(auth.who(s.token)).toBeNull();
-    auth.challenge(BOB);
+    const late = auth.challenge(BOB, SITE).id;
     now += 5 * 60 + 1; // the challenge is older than five minutes
-    expect(await auth.open(BOB, "x")).toBeNull();
+    expect(await auth.open(late, BOB, "x")).toBeNull();
   });
 
   it("says who is signed in, with the permission the chain holds and the messages for the wallet", async () => {
@@ -180,8 +197,7 @@ describe("what a user follows", () => {
     expect((await follow(alice, ALICE)).status).toBe(400);
     const auth = createAuth({ chainId: "c", verify: async () => true });
     const bare = createApp({ state: createState([]), token: "t", tokenName: (d) => d, dailyCap: 1n, labFile: "/nonexistent", auth });
-    auth.challenge(ALICE);
-    const { token } = (await auth.open(ALICE, "x"))!;
+    const { token } = (await auth.open(auth.challenge(ALICE, SITE).id, ALICE, "x"))!;
     const res = await bare.request("/me/follows", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ trader: T1 }) });
     expect(res.status).toBe(503);
   });
@@ -200,6 +216,47 @@ describe("what a user follows", () => {
     expect(statuses).toEqual([201, 201, 409]);
     expect(state.followers).toHaveLength(2);
     expect(saved.at(-1)).toEqual([T1, T2]); // the file holds what the memory holds
+  });
+});
+
+describe("what the public sees, and what an unfollow keeps", () => {
+  it("lists only the daemon's own mirror pairs to everyone; a wallet's pairs are under /me", async () => {
+    const state = createState([{ id: "follower-1", account: addr("m") }], [{ mirror: "follower-1", trader: T1, level: "B" }]);
+    const { app, signIn, follow } = setup(state);
+    await follow(await signIn(ALICE), T2);
+    expect((await (await app.request("/followers")).json()).followers).toMatchObject([{ trader: T1, mirror: "follower-1" }]);
+    expect(state.followers).toHaveLength(2);
+  });
+
+  it("starts a pair at the chain's height of that moment, and refuses when the chain cannot say", async () => {
+    let chain: bigint | null = 900n;
+    const state = createState([]);
+    state.blockHeight = 100; // the daemon's own figure is stale, as during an outage
+    const { signIn, follow } = setup(state, { height: async () => chain ?? Promise.reject(new Error("down")) });
+    const alice = await signIn(ALICE);
+    expect((await follow(alice, T1)).status).toBe(201);
+    expect(state.followers[0].sinceHeight).toBe(900n);
+    // A swap from before the follow, replayed when the eye comes back, is not copied.
+    const f = fakeHand();
+    const brain = createBrain({ state, policy: defaultPolicyConfig, journal: null, hand: f.hand, nowSeconds: () => 1_000_000 });
+    brain.onSwap(swap({ height: 500n }));
+    await brain.idle();
+    expect(f.sent).toEqual([]);
+    chain = null;
+    const res = await follow(alice, T2);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "chain-unreachable" });
+    expect(state.followers).toHaveLength(1);
+  });
+
+  it("keeps what a pair spent today, and its cooldown, across unfollow and follow again", async () => {
+    const { app, state, signIn, as, follow } = setup();
+    const alice = await signIn(ALICE);
+    await follow(alice, T1);
+    Object.assign(state.followers[0], { spentTodayUqor: 620_000n, budgetDay: 11, lastCopyAtSeconds: 999 });
+    await app.request(`/me/follows/${T1}`, { method: "DELETE", headers: as(alice) });
+    await follow(alice, T1);
+    expect(state.followers[0]).toMatchObject({ trader: T1, spentTodayUqor: 620_000n, budgetDay: 11, lastCopyAtSeconds: 999 });
   });
 });
 
@@ -263,6 +320,23 @@ describe("the brain, for wallet users", () => {
     expect(state.copies).toHaveLength(1);
   });
 
+  it("sends nothing for a pair unfollowed while the chain was being read, and gives the budget back", async () => {
+    const state = createState([]);
+    const alice = wallet(ALICE, T1);
+    state.followers.push(alice);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const f = fakeHand();
+    const brain = brainFor(state, { ...f.hand, balance: async (...a) => (await gate, f.hand.balance(...a)) });
+    brain.onSwap(swap());
+    await new Promise((r) => setTimeout(r, 5)); // the copy is now waiting on the chain
+    state.followers = [];
+    release();
+    await brain.idle();
+    expect(f.sent).toEqual([]);
+    expect(alice.spentTodayUqor).toBe(0n);
+  });
+
   it("skips, by rule 1, a user whose permission is gone", async () => {
     const state = createState([]);
     state.followers.push(wallet(ALICE, T1));
@@ -294,12 +368,47 @@ describe("the follows file", () => {
       { mirror: null, trader: T1 }, // a wallet pair with no account
       { mirror: "follower-1", trader: T1 },
       { mirror: "follower-1", trader: T1 }, // twice
+      { mirror: "follower-2", trader: T1 }, // the same trader on a second mirror account
       null,
     ]));
-    expect(await readFollows(file, ["follower-1"])).toEqual([{ mirror: "follower-1", trader: T1 }]);
+    expect(await readFollows(file, ["follower-1", "follower-2"])).toEqual([{ mirror: "follower-1", trader: T1 }]);
     expect(await readFollows(join(dir, "absent.json"), [])).toBeNull();
     await writeFile(file, "{}");
     await expect(readFollows(file, [])).rejects.toThrow("not a list");
+  });
+});
+
+describe("reading the permission from the chain", () => {
+  const withGrants = async (grants: unknown, ok = true) => {
+    const { maySwapFor } = await import("../src/delegate.ts");
+    const real = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok, json: async () => ({ grants }) })) as never;
+    try {
+      return await maySwapFor("http://rest", ALICE, RELAYER, Date.parse("2026-12-01T00:00:00Z"));
+    } finally {
+      globalThis.fetch = real;
+    }
+  };
+
+  it("allows a live grant of the swap message, and nothing else", async () => {
+    expect(await withGrants([{ authorization: { msg: SWAP_TYPE_URL }, expiration: "2026-12-31T00:00:00Z" }])).toBe(true);
+    expect(await withGrants([{ authorization: { msg: SWAP_TYPE_URL }, expiration: null }])).toBe(true);
+    expect(await withGrants([{ authorization: { msg: SWAP_TYPE_URL }, expiration: "2026-11-30T00:00:00Z" }])).toBe(false); // ran out
+    expect(await withGrants([{ authorization: { msg: "/cosmos.bank.v1beta1.MsgSend" }, expiration: null }])).toBe(false);
+    expect(await withGrants([])).toBe(false);
+    expect(await withGrants([{ authorization: { msg: SWAP_TYPE_URL } }], false)).toBe(false); // the chain did not answer: no copy
+  });
+
+  it("wraps a swap whose sender is the user, signed for by the relayer", async () => {
+    const { delegatedSwapMsg } = await import("../src/delegate.ts");
+    const { swapMsg } = await import("../src/hand.ts");
+    const { qorechainRegistry } = await import("@qorechain/sdk");
+    const exec = delegatedSwapMsg(RELAYER, swapMsg({ cosmos: ALICE }, 2, "uqor", 500_000n, FUSD, 2_167n));
+    expect(exec.typeUrl).toBe("/cosmos.authz.v1beta1.MsgExec");
+    expect(exec.value.grantee).toBe(RELAYER);
+    const inner = qorechainRegistry().decode(exec.value.msgs[0]);
+    expect(exec.value.msgs[0].typeUrl).toBe(SWAP_TYPE_URL);
+    expect(inner).toMatchObject({ sender: ALICE, minOut: "2167" });
   });
 });
 

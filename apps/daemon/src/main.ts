@@ -23,6 +23,8 @@ const STOP_RETRY_MS = 60_000;
 const HISTORY_PAGES = 30;
 /** How long a user's swap permission lasts when they give it from the dashboard. They can take it back sooner. */
 const PERMISSION_DAYS = 30;
+/** The only chains the any-signature sign-in may run on. */
+const TESTNETS = ["qorechain-diana"];
 
 async function getJson(url: string, body?: unknown): Promise<unknown> {
   const r = await fetch(url, body === undefined ? undefined : {
@@ -63,7 +65,13 @@ async function main(): Promise<void> {
 
   // Wallet sign-in: the signature is checked against the keys the chain holds for that address.
   const insecure = process.env.QORECOPY_INSECURE_LOGIN === "1";
-  if (insecure) console.error("QORECOPY_INSECURE_LOGIN=1: sign-in accepts ANY signature. For local development only.");
+  if (insecure) {
+    // With it on, anyone can sign in as any address and have the daemon trade for whoever gave the permission.
+    if (!TESTNETS.includes(config.network.chainId) || process.env.NODE_ENV === "production") {
+      throw new Error("QORECOPY_INSECURE_LOGIN=1 is refused: only on a testnet, and never with NODE_ENV=production");
+    }
+    console.error("QORECOPY_INSECURE_LOGIN=1: sign-in accepts ANY signature. For local development only, never where other people can reach it.");
+  }
   const auth = createAuth({
     chainId: config.network.chainId,
     verify: async ({ address, message, signature }) => {
@@ -83,6 +91,13 @@ async function main(): Promise<void> {
       labFile: LAB_FILE,
       saveFollows: (followers) => writeFollows(FOLLOWS_FILE, followers),
       auth,
+      insecureLogin: insecure,
+      height: async () => {
+        const b = (await getJson(`${net.rest}/cosmos/base/tendermint/v1beta1/blocks/latest`)) as { block?: { header?: { height?: string } } };
+        const h = BigInt(b.block?.header?.height ?? 0);
+        if (h === 0n) throw new Error("no height");
+        return h;
+      },
       chainId: config.network.chainId,
       tradersPerUser: config.tradersPerUser,
       delegation: relayer

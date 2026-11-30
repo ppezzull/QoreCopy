@@ -184,7 +184,8 @@ export async function readFollows(file: string, mirrors: string[] = []): Promise
       typeof e?.trader === "string" &&
       ADDRESS.test(e.trader) &&
       (mirror === null ? typeof e.account === "string" && ADDRESS.test(e.account) : mirrors.includes(mirror));
-    const key = `${mirror ?? e?.account}:${e?.trader}`;
+    // A trader is followed once across the mirror accounts, and once per wallet.
+    const key = `${mirror === null ? e?.account : "mirror"}:${e?.trader}`;
     if (!good || seen.has(key)) {
       console.error(`follows file: dropped ${JSON.stringify(e).slice(0, 160)}`);
       continue;

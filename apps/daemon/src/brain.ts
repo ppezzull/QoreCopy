@@ -158,6 +158,11 @@ export function createBrain(opts: {
     follower.spentTodayUqor += policy.copySize + hand.maxFeeUqor();
 
     const request: CopyRequest = { poolId: swap.poolId, denomIn: swap.denomIn, copyAmountIn, denomOut: swap.denomOut, minOut: decision.minOut };
+    // Unfollowed while the chain was being read: the decision is dropped, nothing was spent.
+    if (!state.followers.includes(follower)) {
+      follower.spentTodayUqor -= policy.copySize + hand.maxFeeUqor();
+      return;
+    }
     try {
       record.txHash = await hand.copy(payer, request, record.receiptNote);
       record.copyAmountOut = await hand.swappedOut(record.txHash);
@@ -199,7 +204,11 @@ export function createBrain(opts: {
     /** One last receipt when the follower is stopped; nothing until it is started again. */
     async stopReceipt(follower: Follower): Promise<string | null> {
       if (!opts.journal || stopReceipts.has(follower.id)) return null;
-      const txHash = await hand.receipt(payerOf(follower), `qc|stop|${follower.trader}`);
+      // Through the same queue as the copies: one account never signs two transactions at once.
+      const queue = follower.mirror ?? RELAYER_QUEUE;
+      const sent = (queues.get(queue) ?? Promise.resolve()).then(() => hand.receipt(payerOf(follower), `qc|stop|${follower.trader}`));
+      queues.set(queue, sent.then(() => undefined, () => undefined));
+      const txHash = await sent;
       stopReceipts.set(follower.id, txHash);
       return txHash;
     },

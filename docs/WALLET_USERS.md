@@ -15,9 +15,9 @@ The mirror accounts and the operator routes behind `X-QoreCopy-Token` work as be
 
 ## The flow
 
-1. `POST /auth/challenge {address}` returns a one-time message: address, chain id, a random nonce, the time. Good for five minutes, used once.
+1. `POST /auth/challenge {address, site}` returns an id and a one-time message: the site's name, the address, the chain id, a random nonce, the time. Good for five minutes, used once. The web app sets `site` from its own host.
 2. The page asks QoreX to sign it (`signArbitrary`).
-3. `POST /auth/session {address, signature}` checks the signature with `@qorechain/qoresign` against the keys the chain holds for that address, and returns a session token good for 24 hours.
+3. `POST /auth/session {id, address, signature}` checks the signature with `@qorechain/qoresign` against the keys the chain holds for that address, and returns a session token good for 24 hours.
 4. The web app keeps the token in an httpOnly cookie and forwards the user's requests to the daemon. Page scripts never see the token.
 5. `GET /me` returns the address, the limit, the relayer, the grant the chain holds now, and the grant and revoke messages ready for `signAndBroadcast`.
 6. `POST /me/follows {trader}`, `DELETE /me/follows/:trader`, `POST /me/follows/:trader/stop|start`.
@@ -28,7 +28,7 @@ The mirror accounts and the operator routes behind `X-QoreCopy-Token` work as be
 
 The daemon needs `RELAYER_MNEMONIC` in its environment, and the relayer needs QOR for fees. Without it the daemon starts, says so, and refuses `POST /me/follows` with 503.
 
-`QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature. It is for local development without a wallet. Never set it on a machine other people can reach.
+`QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature. It is for local development without a wallet. The daemon refuses to start with it on a chain that is not a testnet or with `NODE_ENV=production`, and the dashboard shows a "dev sign-in" tag while it is on. Never set it on a machine other people can reach.
 
 The web app no longer needs `QORECOPY_TOKEN`.
 
@@ -49,12 +49,15 @@ If the chain or QoreX refuses the grant, the fallback is a deposit account per u
 - The grant names one message type and an end date, 30 days from signing. It has no amount limit. With it the relayer can swap any amount of the user's tokens in any pool. It cannot send them to another account. The copy size and the daily budget are the daemon's code.
 - A host that holds the relayer key can therefore trade a user's balance badly on purpose. Mirror accounts had the same exposure, limited to what was deposited.
 - Sessions are in memory. A restart signs everyone out. What they follow is in `data/follows.json` and stays.
-- The sign-in message carries the chain id and a nonce, not the site's name.
-- `GET /followers` and `GET /copies` list every user's address and activity. The chain is public, but a hosted deployment should decide whether to show it.
+- The sign-in message names the site. A wallet user asked to sign it on another page can see the mismatch; nothing forces them to look.
+- `GET /followers` lists the mirror pairs only. `GET /copies` and its stream still show every copy with the paying address. The chain shows the same, but a hosted deployment should decide whether to.
+- One relayer signs for every wallet user, one transaction at a time. Many users on one trader are served one block apart.
+- The relayer pays the fee of every wallet copy. Nothing limits how many accounts one person signs in with.
+- Budgets are in memory: a restart gives every pair a new daily budget.
 
 ## Before a hosted deployment
 
-- The browser still reads the daemon directly for the live feed and the PnL refresh (`apiBase()` is passed to client components). The daemon listens on 127.0.0.1 only, so those reads need a proxy route in the web app first.
+- The browser reads the daemon through the web app (`/api/daemon`), so the daemon can stay on 127.0.0.1. That proxy has no cap on open streams yet.
 - Serve the web app over HTTPS, so the session cookie is marked secure.
 - Rate limit `POST /auth/challenge` at the proxy.
 
