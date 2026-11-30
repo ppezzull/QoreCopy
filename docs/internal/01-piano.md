@@ -2,6 +2,8 @@
 
 *Scritto da pezbrain il 29/11/2026 per la sessione `qorecopy`. Sorgenti: ricerche nel vault `obsidian-ppezz-brain`, cartella `28-hackathons/2026/qorechain-build-before-q-day/`.*
 
+> **Aggiornamento del 30/11/2026, ppezz:** la squadra è di due, ppezz e Manuel Di Paolo. I passi 10, 11 e 14 sono tutti di Manuel; i testi in inglese della vetrina li abbozza la sessione `qorecopy` e Manuel li corregge. Le tabelle sotto restano come scritte il 29/11.
+
 ## Obiettivo verificabile
 
 Mercoledì 2 dicembre 2026 alle 21:00 UTC il repository pubblico contiene un demone che, su testnet, replica in tempo reale gli swap di tre trader reali dell'AMM nativo di QoreChain, ognuno con una ricevuta sul registro Native nella stessa transazione, una vetrina che mostra classifica, repliche e pulsante Ferma, un video di massimo 3 minuti e i documenti per la giuria.

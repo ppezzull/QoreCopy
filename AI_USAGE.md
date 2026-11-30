@@ -58,8 +58,8 @@ Decisions recorded in the plan and the handoffs:
 What only a human can do here:
 
 - Fund the five test accounts. The faucet is behind a dashboard login, so the owner does it by hand. As of 2026-11-30 this is still pending ("Not yet", owner's words), which is why spike steps A, B and C have no result.
-- Register each of the three team members for the hackathon (GitHub, X, QoreX on testnet).
-- Own the dashboard design and texts: the agent wrote a working baseline, two teammates take it from there.
+- Register both team members for the hackathon (GitHub, X, QoreX on testnet). The team is two people since 2026-11-30.
+- Own the dashboard, its design and texts: the agent wrote a working baseline, the second team member takes it from there.
 
 What a person has verified so far: very little, and this document does not pretend otherwise. The agent sessions ran the test suites and one live measurement (step D below). No human has confirmed any on chain result, because none exists yet. The journal contract is not deployed. Step D was measured by the `qorecopy` session, not by a person: 10 live swaps of a real trader, median 1,657 ms and maximum 1,715 ms from the block timestamp, median 4 ms and maximum 13 ms from our first sighting of the block, at 05:53 UTC on 2026-11-30 (`docs/internal/03-spike.md`).
 

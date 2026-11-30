@@ -15,7 +15,7 @@ Tutto quello che segue viene dal sito ufficiale, letto il 29/11/2026. "The rules
 
 ## Lista di controllo
 
-- [ ] Ogni membro registrato con GitHub, account X e QoreX su testnet collegati. Squadra di tre: ppezz, Manuel Di Paolo, Shimul
+- [ ] Ogni membro registrato con GitHub, account X e QoreX su testnet collegati. Squadra di due dal 30/11: ppezz, Manuel Di Paolo (Shimul fuori: toglierlo anche dalla pagina progetto)
 - [ ] Progetto creato su build.qorechain.io, categoria **Cross-VM**, Paese **Italy**
 - [ ] GitHub App "QoreChain Build" installata sul repository da My space
 - [ ] Repository pubblica con licenza **MIT** e file di licenza
