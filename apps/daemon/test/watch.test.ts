@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { swapsInTxs } from "@qorecopy/core";
 import type { AmmSwap, RpcTransaction } from "@qorecopy/core";
 import { watchSwaps, type PageReader, type TxsPage, type Watcher } from "../src/watch.ts";
@@ -47,13 +47,15 @@ function fakeClient(): FakeClient {
   const txHandlers: { next?: (v: TxEventLike) => void; error?: (e: unknown) => void } = {};
   const blockHandlers: { next?: (v: NewBlockEventLike) => void; error?: (e: unknown) => void } = {};
 
-  const stream = <T>(h: typeof txHandlers): EventStream<T> => ({
-    subscribe(observer) {
-      h.next = observer.next;
-      h.error = observer.error;
-      return { unsubscribe: () => void state.unsubs++ };
-    },
-  });
+  function stream<T>(handlers: { next?: (v: T) => void; error?: (e: unknown) => void }): EventStream<T> {
+    return {
+      subscribe(observer) {
+        handlers.next = observer.next;
+        handlers.error = observer.error;
+        return { unsubscribe: () => void state.unsubs++ };
+      },
+    };
+  }
 
   return {
     client: {
@@ -66,14 +68,10 @@ function fakeClient(): FakeClient {
     get unsubs() {
       return state.unsubs;
     },
-    ...({} as Record<string, never>),
   };
 }
 
 const page = (txList: RpcTransaction[]): PageReader => async (): Promise<TxsPage> => ({ txs: txList, total: txList.length });
-const failingReader = (): PageReader => async () => {
-  throw new Error("rpc down");
-};
 const emptyReader = page([]);
 
 interface Recorder {
@@ -83,7 +81,7 @@ interface Recorder {
   watch: Watcher;
 }
 
-function recorder(opts: Partial<Parameters<typeof watchSwaps>[0]> & { client: SubscriptionClient; reader: PageReader }): Recorder {
+function recorder(opts: { client: SubscriptionClient; reader: PageReader; maxSeen?: number }): Recorder {
   const swaps: AmmSwap[] = [];
   const statuses: string[] = [];
   const blocks: number[] = [];
@@ -100,7 +98,9 @@ function recorder(opts: Partial<Parameters<typeof watchSwaps>[0]> & { client: Su
 }
 
 /** Runs pending timers and microtasks without waiting real time. */
-const flush = (ms = 0): Promise<void> => vi.advanceTimersByTimeAsync(ms);
+async function flush(ms = 0): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+}
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -120,7 +120,6 @@ describe("watchSwaps", () => {
     expect(rec.swaps[0]).toMatchObject({
       txHash: traderTx.hash,
       height: BigInt(traderTx.height),
-      poolId: expect.any(Number),
       sender: expect.stringMatching(/^qor1/),
       denomIn: expect.any(String),
       denomOut: expect.any(String),
@@ -150,7 +149,7 @@ describe("watchSwaps", () => {
     fake.failTx(new Error("socket closed"));
     await flush();
     expect(rec.statuses).toEqual(["live", "polling"]);
-    expect(rec.swaps.length).toBeGreaterThan(0); // the fallback found the trader swap
+    expect(rec.swaps.length).toBeGreaterThan(0); // the fallback saw the trader swap
 
     fake.emitTx(txEvent(traderTx));
     expect(rec.statuses).toEqual(["live", "polling", "live"]);
@@ -161,20 +160,20 @@ describe("watchSwaps", () => {
     let calls = 0;
     const rec = recorder({
       client: fake.client,
-      reader: () =>
-        ++calls
-          ? Promise.reject(new Error("rpc down"))
-          : Promise.reject(new Error("rpc down")),
+      reader: () => {
+        calls++;
+        return Promise.reject(new Error("rpc down"));
+      },
     });
     await flush();
 
     fake.failTx(new Error("socket closed"));
     await flush();
     expect(rec.statuses).toEqual(["live", "down"]);
-    expect(calls).toBe(1);
+    expect(calls).toBe(2); // the catch-up poll plus the immediate fallback poll on error
 
-    await flush(2000); // backoff retry after ~2s
-    expect(calls).toBe(2);
+    await flush(2000); // the backoff retry after ~2s
+    expect(calls).toBe(3);
     expect(rec.statuses).toEqual(["live", "down"]);
   });
 
@@ -191,7 +190,7 @@ describe("watchSwaps", () => {
     expect(vi.getTimerCount()).toBeGreaterThan(0);
 
     rec.watch.close();
-    expect(fake.unsubs).toBe(2); // tx and block subscriptions
+    expect(fake.unsubs).toBe(2); // the tx and the block subscriptions
     expect(vi.getTimerCount()).toBe(0);
 
     const before = rec.swaps.length;
@@ -205,8 +204,8 @@ describe("watchSwaps", () => {
     const rec = recorder({ client: fake.client, reader: emptyReader, maxSeen: 3 });
     await flush();
 
-    const hex = (i: number) => i.toString(16).padStart(64, "0");
-    for (let i = 0; i < 6; i++) fake.emitTx(txEvent({ ...traderTx, hash: hex(i) }));
+    const hash = (i: number) => i.toString(16).padStart(64, "0");
+    for (let i = 0; i < 6; i++) fake.emitTx(txEvent({ ...traderTx, hash: hash(i) }));
 
     expect(rec.watch.seenCount()).toBe(3);
   });

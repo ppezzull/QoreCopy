@@ -210,7 +210,16 @@ export function createApp(ctx: ApiContext): Hono {
         // Subscribed before the first frame: an emit racing the initial health write is not lost.
         unsubscribe = subscribe(state, (type, data) => {
           // One broken subscriber must not break the others, so errors stay local here.
-          void send(type, data).catch(() => unsubscribe?.());
+          // The daemon emits raw records: the stream speaks the same views as the endpoints.
+          const view =
+            type === "copy" || type === "skip" || type === "failed"
+              ? copyView(data as CopyRecord, tokenName)
+              : type === "follower"
+                ? followerView(data as Follower)
+                : type === "health"
+                  ? health()
+                  : data;
+          void send(type, view).catch(() => unsubscribe?.());
         });
         stream.onAbort(() => unsubscribe?.());
         await send("health", health());

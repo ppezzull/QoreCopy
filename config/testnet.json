@@ -1,0 +1,32 @@
+{
+  "network": {
+    "chainId": "qorechain-diana",
+    "rest": "https://api-testnet.qore.host",
+    "rpc": "https://rpc-testnet.qore.host"
+  },
+  "receiptsContract": "qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8",
+  "journal": null,
+  "policy": {
+    "copySize": "500000",
+    "dailyCap": "30000000",
+    "cooldownSeconds": 60,
+    "maxTraderFractionBps": 100,
+    "maxImpactBps": 200,
+    "slippageToleranceBps": 100,
+    "allowedPoolIds": [2, 4, 6, 7],
+    "tokens": {
+      "uqor": { "name": "QOR", "decimals": 6 },
+      "erc20:0x97143B771D34ddb9130b807b135Ae675A5a963CA": { "name": "fUSD", "decimals": 6 },
+      "erc20:0x4604e7E45b2ecdbfbDc157103f5B2b62cb16451A": { "name": "fBTC", "decimals": 8 },
+      "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28": { "name": "fETH", "decimals": 18 },
+      "erc20:0xa5b3c3Fb92E2E89555F9909b9004C65F3542eE23": { "name": "QWAKK", "decimals": 6 },
+      "erc20:0x36a4D630898e22dedD8eF5978FC8C527D1698456": { "name": "QCAT", "decimals": 6 }
+    }
+  },
+  "followers": [
+    { "id": "follower-1", "trader": "qor1q8xqrzhty03vh3nwspt9g0m42s942mnd8wx48k" },
+    { "id": "follower-2", "trader": "qor155tcurt9e5hz03524m0tn2z4z2uh7wvtctf5rt" },
+    { "id": "follower-3", "trader": "qor1sad98a2ype72mpfcgqzkpwf0r5wyctjvcgnaft" }
+  ],
+  "api": { "port": 8787 }
+}

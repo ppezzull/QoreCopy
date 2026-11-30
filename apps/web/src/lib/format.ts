@@ -2,11 +2,11 @@
 // relative times, explorer links. Defensive on purpose: missing or
 // malformed data must render as a dash, never throw.
 
-// Decimals per token on qorechain-diana. fETH is the odd one out with 18.
+// Decimals per token on qorechain-diana, read from the token contracts (docs/internal/07-riferimenti.md).
 export const DECIMALS: Record<string, number> = {
   QOR: 6,
   fUSD: 6,
-  fBTC: 6,
+  fBTC: 8,
   QWAKK: 6,
   QCAT: 6,
   fETH: 18,

@@ -62,7 +62,7 @@ export interface Quote {
   amountOut: bigint;
   /** Same endpoint: price impact of OUR copy size, in basis points. */
   impactBps: number;
-  /** Fee the endpoint estimates for our copy size, same units as the input token. */
+  /** Fee counted against the daily budget, in uqor. The daemon passes the most its transaction can cost. */
   fee: bigint;
   /** Reserve of the input token in the pool. The quote endpoint does not return
    *  reserves: the daemon fetches it from `GET /qorechain/amm/v1/pools/{id}`. */
@@ -80,6 +80,12 @@ export interface DecisionInput {
   quote: Quote;
   /** Unix seconds, supplied by the caller: the pure function never reads the clock. */
   nowSeconds: number;
+  /**
+   * Value in uqor of the copy, counted against the daily budget. Defaults to `config.copySize`,
+   * which is in uqor; the daemon sets it when the trader spends another token and the copy
+   * is sized in that token (config.copySize overridden per call).
+   */
+  copyValue?: bigint;
 }
 
 const skip = (rule: number, reason: string): Decision => ({ action: "skip", rule, reason });
@@ -103,7 +109,7 @@ export function decide(input: DecisionInput): Decision {
   }
   // The copy is all or nothing: too little balance means skip, never a partial copy.
   if (follower.tokenInBalance < config.copySize) return skip(5, "insufficient-balance");
-  if (follower.spentToday + config.copySize + quote.fee > config.dailyCap) {
+  if (follower.spentToday + (input.copyValue ?? config.copySize) + quote.fee > config.dailyCap) {
     return skip(6, "daily-cap");
   }
   if (quote.amountOut <= 0n) return skip(7, "zero-output");

@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { createPublicClient, createWalletClient, defineChain, encodeFunctionData, http, parseAbi } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { broadcast, loadAccount, openEvmWindowMsg, quote, receiptMsg, REST, swapMsg, waitForTx } from "../apps/daemon/src/hand.ts";
+import { broadcast, loadAccount, net, openEvmWindowMsg, quote, receiptMsg, swapMsg, waitForTx } from "../apps/daemon/src/hand.ts";
 import { FUSD, POOL, RECEIPTS, receiptsCount } from "./spike-lib.ts";
 
 const [cmd = "", ...args] = process.argv.slice(2);
@@ -29,7 +29,7 @@ const publicClient = createPublicClient({ chain: diana, transport: http() });
 async function swapAndReceipt(fn: "record" | "recordAndRevert") {
   if (!journal) throw new Error("set QORECOPY_JOURNAL to the deployed journal address");
   const q = await quote(POOL, "uqor", AMOUNT);
-  const countBefore = await receiptsCount(REST);
+  const countBefore = await receiptsCount(net.rest);
   const note = `qc1|spike|${fn}`;
   let outcome: string;
   try {
@@ -41,7 +41,7 @@ async function swapAndReceipt(fn: "record" | "recordAndRevert") {
   } catch (e) {
     outcome = `REFUSED: ${(e as Error).message.slice(0, 600)}`;
   }
-  const countAfter = await receiptsCount(REST);
+  const countAfter = await receiptsCount(net.rest);
   console.log(`${fn}:\n  ${outcome}\n  receipts ${countBefore} -> ${countAfter}`);
 }
 
@@ -68,10 +68,10 @@ const cmds: Record<string, () => Promise<void>> = {
     console.log(out.split("\n").filter((l) => /QoreCopyJournal|Deployed|error|Error|revert|refused|window/i.test(l)).join("\n") || out.slice(-1500));
   },
   async record() {
-    const countBefore = await receiptsCount(REST);
+    const countBefore = await receiptsCount(net.rest);
     const hash = await wallet().sendTransaction({ to: journal, data: encodeFunctionData({ abi: ABI, functionName: "record", args: ["qc1|spike|record"] }), gas: 900_000n });
     const rcpt = await publicClient.waitForTransactionReceipt({ hash });
-    console.log(`record: tx ${hash} status ${rcpt.status}; receipts ${countBefore} -> ${await receiptsCount(REST)}`);
+    console.log(`record: tx ${hash} status ${rcpt.status}; receipts ${countBefore} -> ${await receiptsCount(net.rest)}`);
   },
   "swap-receipt": () => swapAndReceipt(args[0] === "recordAndRevert" ? "recordAndRevert" : "record"),
 };

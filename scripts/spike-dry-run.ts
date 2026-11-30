@@ -2,7 +2,7 @@
 //   node --env-file=.env.local scripts/spike-dry-run.ts
 import { createHash } from "node:crypto";
 import { EthNativeSigner } from "@qorechain/sdk";
-import { loadAccount, receiptMsg, swapMsg, balance, REST } from "../apps/daemon/src/hand.ts";
+import { loadAccount, net, receiptMsg, swapMsg, balance } from "../apps/daemon/src/hand.ts";
 
 const acc = await loadAccount("follower-1");
 const messages = [
@@ -10,7 +10,7 @@ const messages = [
   receiptMsg(acc, "0x0000000000000000000000000000000000000001", "qc1|t:qor1q8xqrz|p:2|a:QOR:500000:fUSD:2188|h:55EF8E91"),
 ];
 console.log(messages.map((m) => m.typeUrl).join(" + "));
-const signer = new EthNativeSigner(acc, { signMode: "hybrid", rest: REST });
+const signer = new EthNativeSigner(acc, { signMode: "hybrid", rest: net.rest });
 const signBytesVersion = await signer.resolveSignBytesVersion("qorechain-diana");
 console.log("sign bytes form", signBytesVersion);
 const signed = signer.sign({

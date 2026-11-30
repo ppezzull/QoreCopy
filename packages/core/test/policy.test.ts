@@ -101,6 +101,17 @@ describe("policy rules in order", () => {
     expect(r).toEqual({ action: "skip", rule: 6, reason: "daily-cap" });
   });
 
+  it("rule 6: a copy sized in another token is counted at its QOR value", () => {
+    const config = { ...defaultPolicyConfig, copySize: 25_000n }; // 0.025 fUSD, about 0.5 QOR
+    const spent = defaultPolicyConfig.dailyCap - 500_000n - 1_500n; // room for one copy and its fee
+    expect(decide(input({ config, follower: follower({ spentToday: spent }), copyValue: 500_000n })).action).toBe("copy");
+    expect(decide(input({ config, follower: follower({ spentToday: spent + 1n }), copyValue: 500_000n }))).toEqual({
+      action: "skip",
+      rule: 6,
+      reason: "daily-cap",
+    });
+  });
+
   it("rule 7: a zero quote skips", () => {
     const r = decide(input({ quote: quote({ amountOut: 0n }) }));
     expect(r).toEqual({ action: "skip", rule: 7, reason: "zero-output" });

@@ -381,13 +381,21 @@ describe("GET /copies/stream", () => {
     expect(buf.text).toContain(`data: {"blockHeight":42123,"watching":"live","level":"B"}`);
 
     // Subscribed before the health frame went out, so this cannot be lost.
-    emit(state, "copy", { id: 7, status: "copied" });
+    // The daemon emits raw records: the stream speaks the same views as the endpoints.
+    const record: CopyRecord = {
+      id: 7, followerId: "follower-1", traderTxHash: "A", poolId: 2, denomIn: "uqor", denomOut: "erc20:x",
+      amountIn: 1n, amountOut: 1n, copyAmountIn: 1n, minOut: null, copyAmountOut: null, lagBps: null,
+      status: "copied", rule: null, reason: null, txHash: "B", receiptNote: "qc1|x", atSeconds: 1_700_000_000,
+    };
+    emit(state, "copy", record);
     await readUntil(reader, buf, "event: copy");
-    expect(buf.text).toContain(`data: {"id":7,"status":"copied"}`);
+    expect(buf.text).toContain(`data: {"id":7,"followerId":"follower-1","traderTxHash":"A","poolId":2,"tokenIn":"QOR","tokenOut":"WEIRD"`);
+    expect(buf.text).toContain(`"amountIn":"1","amountOut":"1"`);
+    expect(buf.text).toContain(`"txHash":"B","receiptNote":"qc1|x","at":"2023-11-14T22:13:20.000Z"`);
 
-    emit(state, "follower", { id: "follower-1", stopped: true });
+    emit(state, "follower", state.followers[0]);
     await readUntil(reader, buf, "event: follower");
-    expect(buf.text).toContain(`data: {"id":"follower-1","stopped":true}`);
+    expect(buf.text).toContain(`data: {"id":"${state.followers[0].id}"`);
 
     await reader.cancel();
   });

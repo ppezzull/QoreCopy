@@ -103,9 +103,10 @@ export function watchSwaps(opts: WatchOptions): Watcher {
   let status: Watching | null = null;
   let unsubs: (() => void)[] = [];
 
-  const safe = (fn: (...args: never[]) => void, ...args: never[]): void => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const safe = (fn: ((...args: any[]) => void) | undefined, ...args: any[]): void => {
     try {
-      fn(...args);
+      fn?.(...args);
     } catch {
       // one failing callback must not stop the watcher
     }
@@ -115,7 +116,7 @@ export function watchSwaps(opts: WatchOptions): Watcher {
     const next: Watching = healthy ? "live" : pollFailed ? "down" : "polling";
     if (next !== status) {
       status = next;
-      if (opts.onStatus) safe(opts.onStatus, next);
+      safe(opts.onStatus, next);
     }
   };
 
@@ -176,11 +177,23 @@ export function watchSwaps(opts: WatchOptions): Watcher {
   };
 
   function attach(client: SubscriptionClient): void {
+    try {
+      attachStreams(client);
+    } catch {
+      // the socket could not subscribe: fall back to polling instead of crashing
+      healthy = false;
+      refresh();
+      void pollOnce();
+    }
+  }
+
+  function attachStreams(client: SubscriptionClient): void {
     unsubs.push(
       subscribeTx(
         client,
         TX_QUERY,
         (ev) => {
+          if (closed) return;
           const swaps = swapsFromTxEvent(ev);
           toLive(); // any tx delivered proves the subscription is healthy again
           if (swaps.length) deliver(swaps.filter(isTrader));
@@ -211,7 +224,10 @@ export function watchSwaps(opts: WatchOptions): Watcher {
   if (opts.client) {
     attach(opts.client);
   } else {
-    void createSubscriptionClient(opts.rpcUrl).then(
+    // CosmJS only subscribes over ws(s): an http rpcUrl is upgraded in scheme here
+    // (the websocket client itself appends the /websocket path).
+    const wsUrl = opts.rpcUrl.replace(/^http:\/\//, "ws://").replace(/^https:\/\//, "wss://");
+    void createSubscriptionClient(wsUrl).then(
       (client) => {
         if (closed) {
           client.disconnect?.();
