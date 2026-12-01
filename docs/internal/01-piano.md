@@ -10,7 +10,7 @@
 > - Il tetto giornaliero è per conto che paga, non per trader seguito: vale per gli account mirror e per chi accede con il wallet.
 > - Il grant authz resta senza limite d'importo e lo si dichiara nel threat model.
 > - "Authenticated messaging" è come lo pubblica il sito (accesso con QoreX verificato dal demone e grant firmato dall'utente): non si firmano ML-DSA-87 anche i singoli comandi.
-> - Il gas delle copie dei wallet user lo paga oggi il relayer. Dopo lo spike authz si aggiunge un fee grant all'utente verso il relayer, con limite di spesa e scadenza, e ogni copia prende la commissione dal conto dell'utente. Sulla testnet i moduli sono attivi (1/12: 374 transazioni con authz, 54 con feegrant); non è misurato che un fee grant funzioni insieme a `MsgExec` né che QoreX lo firmi.
+> - Il gas delle copie dei wallet user lo paga il relayer e per ppezz va bene così (1/12, dopo la scelta precedente). Un fee grant dall'utente verso il relayer, con limite di spesa e scadenza, resta un'opzione facoltativa e non è in questa consegna. Sulla testnet i moduli sono attivi (1/12: 374 transazioni con authz, 54 con feegrant); non è misurato che un fee grant funzioni insieme a `MsgExec` né che QoreX lo firmi.
 > - Nessuna commissione a favore della piattaforma in questa consegna.
 
 ## Obiettivo verificabile
