@@ -13,7 +13,7 @@ export function PageHero({ label, title, art, children }: { label: string; title
         {children && <div className="mt-2 flex max-w-2xl flex-col items-start gap-3 text-sm text-fog">{children}</div>}
       </div>
       <div className="flex w-full items-center justify-center gap-4 sm:w-auto">
-        {art && <div className="w-[150px] shrink-0 sm:w-auto [&_svg]:max-sm:w-full">{art}</div>}
+        {art && <div className="w-[150px] shrink-0 pt-14 pb-6 sm:w-auto [&_svg]:max-sm:w-full">{art}</div>}
         <div className="relative size-[170px] shrink-0 sm:size-[220px] md:size-[240px]">
           <HeroField api={browserApi()} whole />
         </div>

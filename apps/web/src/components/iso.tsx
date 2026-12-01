@@ -73,7 +73,7 @@ export function IsoCopy() {
   const right = 154;
   const base = 130;
   return (
-    <svg viewBox="0 0 220 160" className="h-auto w-[180px] md:w-[210px]" aria-hidden="true">
+    <svg viewBox="0 0 220 160" className="h-auto w-[180px] overflow-visible md:w-[210px]" aria-hidden="true">
       <Glass cx={left} base={base} height={92} />
       <Glass cx={right} base={base} height={92} />
       <Coin cx={left} cy={base} tone={TONE.grey} />
@@ -94,7 +94,7 @@ export function IsoCopy() {
 export function IsoShield() {
   const floor = [0, 1, 2].flatMap((x) => [0, 1, 2].map((y) => ({ x, y })));
   return (
-    <svg viewBox="-120 -50 240 150" className="h-auto w-[180px] md:w-[210px]" aria-hidden="true">
+    <svg viewBox="-120 -50 240 150" className="h-auto w-[180px] overflow-visible md:w-[210px]" aria-hidden="true">
       {floor.map((c) => (
         <Cube key={`${c.x}${c.y}`} x={c.x - 1.5} y={c.y - 1.5} z={-1} tone={TONE.grey} />
       ))}
@@ -115,7 +115,7 @@ export function IsoBuild() {
     { x: 1, y: 1, tone: TONE.grey, dx: 16, dy: 26 },
   ];
   return (
-    <svg viewBox="-80 -40 160 120" className="h-auto w-[170px] md:w-[200px]" aria-hidden="true">
+    <svg viewBox="-80 -40 160 120" className="h-auto w-[170px] overflow-visible md:w-[200px]" aria-hidden="true">
       {pieces.map((s) => (
         <g key={`${s.x}${s.y}`} className="iso-snap" style={{ "--dx": `${s.dx}px`, "--dy": `${s.dy}px` } as React.CSSProperties}>
           <Cube x={s.x - 1} y={s.y - 1} tone={s.tone} stud />
