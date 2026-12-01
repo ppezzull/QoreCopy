@@ -36,9 +36,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="topbar sticky top-0 z-20 h-14">
           <div className="mx-auto flex h-full max-w-7xl items-center gap-6 px-4">
             <Link href="/" className="font-display flex items-center gap-2 text-[17px] leading-none text-white" aria-label="qorecopy home">
-              <span aria-hidden="true" className="grid size-6 place-items-center rounded-[6px] bg-brand text-sm">
-                q
-              </span>
+              {/* The mark: two square Qs, the trader in blue behind, your copy in front. Same paths as app/icon.svg. */}
+              <svg aria-hidden="true" viewBox="4 4 24 24" className="size-6">
+                <path fill="var(--color-brand)" d="M4 4H19V9H16V7H7V16H9V19H4Z" />
+                <path fill="currentColor" d="M10 10H25V18H22V13H13V22H18V25H10Z M20 20H28V28H20Z" />
+              </svg>
               QoreCopy
             </Link>
             <div className="hidden md:block">
