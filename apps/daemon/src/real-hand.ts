@@ -1,11 +1,15 @@
-// The hand as the daemon uses it: real chain reads, hybrid-signed transactions, the keys of the mirror accounts.
+// The hand as the daemon uses it: real chain reads, hybrid-signed transactions.
+// Two kinds of payer. A mirror account: the daemon holds its key and signs for it. A wallet user:
+// the daemon holds no key of theirs; the relayer sends the swap under the user's on-chain permission.
 import type { EncodeObject, UnifiedAccount } from "@qorechain/sdk";
-import type { Hand } from "./brain.ts";
+import type { Hand, Payer } from "./brain.ts";
+import { delegatedSwapMsg, maySwapFor } from "./delegate.ts";
 import {
   MAX_FEE_UQOR,
   balance,
   broadcast,
   loadAccount,
+  net,
   poolReserves,
   quote,
   receiptMsg,
@@ -17,9 +21,15 @@ import {
 export type RealHand = Hand & {
   /** A mirror account's address on chain, qor1... */
   address(mirror: string): Promise<string>;
-  /** Registers each mirror account's ML-DSA-87 key once, so it can sign hybrid. */
+  /** The relayer's address, or null when the daemon has no relayer key: wallet users then cannot be served. */
+  relayer(): Promise<string | null>;
+  /** Registers each held account's ML-DSA-87 key once, so it can sign hybrid. */
   registerKeys(): Promise<string[]>;
 };
+
+export const RELAYER = "relayer";
+/** A wallet user is named by its address; a mirror account by its name in the environment. */
+const isWallet = (payer: Payer) => payer.startsWith("qor1");
 
 export async function createRealHand(mirrors: string[], journal: string | null): Promise<RealHand> {
   const accounts = new Map<string, Promise<UnifiedAccount>>();
@@ -27,30 +37,45 @@ export async function createRealHand(mirrors: string[], journal: string | null):
     if (!accounts.has(id)) accounts.set(id, loadAccount(id));
     return accounts.get(id)!;
   };
+  const hasRelayer = Boolean(process.env.RELAYER_MNEMONIC);
   const journalAddress = journal as `0x${string}` | null;
   const send = async (id: string, messages: EncodeObject[]) => broadcast(await account(id), messages);
+  const addressOf = async (payer: Payer) => (isWallet(payer) ? payer : (await account(payer)).cosmos);
 
   return {
     address: async (id) => (await account(id)).cosmos,
+    relayer: async () => (hasRelayer ? (await account(RELAYER)).cosmos : null),
     quote,
     poolReserve: async (poolId, denom) => (await poolReserves(poolId))[denom] ?? 0n,
-    balance: async (id, denom) => balance((await account(id)).cosmos, denom),
+    balance: async (payer, denom) => balance(await addressOf(payer), denom),
     maxFeeUqor: () => MAX_FEE_UQOR,
-    copy: async (id, s, note) => {
-      const acc = await account(id);
+    allowed: async (payer) => !isWallet(payer) || (hasRelayer && (await maySwapFor(net.rest, payer, (await account(RELAYER)).cosmos))),
+    copy: async (payer, s, note) => {
+      if (isWallet(payer)) {
+        // The swap's sender is the user; the relayer wraps it, signs, pays the fee and writes the receipt.
+        const relayer = await account(RELAYER);
+        const swap = swapMsg({ cosmos: payer }, s.poolId, s.denomIn, s.copyAmountIn, s.denomOut, s.minOut);
+        const messages: EncodeObject[] = [delegatedSwapMsg(relayer.cosmos, swap)];
+        if (journalAddress) messages.push(receiptMsg(relayer, journalAddress, note));
+        return broadcast(relayer, messages);
+      }
+      const acc = await account(payer);
       const messages: EncodeObject[] = [swapMsg(acc, s.poolId, s.denomIn, s.copyAmountIn, s.denomOut, s.minOut)];
       // shortcut: without a journal the copy is a bare swap, upgrade once the journal is deployed
       if (journalAddress) messages.push(receiptMsg(acc, journalAddress, note));
-      return send(id, messages);
+      return send(payer, messages);
     },
     swappedOut: async (txHash) => {
       const swap = (await waitForTx(txHash)).events.find((e) => e.type === "amm_swap");
       return swap ? BigInt(swap.attributes.amount_out) : null;
     },
-    receipt: async (id, note) => send(id, [receiptMsg(await account(id), journalAddress!, note)]),
+    receipt: async (payer, note) => {
+      const signer = isWallet(payer) ? RELAYER : payer;
+      return send(signer, [receiptMsg(await account(signer), journalAddress!, note)]);
+    },
     registerKeys: async () => {
       const hashes: string[] = [];
-      for (const id of mirrors) {
+      for (const id of hasRelayer ? [...mirrors, RELAYER] : mirrors) {
         try {
           const hash = await registerPqcKey(await account(id));
           if (hash) hashes.push(`${id}: ${hash}`);

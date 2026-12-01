@@ -1,11 +1,12 @@
 // Small pieces in the FOMO app's visual language: status pills, token icons, a money figure.
 
+// Built from the palette tokens, so the palette picker repaints them.
 const PILL = {
-  blue: "text-[#e2c9ff] bg-[#5a1fb8]",
-  green: "text-[#041b17] bg-aqua",
-  orange: "text-[#ffc9ad] bg-[#7a2f12]",
-  red: "text-[#ffd0d6] bg-[#8a1c2c]",
-  grey: "text-chalk bg-[#3a3a48]",
+  blue: "text-chalk bg-brand/45",
+  green: "text-ink bg-aqua",
+  orange: "text-rust bg-rust/15",
+  red: "text-blood bg-blood/15",
+  grey: "text-chalk bg-raise",
 } as const;
 
 export type PillTone = keyof typeof PILL;

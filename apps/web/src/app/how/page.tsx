@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { RULES } from "@/lib/rules";
 
 export const metadata = {
@@ -27,6 +28,9 @@ export default function HowPage() {
         <h1 className="font-display mt-2 text-4xl font-bold">
           How qorecopy <span className="qgrad-text">works</span>
         </h1>
+        <Link href="/?tour=1" className="btn btn-blue mt-4">
+          Take the tour
+        </Link>
       </header>
 
       <div className="grid items-start gap-10 lg:grid-cols-2">
@@ -37,11 +41,11 @@ export default function HowPage() {
           Skilled traders work the native AMM of QoreChain around the clock. Following them by hand is
           hopeless: bursts of swaps land seconds apart, and every manual copy pays gas, slippage, and your
           own hesitation. QoreCopy turns one choice, "follow this trader", into a deterministic daemon that
-          watches the chain and mirrors each qualifying swap on your funds, within limits you set.
+          watches the chain and mirrors each qualifying swap on your funds, inside fixed limits.
         </p>
         <p>
-          The core promise is honesty about cost: every copy records, in the same transaction, a receipt on
-          the Native registry, and the dashboard measures the lag cost of each copy in basis points against
+          The core promise is honesty about cost: each copy is designed to record, in the same transaction, a
+          receipt on the Native registry, and the dashboard measures the lag cost of each copy in basis points against
           the trader's own price.
         </p>
       </section>

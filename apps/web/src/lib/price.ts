@@ -32,3 +32,34 @@ export function qorSeries(swaps: Swap[]): { quote: string; pool: string; points:
   rows.sort((a, b) => a.p.height - b.p.height || a.idx - b.idx);
   return rows.length ? { quote, pool, points: rows.map((r) => r.p) } : null;
 }
+
+// Chart controls. Swaps carry a block height and no timestamp, so blocks are the only clock here:
+// no wall-clock time is shown, because converting needs a block time nobody has measured yet.
+
+// The swaps in the last `blocks` blocks up to the newest swap (not the chain head, which keeps moving).
+// `points` is oldest first, as qorSeries returns it. null means everything.
+export function inWindow(points: PricePoint[], blocks: number | null): PricePoint[] {
+  if (blocks === null || !points.length) return points;
+  const end = points[points.length - 1].height;
+  return points.filter((p) => p.height > end - blocks);
+}
+
+// One chart step: the swaps that fall in it, priced at the last one (the "close").
+export type Bucket = { from: number; to: number; price: number; low: number; high: number; swaps: PricePoint[] };
+
+// Groups consecutive swaps into buckets of `size` blocks, aligned to multiples of `size`.
+// size 0 keeps one bucket per swap.
+export function bucketize(points: PricePoint[], size: number): Bucket[] {
+  const out: Bucket[] = [];
+  for (const p of points) {
+    const b = out[out.length - 1];
+    if (size > 0 && b && Math.floor(b.from / size) === Math.floor(p.height / size)) {
+      b.to = p.height;
+      b.price = p.price;
+      b.low = Math.min(b.low, p.price);
+      b.high = Math.max(b.high, p.price);
+      b.swaps.push(p);
+    } else out.push({ from: p.height, to: p.height, price: p.price, low: p.price, high: p.price, swaps: [p] });
+  }
+  return out;
+}

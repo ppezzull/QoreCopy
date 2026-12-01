@@ -14,6 +14,8 @@ export interface DaemonConfig {
   /** Followed on a first run, before anyone chooses: examples for the demo. Then the daemon's own follows file wins. */
   examples: { mirror: string; trader: string }[];
   api: { port: number };
+  /** How many traders one account may follow at a time. Default 2. */
+  tradersPerUser?: number;
 }
 
 /** JSON cannot hold big integers: money arrives as decimal strings. */

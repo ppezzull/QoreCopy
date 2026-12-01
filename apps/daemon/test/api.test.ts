@@ -46,7 +46,7 @@ const swap = (over: Partial<AmmSwap> = {}): AmmSwap => ({
 
 const copied: CopyRecord = {
   id: 2,
-  followerId: "follower-1",
+  followerId: "follower-1", account: "qor1mirror", trader: TRADER,
   traderTxHash: "TRADER_TX2",
   poolId: 1,
   denomIn: "uqor",
@@ -67,7 +67,7 @@ const copied: CopyRecord = {
 
 const skipped: CopyRecord = {
   id: 1,
-  followerId: "follower-1",
+  followerId: "follower-1", account: "qor1mirror", trader: TRADER,
   traderTxHash: "TRADER_TX1",
   poolId: 1,
   denomIn: "uqor",
@@ -195,7 +195,8 @@ describe("GET /followers", () => {
     const state = makeState();
     const follower = state.followers[0];
     follower.lastCopyAtSeconds = 1700000000;
-    state.mirrors[0].spentTodayUqor = 400000n;
+    follower.spentTodayUqor = 400000n;
+    follower.budgetDay = Math.floor(Date.now() / 86_400_000);
     const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     const res = await app.request("/followers");
     expect(res.status).toBe(200);
@@ -288,7 +289,7 @@ describe("GET /copies", () => {
     expect(copies).toHaveLength(2);
     expect(copies[0]).toEqual({
       id: 2,
-      followerId: "follower-1",
+      followerId: "follower-1", account: "qor1mirror", trader: TRADER,
       traderTxHash: "TRADER_TX2",
       poolId: 1,
       tokenIn: "QOR",
@@ -408,13 +409,13 @@ describe("GET /copies/stream", () => {
     // Subscribed before the health frame went out, so this cannot be lost.
     // The daemon emits raw records: the stream speaks the same views as the endpoints.
     const record: CopyRecord = {
-      id: 7, followerId: "follower-1", traderTxHash: "A", poolId: 2, denomIn: "uqor", denomOut: "erc20:x",
+      id: 7, followerId: "follower-1", account: "qor1mirror", trader: TRADER, traderTxHash: "A", poolId: 2, denomIn: "uqor", denomOut: "erc20:x",
       amountIn: 1n, amountOut: 1n, copyAmountIn: 1n, minOut: null, copyAmountOut: null, lagBps: null,
       status: "copied", rule: null, reason: null, txHash: "B", receiptNote: "qc1|x", atSeconds: 1_700_000_000,
     };
     emit(state, "copy", record);
     await readUntil(reader, buf, "event: copy");
-    expect(buf.text).toContain(`data: {"id":7,"followerId":"follower-1","traderTxHash":"A","poolId":2,"tokenIn":"QOR","tokenOut":"WEIRD"`);
+    expect(buf.text).toContain(`data: {"id":7,"followerId":"follower-1","account":"qor1mirror","trader":"${TRADER}","traderTxHash":"A","poolId":2,"tokenIn":"QOR","tokenOut":"WEIRD"`);
     expect(buf.text).toContain(`"amountIn":"1","amountOut":"1"`);
     expect(buf.text).toContain(`"txHash":"B","receiptNote":"qc1|x","at":"2023-11-14T22:13:20.000Z"`);
 
@@ -488,15 +489,15 @@ describe("POST /follows and DELETE /follows/:id", () => {
     expect(state.followers).toHaveLength(1);
   });
 
-  it("shows one budget for every trader on the same mirror account", async () => {
-    const state = withTraders(A);
+  it("gives each followed trader its own budget, also on the same mirror account", async () => {
+    const state = withTraders(A, B);
     const app = appFor(state);
-    await follow(app, B);
-    state.mirrors[1].spentTodayUqor = 400000n;
+    state.followers[1].spentTodayUqor = 400000n;
+    state.followers[1].budgetDay = Math.floor(Date.now() / 86_400_000);
     const { followers } = await (await app.request("/followers")).json();
     expect(followers).toMatchObject([
-      { trader: A, account: MIRROR, spentTodayUqor: "0", remainingTodayUqor: "1000000" },
-      { trader: B, account: MIRROR, spentTodayUqor: "400000", remainingTodayUqor: "600000" },
+      { trader: A, mirror: "follower-1", account: MIRROR, spentTodayUqor: "0", remainingTodayUqor: "1000000" },
+      { trader: B, mirror: "follower-1", account: MIRROR, spentTodayUqor: "400000", remainingTodayUqor: "600000" },
     ]);
   });
 });
