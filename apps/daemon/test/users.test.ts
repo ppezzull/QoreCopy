@@ -277,7 +277,7 @@ describe("the brain, for wallet users", () => {
     expect(state.followers.map((x) => x.spentTodayUqor)).toEqual([620_000n, 620_000n]);
   });
 
-  it("keeps one budget per followed trader for the same user", async () => {
+  it("shares one daily budget between the traders of the same user", async () => {
     const state = createState([]);
     state.followers.push(wallet(ALICE, T1), wallet(ALICE, T2));
     const f = fakeHand();
@@ -285,8 +285,12 @@ describe("the brain, for wallet users", () => {
     brain.onSwap(swap());
     brain.onSwap(swap({ sender: T2, txHash: "OTHER" }));
     await brain.idle();
-    // The cap holds exactly one copy: one per trader goes out, spending one trader's budget does not empty the other's.
-    expect(state.copies.map((c) => c.status)).toEqual(["copied", "copied"]);
+    // The cap holds exactly one copy, and it is the user's: the second trader's copy would be a second one.
+    expect(f.sent).toEqual([ALICE]);
+    expect(state.copies.map((c) => [c.trader, c.status, c.rule])).toEqual([
+      [T2, "skipped", 6],
+      [T1, "copied", null],
+    ]);
   });
 
   it("does not copy what the trader did before the follow, or what is replayed at startup", async () => {

@@ -1,7 +1,7 @@
 // The Cervello wiring: a trader's swap in, a copy, a skip or a failure out. Deterministic:
 // the policy is code, the chain has the last word. No model, no clock inside the decision.
 import { decide, lagBps, receiptNote, type AmmSwap, type PolicyConfig } from "@qorecopy/core";
-import { emit, rememberSwap, type CopyRecord, type DaemonState, type Follower } from "./state.ts";
+import { addSpend, emit, rememberSwap, spentToday, type CopyRecord, type DaemonState, type Follower } from "./state.ts";
 
 /**
  * Who pays for a copy, as the hand takes it: a mirror account's name ("follower-1") when the daemon
@@ -95,7 +95,7 @@ export function createBrain(opts: {
       finish("skip");
     };
 
-    // The daily budget is per followed trader and restarts at each UTC day.
+    // The pair's own counter, shown per trader. The cap itself is the paying account's, see below.
     const day = Math.floor(at / 86_400);
     if (follower.budgetDay !== day) {
       follower.spentTodayUqor = 0n;
@@ -131,7 +131,7 @@ export function createBrain(opts: {
         stopped: follower.stopped,
         trader: follower.trader,
         tokenInBalance: balance,
-        spentToday: follower.spentTodayUqor,
+        spentToday: spentToday(state, follower.account, day),
         lastCopyAtSeconds: follower.lastCopyAtSeconds,
       },
       swap,
@@ -155,12 +155,15 @@ export function createBrain(opts: {
       txHash: swap.txHash,
     });
     follower.lastCopyAtSeconds = at;
-    follower.spentTodayUqor += policy.copySize + hand.maxFeeUqor();
+    const cost = policy.copySize + hand.maxFeeUqor();
+    follower.spentTodayUqor += cost;
+    addSpend(state, follower.account, day, cost);
 
     const request: CopyRequest = { poolId: swap.poolId, denomIn: swap.denomIn, copyAmountIn, denomOut: swap.denomOut, minOut: decision.minOut };
     // Unfollowed while the chain was being read: the decision is dropped, nothing was spent.
     if (!state.followers.includes(follower)) {
-      follower.spentTodayUqor -= policy.copySize + hand.maxFeeUqor();
+      follower.spentTodayUqor -= cost;
+      addSpend(state, follower.account, day, -cost);
       return;
     }
     try {

@@ -28,7 +28,7 @@ export const STEPS: Step[] = [
     target: "follow-toggle",
     tab: "traders",
     title: "Follow a trader",
-    text: "Connect QoreX first, then Follow: the daemon copies that trader from your wallet. You can follow up to 2 traders at a time. Each copy has a fixed size, with at most one copy per minute and a 30 QOR daily budget per trader, kept by the daemon. Unfollow stops it.",
+    text: "Connect QoreX first, then Follow: the daemon copies that trader from your wallet. You can follow up to 2 traders at a time. Each copy has a fixed size, with at most one copy per minute and a 30 QOR daily budget for your account, shared by the traders you follow, kept by the daemon. Unfollow stops it.",
   },
   {
     target: "feed",

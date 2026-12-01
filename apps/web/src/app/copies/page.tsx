@@ -54,7 +54,7 @@ export default async function CopiesPage() {
               <Bars rows={ruleRows(copies)} />
             </Panel>
 
-            <Panel title={me ? "Your budgets today" : "Budgets today"} note="Each followed trader has its own daily cap.">
+            <Panel title={me ? "Your budgets today" : "Budgets today"} note="The daily cap is per account, shared by every trader it follows.">
               <ul className="space-y-4">
                 {followers.map((f) => {
                   const budget = Number(f.budgetDailyUqor);

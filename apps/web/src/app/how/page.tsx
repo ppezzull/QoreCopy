@@ -167,7 +167,7 @@ export default function HowPage() {
             Level A, where an agent key signs through a relayer, is still unverified on the live network.
           </li>
           <li>
-            Wallet users sign in with QoreX and follow up to two traders, each with its own daily budget. The tokens
+            Wallet users sign in with QoreX and follow up to two traders, sharing one daily budget for the account. The tokens
             stay in the user&apos;s wallet: the user gives the relayer one permission, for the swap message, and can take it
             back at any time.
           </li>
