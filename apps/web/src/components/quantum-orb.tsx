@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 // It leans toward the pointer. No library. Reduced motion draws one still frame. Without WebGL
 // the canvas stays empty. Off screen it stops drawing, so a scrolled-away orb costs nothing.
 
-const VERT = `
+const vert = (zoom: number) => `
 attribute vec3 a_pos;
 attribute float a_kind;          // 0 lattice point, 1 ring point
 uniform float u_time, u_aspect, u_since, u_size;
@@ -23,7 +23,7 @@ void main() {
   float front = u_since * 1.6 - 1.0;
   v_glow = exp(-pow((-a_pos.y - front) * 5.0, 2.0)) * exp(-u_since * 0.9);
   float z = p.z + 3.2;
-  gl_Position = vec4(p.x / z * 2.6 / u_aspect, p.y / z * 2.6, 0.0, 1.0);
+  gl_Position = vec4(p.x / z * ${zoom.toFixed(2)} / u_aspect, p.y / z * ${zoom.toFixed(2)}, 0.0, 1.0);
   v_depth = clamp((1.6 - p.z) / 3.2, 0.0, 1.0);
   v_kind = a_kind;
   v_y = a_pos.y;
@@ -73,7 +73,8 @@ function build() {
   return { points: new Float32Array([...pts, ...ring]), lines: new Float32Array(lines) };
 }
 
-export function QuantumOrb({ pulse, className = "" }: { pulse: number | null; className?: string }) {
+// zoom 2.6 fills the canvas and crops the ring; about 2.1 in a canvas 1.5 times wider than tall shows it whole.
+export function QuantumOrb({ pulse, className = "", zoom = 2.6 }: { pulse: number | null; className?: string; zoom?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pulseAt = useRef(0);
   const clock = useRef(0);
@@ -93,7 +94,7 @@ export function QuantumOrb({ pulse, className = "" }: { pulse: number | null; cl
       return s;
     };
     const prog = gl.createProgram()!;
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vert(zoom)));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;

@@ -4,6 +4,7 @@ import { CountUp } from "@/components/count-up";
 import { Down } from "@/components/down";
 import { FollowForm, FollowToggle } from "@/components/follow";
 import { LevelBadge, PlayerCard, RarityTag } from "@/components/game";
+import { HeroField } from "@/components/hero-field";
 import { LiveBlock } from "@/components/live";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { QuestCard } from "@/components/quests";
@@ -112,18 +113,18 @@ export default async function HomePage() {
     <div className="space-y-4">
       <Tour />
 
-      {/* Header: what this is, in one line, and the three ways in. */}
-      <section className="rise flex flex-wrap items-end gap-x-6 gap-y-4 pt-2">
+      {/* Header: what this is in one line and the three ways in, beside the live dash sphere (one ripple per
+          new block), whole in a box of its own. */}
+      <section className="rise glass flex flex-wrap items-center gap-x-8 gap-y-6 p-5 md:p-8">
         <div className="min-w-0 flex-1 basis-[22rem]">
           <p className="label flex items-center gap-2">
             <span className="pulse text-brand" aria-hidden="true" /> QoreChain testnet
           </p>
-          <h1 className="font-display mt-1 text-3xl leading-tight text-white md:text-[34px]">They trade. You copy.</h1>
-          <p className="mt-2 max-w-2xl text-sm text-fog">
+          <h1 className="font-display mt-1 text-4xl leading-tight text-white md:text-5xl">They trade. You copy.</h1>
+          <p className="mt-3 max-w-xl text-sm text-fog md:text-base">
             Copy trading on QoreChain&apos;s native pools, inside fixed limits. Each copy is designed to write its receipt in the same transaction.
           </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap gap-2">
           <a href="#traders" className="btn btn-blue">
             Follow a trader
           </a>
@@ -131,6 +132,10 @@ export default async function HomePage() {
             How it works
           </a>
           <TourButton className="btn btn-ghost" />
+        </div>
+        </div>
+        <div className="relative mx-auto size-[min(320px,calc(100vw-72px))] shrink-0 md:size-[340px]">
+          <HeroField api={browserApi()} whole />
         </div>
       </section>
 

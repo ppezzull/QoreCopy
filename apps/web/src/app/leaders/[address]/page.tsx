@@ -14,7 +14,8 @@ import { TxLink } from "@/components/tx";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import "@/app/scroll.css";
-import { badges, nickname } from "@/lib/traits";
+import { QuantumOrb } from "@/components/quantum-orb";
+import { badges, banner, nickname } from "@/lib/traits";
 import { fmtAgo, fmtAmount, fmtMinAgo, fmtNum, fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower, Leader, Swap } from "@/lib/types";
 
@@ -50,6 +51,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
   const spent = Number(follower?.spentTodayUqor ?? 0);
   const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
 
+  const look = banner(addr);
   const stats: [string, React.ReactNode][] = leader
     ? [
         ["Swaps", <CountUp key="n" value={leader.n} />],
@@ -63,8 +65,14 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
     <div className="space-y-4">
       <div aria-hidden="true" className="sv-progress" />
 
-      {/* Header: where you are, who this is, what you can do. */}
-      <section className="rise flex flex-wrap items-end gap-x-6 gap-y-4 pt-2">
+      {/* Header: this trader's own banner (glow, dashes and orb side come from the address), then who it is. */}
+      <section className="rise glass flex flex-wrap items-center gap-x-6 gap-y-4 p-4">
+        {/* This trader's own banner box, the orb whole inside it (zoom 2.1 in a box 1.5+ times wider than tall). */}
+        <div aria-hidden="true" className={`relative h-[210px] w-full overflow-hidden rounded-lg sm:w-[340px] ${look.orbLeft ? "" : "sm:order-last"}`} style={look.base}>
+          <div className="sv-drift absolute inset-x-0 -top-12 bottom-0" style={look.pattern} />
+          <QuantumOrb pulse={null} zoom={2.1} className="absolute inset-0 h-full w-full" />
+        </div>
+      <div className="flex min-w-0 flex-1 basis-[22rem] flex-wrap items-end gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-[22rem]">
           <nav aria-label="Breadcrumb" className="text-xs text-fog">
             <Link href="/" className="hover:text-chalk">
@@ -109,6 +117,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
           {me && follower && <FollowButton follower={follower} />}
           {!me && <p className="max-w-xs text-xs text-fog">Connect QoreX to follow this trader. Its next swaps are then copied from your wallet, inside the limits.</p>}
         </div>
+      </div>
       </section>
 
       {stats.length > 0 && (

@@ -14,7 +14,8 @@ const CAM = 3.4; // camera distance, in sphere radii
 const RIPPLE_S = 3; // seconds a block ripple lives
 const BANDS = 6; // depth bands for drawing
 
-export function HeroField({ api }: { api: string }) {
+// whole: the sphere fits inside its box with no fade, for a box of its own beside text.
+export function HeroField({ api, whole = false }: { api: string; whole?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const clock = useRef(0);
   const ripples = useRef<{ t0: number; x: number; y: number }[]>([]);
@@ -67,7 +68,8 @@ export function HeroField({ api }: { api: string }) {
     };
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
-      const k = 0.46 * Math.max(w, h * 1.3) * CAM; // the rim stays on screen, where the columns curve most
+      // Full bleed: the rim stays on screen, where the columns curve most. Whole: the rim sits 8% inside the box, clear of the corner button.
+      const k = whole ? 0.42 * Math.min(w, h) * Math.sqrt(CAM * CAM - 1) : 0.46 * Math.max(w, h * 1.3) * CAM;
       const cx = w / 2;
       const cy = h * 0.5;
       const step = Math.PI / (ROWS + 2);
@@ -132,7 +134,7 @@ export function HeroField({ api }: { api: string }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
     };
-  }, [on]);
+  }, [on, whole]);
 
   const flip = () => {
     const next = !on;
@@ -152,14 +154,14 @@ export function HeroField({ api }: { api: string }) {
       <canvas
         ref={ref}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,black_62%,transparent_98%)]"
+        className={`pointer-events-none absolute inset-0 h-full w-full ${whole ? "" : "[mask-image:linear-gradient(to_bottom,black_62%,transparent_98%)]"}`}
       />
       <button
         type="button"
         onClick={flip}
         aria-label={on ? "Pause background motion" : "Play background motion"}
         title={on ? "Pause background motion" : "Play background motion"}
-        className="absolute right-4 bottom-4 z-10 grid size-9 place-items-center rounded-md border border-edge bg-ink text-fog transition-colors hover:text-chalk motion-reduce:hidden"
+        className={`absolute ${whole ? "right-0 bottom-0 size-7" : "right-4 bottom-4 size-9"} z-10 grid place-items-center rounded-md border border-edge bg-ink text-fog transition-colors hover:text-chalk motion-reduce:hidden`}
       >
         <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
           {on ? (
