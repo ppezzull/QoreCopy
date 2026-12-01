@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { RULES } from "@/lib/rules";
 
 export const metadata = {
@@ -27,6 +28,9 @@ export default function HowPage() {
         <h1 className="font-display mt-2 text-4xl font-bold">
           How qorecopy <span className="qgrad-text">works</span>
         </h1>
+        <Link href="/?tour=1" className="btn btn-blue mt-4">
+          Take the tour
+        </Link>
       </header>
 
       <div className="grid items-start gap-10 lg:grid-cols-2">

@@ -19,6 +19,15 @@ function useFollow() {
         ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
       if (res.ok) {
+        // The "Follow a trader" quest ticks only for a follow made in this browser.
+        if (method === "POST") {
+          try {
+            localStorage.setItem("qorecopy:followed", "1");
+          } catch {
+            // storage blocked: the quest stays open
+          }
+          window.dispatchEvent(new Event("qorecopy:followed"));
+        }
         router.refresh();
       } else if (res.status === 400) {
         setError("Not a qor1 address.");
@@ -51,7 +60,7 @@ const BUTTON =
 export function FollowToggle({ trader, followed }: { trader: string; followed: boolean }) {
   const { pending, error, follow, unfollow } = useFollow();
   return (
-    <span className="flex flex-col items-end gap-1">
+    <span data-tour="follow-toggle" className="flex flex-col items-end gap-1">
       <button
         type="button"
         onClick={() => void (followed ? unfollow(trader) : follow(trader))}

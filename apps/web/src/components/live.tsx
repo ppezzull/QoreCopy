@@ -102,7 +102,7 @@ export function HealthPill({ api }: { api: string }) {
   return (
     <span
       role="status"
-      className={`data text-xs border border-edge rounded-full px-3 py-1 ${tone(connected, health?.watching ?? null)}`}
+      className={`data text-xs border border-edge rounded-md px-3 py-1 ${tone(connected, health?.watching ?? null)}`}
       title={connected && health ? `Block ${health.blockHeight}, level ${health.level}` : undefined}
     >
       {label}
@@ -116,7 +116,7 @@ export function LiveBlock({ api, initial }: { api: string; initial: Health | nul
   const h = (connected ? health : null) ?? initial;
   return (
     <div>
-      <p className="relative flex items-center gap-2 text-sm text-white/80">
+      <p className="relative flex items-center gap-2 text-sm text-white">
         {h?.watching === "live" && <span className="pulse text-mint" aria-hidden="true" />}
         {h ? WATCHING_LABEL[h.watching] : "daemon not connected"} · block
       </p>

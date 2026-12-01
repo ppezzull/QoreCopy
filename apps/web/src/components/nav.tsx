@@ -22,8 +22,9 @@ export function Nav({ bar = false }: { bar?: boolean }) {
           <Link
             key={item.href}
             href={item.href}
+            data-tour={item.href === "/how" ? "nav-how" : undefined}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-4 py-2 text-center text-[15px] font-semibold transition-colors ${
+            className={`rounded-md px-3.5 py-2 text-center text-sm font-medium transition-colors ${
               active ? "glow-blue" : "text-fog hover:text-chalk"
             }`}
           >

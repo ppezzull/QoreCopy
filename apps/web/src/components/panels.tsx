@@ -4,7 +4,8 @@ import { CountUp } from "@/components/count-up";
 import { RULES } from "@/lib/rules";
 import type { Copy } from "@/lib/types";
 
-const COLORS = ["#9939ff", "#3bffd8", "#c084ff", "#ff8a4c", "#ff5bd1", "#4c9dff", "#ffd36b", "#8ef0a8"];
+// One blue scale: bars are told apart by their labels, not by hue.
+const COLORS = ["var(--color-brand)", "var(--color-chalk)", "var(--color-lilac)", "var(--color-epic)", "var(--color-fog)"];
 
 export function StatTile({
   label,
@@ -47,9 +48,9 @@ export function Bars({ rows }: { rows: BarRow[] }) {
               <CountUp value={r.value} />
             </span>
           </div>
-          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-raise">
+          <div className="mt-1 h-2.5 overflow-hidden rounded-[2px] bg-raise">
             <div
-              className="barfill h-full rounded-full"
+              className="barfill h-full"
               style={{ width: `${(r.value / max) * 100}%`, background: COLORS[i % COLORS.length], animationDelay: `${0.2 + i * 0.08}s` }}
             />
           </div>

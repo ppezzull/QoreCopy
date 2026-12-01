@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Outfit } from "next/font/google";
+import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
-import { Suspense } from "react";
 import { HealthPill } from "@/components/live";
 import { Nav } from "@/components/nav";
-import { Ticker } from "@/components/ticker";
 import { apiBase } from "@/lib/api";
 import "./globals.css";
 
-const outfit = Outfit({ subsets: ["latin"], variable: "--font-geist" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+// All three are SIL OFL 1.1 and self-hosted by next/font: no request to Google at runtime.
+const heading = Inter_Tight({ subsets: ["latin"], variable: "--font-heading" });
+const body = Inter({ subsets: ["latin"], variable: "--font-body" });
+const code = JetBrains_Mono({ subsets: ["latin"], variable: "--font-code" });
+
+// Applies a saved "motion off" choice before the first paint, on every page.
+const MOTION_SCRIPT = `try{if(localStorage.getItem("qorecopy:motion")==="off")document.documentElement.dataset.motion="off"}catch(e){}`;
 
 export const metadata: Metadata = {
   title: { default: "qorecopy", template: "%s · qorecopy" },
@@ -19,34 +22,48 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${outfit.variable} ${geistMono.variable}`}>
+    // suppressHydrationWarning: the script below may set data-motion on <html> before React hydrates.
+    <html lang="en" className={`${heading.variable} ${body.variable} ${code.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
+      </head>
       <body className="min-h-screen flex flex-col">
-        <header className="sticky top-0 z-20 border-b border-edge bg-ink/85 backdrop-blur">
-          <div className="mx-auto max-w-7xl px-4 py-3 flex items-center gap-6">
-            <Link href="/" className="font-display text-[28px] font-bold leading-none tracking-tight qgrad-text" aria-label="qorecopy home">
-              qorecopy
+        <p className="announce">
+          Testnet only, on qorechain-diana.{" "}
+          <Link href="/how" className="underline underline-offset-2">
+            See how a copy works
+          </Link>
+        </p>
+        {/* The nav floats in its own box, over whatever the page puts under it. */}
+        <header className="sticky top-0 z-20 h-[72px] bg-linear-to-b from-ink to-transparent px-4 py-3">
+          <div className="nav-box mx-auto flex h-full max-w-3xl items-center gap-4 pr-1.5 pl-3.5">
+            <Link href="/" className="font-display flex items-center gap-2 text-xl leading-none text-white" aria-label="qorecopy home">
+              <span aria-hidden="true" className="grid size-6 place-items-center rounded-[4px] bg-brand text-sm">
+                q
+              </span>
+              QoreCopy
             </Link>
-            <div className="hidden md:block">
+            <div className="ml-auto hidden md:block">
               <Nav />
             </div>
-            <div className="ml-auto">
+            <div className="ml-auto md:ml-0">
               <HealthPill api={apiBase()} />
             </div>
           </div>
         </header>
-        {/* Streamed in: a slow daemon must not hold the page back. */}
-        <Suspense fallback={null}>
-          <Ticker />
-        </Suspense>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-28 md:pb-8">{children}</main>
-        <footer className="hidden md:block border-t border-edge">
-          <div className="mx-auto max-w-7xl px-4 py-4 text-xs text-fog flex flex-wrap justify-between gap-2">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-28 md:pb-16">{children}</main>
+        <footer className="hidden md:block">
+          <div aria-hidden="true" className="rule !my-0">
+            <span />
+            <span />
+          </div>
+          <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2 px-4 py-5 text-xs text-fog">
             <span>Testnet qorechain-diana. Every hash links to the chain explorer.</span>
             <span>Built on QoreChain</span>
           </div>
         </footer>
-        {/* Phone: bottom tab bar, like the FOMO app. */}
-        <div className="md:hidden fixed inset-x-0 bottom-0 z-20 border-t border-edge bg-ink/90 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {/* Phone: bottom tab bar. */}
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-20 border-t border-edge bg-ink px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <Nav bar />
         </div>
       </body>
