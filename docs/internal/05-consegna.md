@@ -16,7 +16,7 @@ Tutto quello che segue viene dal sito ufficiale, letto il 29/11/2026. "The rules
 ## Lista di controllo
 
 - [ ] Ogni membro registrato con GitHub, account X e QoreX su testnet collegati. Squadra di due dal 30/11: ppezz, Manuel Di Paolo (Shimul fuori: toglierlo anche dalla pagina progetto)
-- [ ] Progetto creato su build.qorechain.io, categoria **Cross-VM**, Paese **Italy**
+- [ ] Progetto creato su build.qorechain.io, categoria **Post-Quantum AI Agents** (decisione di ppezz del 30/11), Paese **Italy**
 - [ ] GitHub App "QoreChain Build" installata sul repository da My space
 - [ ] Repository pubblica con licenza **MIT** e file di licenza
 - [ ] README in inglese
@@ -39,7 +39,17 @@ Unica per tutte le categorie.
 | Originalità | 15% | Primo copy trading della festa, nessuno tra 242 progetti; costo del ritardo; tre trader reali |
 | Chiarezza, UX, documentazione | 15% | Vetrina di Manuel e Shimul, documenti in inglese |
 
-Requisito della categoria Cross-VM: un contratto EVM che chiama in modo atomico un contratto Native approvato. Lo soddisfa `QoreCopyJournal` verso `qday-receipts`.
+Categoria **Post-Quantum AI Agents**, letta su `build.qorechain.io/prizes` il 1/12/2026: "Build an autonomous agent with spending and access limits enforced on chain". Requisiti principali: finestra EVM scoped; limiti per transazione, valore, durata e target; regole di spesa dello smart account; messaggi autenticati. Come QoreCopy li serve:
+
+| Requisito | Oggi | Con il livello A |
+|---|---|---|
+| Limiti di spesa e accesso imposti dalla chain | Solo nel nostro codice | Imposti dalla chain |
+| Finestra EVM scoped | Non mostrata, registro non deployato | Limitata al solo contratto del registro |
+| Limiti per transazione, valore, durata e target | Nel nostro codice | Regole di spesa e permessi sulla chain |
+| Regole di spesa dello smart account | No | Chiave collegata con regole sulla chain |
+| Messaggi autenticati | Accesso con QoreX verificato dal demone e grant firmato dall'utente (`docs/WALLET_USERS.md`) | Lo stesso |
+
+Il passo A dello spike decide se il livello A esiste. Finché nessuna riga è misurata sulla chain, resta dichiarata e non verificata. `QoreCopyJournal` verso `qday-receipts` resta nel progetto: un contratto EVM che chiama in modo atomico un contratto Native approvato.
 
 ## Documenti pubblici, in inglese
 
@@ -55,7 +65,7 @@ Requisito della categoria Cross-VM: un contratto EVM che chiama in modo atomico 
 
 ## Pagina progetto
 
-Testi pronti da incollare, indirizzi, kit e feature: `docs/internal/09-pagina-progetto.md`. Categoria Cross-VM, Paese Italy.
+Testi pronti da incollare, indirizzi, kit e feature: `docs/internal/09-pagina-progetto.md`. Categoria Post-Quantum AI Agents, Paese Italy.
 
 ## Video, massimo 3 minuti
 
@@ -74,7 +84,8 @@ Le riprese vanno fatte sull'app che gira. I tre trader sono bot e non si dirigon
 
 | Premio | Valore | Com'è deciso |
 |---|---|---|
-| Cross-VM | Da annunciare il 29/11 | Giuria, i migliori della categoria (9 progetti al 29/11) |
+| Post-Quantum AI Agents | 1.500 e 750 USD | Giuria, i due migliori della categoria |
+| Cross-VM | Da annunciare il 1/12 | Giuria, i migliori della categoria (9 progetti al 29/11) |
 | Top-Quality | 7 × 250 USD | Almeno 70/100, nessun altro premio |
 | Regional Europa | 200 USD | Miglior progetto europeo senza altri premi |
 | People's Choice | 500 / 300 / 200 USD | Voto della community con QoreX su mainnet, 6–15 dicembre |

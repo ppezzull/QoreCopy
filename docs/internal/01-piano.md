@@ -4,6 +4,8 @@
 
 > **Aggiornamento del 30/11/2026, ppezz:** la squadra è di due, ppezz e Manuel Di Paolo. I passi 10, 11 e 14 sono tutti di Manuel; i testi in inglese della vetrina li abbozza la sessione `qorecopy` e Manuel li corregge. Le tabelle sotto restano come scritte il 29/11.
 
+> **Aggiornamento del 1/12/2026:** la categoria resta **Post-Quantum AI Agents** (decisione di ppezz del 30/11). Requisiti letti su `build.qorechain.io/prizes`: finestra EVM scoped; limiti per transazione, valore, durata e target; regole di spesa dello smart account; messaggi autenticati. Cross-VM non vale più come categoria. Il passo 9 comprende anche Segui e Smetti a runtime: sceglie l'utente chi seguire, i tre trader del piano sono esempi (specificazione: `qorechain-req-scelta-trader.md` nel vault). Il passo 1, lo spike, decide se il livello A esiste: è ciò che porta i limiti sulla chain.
+
 ## Obiettivo verificabile
 
 Mercoledì 2 dicembre 2026 alle 21:00 UTC il repository pubblico contiene un demone che, su testnet, replica in tempo reale gli swap di tre trader reali dell'AMM nativo di QoreChain, ognuno con una ricevuta sul registro Native nella stessa transazione, una vetrina che mostra classifica, repliche e pulsante Ferma, un video di massimo 3 minuti e i documenti per la giuria.

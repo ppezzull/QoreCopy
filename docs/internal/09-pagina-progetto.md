@@ -4,7 +4,7 @@ Scritto il 30/11/2026. Testi da incollare nel form "New project". I blocchi in i
 
 ## Prima di creare
 
-- Categoria: **Cross-VM**. Il form era su Post-Quantum AI Agents: va cambiata. Il requisito di categoria è un contratto EVM che chiama in modo atomico un contratto Native approvato. Lo fa `QoreCopyJournal` verso `qday-receipts`. Il demone non ha un modello linguistico.
+- Categoria: **Post-Quantum AI Agents**, dove il progetto già è (decisione di ppezz del 30/11: non si passa a Cross-VM, il cui premio è ancora da annunciare). Requisiti letti su `build.qorechain.io/prizes` il 1/12/2026: "Build an autonomous agent with spending and access limits enforced on chain"; finestra EVM scoped; limiti per transazione, valore, durata e target; regole di spesa dello smart account; messaggi autenticati. Come li serve QoreCopy: tabella in `05-consegna.md`. Il demone non ha un modello linguistico.
 - Premio regionale: **Italy**.
 - AI-Native: sì. `AI_USAGE.md` è nel repo.
 - Quantum Campus: no.
@@ -24,7 +24,7 @@ Copy trading on QoreChain's native AMM. Every copied swap leaves a receipt on a 
 ```
 Following a trader by hand means watching blocks and placing each swap yourself. You are late, the price has moved, nothing caps what you spend, and nothing ties your trade to theirs.
 
-QoreCopy watches three live traders on the native AMM of qorechain-diana. A deterministic daemon decides, for each of their swaps, whether to copy it from a mirror account inside fixed limits: copy size, daily cap, cooldown, pool allowlist, price impact and slippage. A copy is one Cosmos transaction. The same transaction calls QoreCopyJournal, an EVM contract, which writes a receipt on the Native qday-receipts contract through the Cross-VM bridge. The dashboard shows the leaderboard, each decision and a Stop button.
+QoreCopy copies the traders its users choose on the native AMM of qorechain-diana; three are followed as examples. A user signs in with the QoreX wallet and keeps their own keys. A deterministic daemon decides, for each swap of a followed trader, whether to copy it inside fixed limits: copy size, daily cap, cooldown, pool allowlist, price impact and slippage. A copy is one Cosmos transaction. The same transaction calls QoreCopyJournal, an EVM contract, which writes a receipt on the Native qday-receipts contract through the Cross-VM bridge. From the dashboard a user follows and unfollows traders, sees the leaderboard and each decision, and stops and restarts a copy.
 
 Today the watcher, the rules, the leaderboard and the API run against the public testnet. The journal is written and tested, and not yet deployed. No copy has been sent, because the mirror accounts are still unfunded. Transaction hashes will be added here once they exist.
 ```
@@ -32,7 +32,7 @@ Today the watcher, the rules, the leaderboard and the API run against the public
 **How it's made:**
 
 ```
-Four pieces. The eye subscribes to new transactions with @qorechain/sdk and filters the AMM swaps of the followed traders in its own code. The brain applies eight rules in pure TypeScript, with no model in the decision path. The hand signs each copy with a hybrid ML-DSA-87 signature and broadcasts it. The index rebuilds the trader leaderboard from chain history. A Hono API and a Next.js dashboard read that state. Stop and Start are the only writes the dashboard can make.
+Four pieces. The eye subscribes to new transactions with @qorechain/sdk and filters the AMM swaps of the followed traders in its own code. The brain applies eight rules in pure TypeScript, with no model in the decision path. The hand signs each copy with a hybrid ML-DSA-87 signature and broadcasts it. The index rebuilds the trader leaderboard from chain history. A Hono API and a Next.js dashboard read that state. Writes go through the web app only: sign-in, follow, unfollow, stop and start. The daemon checks each sign-in signature against the keys the chain holds for that address.
 
 The receipt path is QoreCopyJournal.sol. It calls the Cross-VM precompile, which calls the approved Native receipts contract in the same transaction. The daemon runs at level B: it holds the mirror account keys and enforces the limits in its own code. Level A, a linked key whose limits the chain enforces, is written and not yet proven on chain.
 
