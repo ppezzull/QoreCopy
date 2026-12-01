@@ -4,6 +4,7 @@ import { Down } from "@/components/down";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
+import "@/app/scroll.css";
 import { fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower } from "@/lib/types";
 
@@ -25,6 +26,7 @@ export default async function CopiesPage() {
 
   return (
     <div className="space-y-6">
+      <div aria-hidden="true" className="sv-progress" />
       <header className="rise">
         <p className="label">every swap, every decision</p>
         <h1 className="font-display mt-2 text-4xl font-bold">
@@ -43,8 +45,8 @@ export default async function CopiesPage() {
             <CopiesFeed initial={copies} traders={traders} api={browserApi()} />
           </div>
 
-          <aside aria-label="Summary" className="stagger space-y-5 lg:sticky lg:top-20">
-            <div className="grid grid-cols-3 gap-3">
+          <aside aria-label="Summary" className="space-y-5 lg:sticky lg:top-20">
+            <div className="sv-card grid grid-cols-3 gap-3">
               <StatTile label="copied" value={count("copied")} tone="text-aqua" />
               <StatTile label="skipped" value={count("skipped")} tone="text-rust" />
               <StatTile label="failed" value={count("failed")} tone={count("failed") ? "text-blood" : "text-chalk"} />
@@ -72,7 +74,7 @@ export default async function CopiesPage() {
                         <span className="data text-sm font-semibold">{pct}%</span>
                       </a>
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-raise" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Daily budget used for ${short(f.trader, 10)}`}>
-                        <div className="barfill h-full rounded-full bg-aqua" style={{ width: `${pct}%` }} />
+                        <div className="sv-fill h-full rounded-full bg-aqua" style={{ width: `${pct}%` }} />
                       </div>
                     </li>
                   );
