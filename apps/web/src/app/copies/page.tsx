@@ -1,6 +1,7 @@
 import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { Down } from "@/components/down";
+import { IsoCopy } from "@/components/iso";
 import { PageHero, Rule } from "@/components/page-hero";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { browserApi, getJson } from "@/lib/api";
@@ -26,7 +27,7 @@ export default async function CopiesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHero label="every swap, every decision" title="Copy feed">
+      <PageHero label="every swap, every decision" title="Copy feed" art={<IsoCopy />}>
         <p>
           Every attempted copy, newest first. A copied row carries our transaction hash and the receipt
           written in that same transaction. A skipped row says which rule stopped it.

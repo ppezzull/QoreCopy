@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IsoBuild } from "@/components/iso";
 import { PageHero, Rule } from "@/components/page-hero";
 import { RULES } from "@/lib/rules";
 
@@ -25,7 +26,7 @@ function Arrow({ label }: { label?: string }) {
 export default function HowPage() {
   return (
     <div className="space-y-12">
-      <PageHero label="eye, brain, hand, index" title="How QoreCopy works">
+      <PageHero label="eye, brain, hand, index" title="How QoreCopy works" art={<IsoBuild />}>
         <Link href="/?tour=1" className="btn btn-blue">
           Take the tour
         </Link>

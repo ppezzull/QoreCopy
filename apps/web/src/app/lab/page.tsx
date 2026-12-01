@@ -1,3 +1,4 @@
+import { IsoShield } from "@/components/iso";
 import { PageHero, Rule } from "@/components/page-hero";
 import { TxLink } from "@/components/tx";
 import { getJson } from "@/lib/api";
@@ -21,7 +22,7 @@ export default async function LabPage() {
 
   return (
     <div className="space-y-6">
-      <PageHero label="five attacks, one brain" title="Attack lab">
+      <PageHero label="five attacks, one brain" title="Attack lab" art={<IsoShield />}>
         <p>
           Five attacks against the copy pipeline, each launched on the real testnet with its outcome read
           back from the chain.
