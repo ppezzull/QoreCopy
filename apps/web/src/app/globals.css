@@ -741,3 +741,12 @@ body {
   border-top-width: 2px;
   background: var(--color-panel);
 }
+/* Game tags at a readable size in the terminal tables. */
+.rarity-tag {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.lv-badge.lv-sm {
+  font-size: 11px;
+  min-width: 20px;
+}

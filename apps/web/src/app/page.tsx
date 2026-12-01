@@ -151,6 +151,51 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Every indexed trader, by volume, as a dense table. */}
+      <section id="traders" aria-labelledby="traders-h" className="glass scroll-mt-20">
+        <div className="phead">
+          <h2 id="traders-h">Traders</h2>
+          <span className="text-xs text-fog">by QOR volume, top {Math.min(15, byVolume.length)} of {leaders.length}</span>
+        </div>
+        {byVolume.length === 0 ? (
+          <p className="py-10 text-center text-sm text-fog">No trader indexed yet.</p>
+        ) : (
+          <div data-tour="traders" className="relative overflow-x-auto">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Trader</th>
+                  <th scope="col" className="r">
+                    Swaps
+                  </th>
+                  <th scope="col" className="r">
+                    Round trips
+                  </th>
+                  <th scope="col" className="r">
+                    Per day
+                  </th>
+                  <th scope="col" className="r">
+                    Volume, QOR
+                  </th>
+                  <th scope="col" className="r">
+                    Last swap
+                  </th>
+                  <th scope="col" className="r">
+                    <span className="sr-only">Follow</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {byVolume.slice(0, 15).map((l, i) => (
+                  <TraderRow key={l.addr} l={l} rank={i + 1} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section aria-label="Price" className="glass min-w-0">
           <div className="phead">
@@ -197,51 +242,6 @@ export default async function HomePage() {
           </div>
         </section>
       </div>
-
-      {/* Every indexed trader, by volume, as a dense table. */}
-      <section id="traders" aria-labelledby="traders-h" className="glass scroll-mt-20">
-        <div className="phead">
-          <h2 id="traders-h">Traders</h2>
-          <span className="text-xs text-fog">by QOR volume, top {Math.min(15, byVolume.length)} of {leaders.length}</span>
-        </div>
-        {byVolume.length === 0 ? (
-          <p className="py-10 text-center text-sm text-fog">No trader indexed yet.</p>
-        ) : (
-          <div data-tour="traders" className="relative overflow-x-auto">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Trader</th>
-                  <th scope="col" className="r">
-                    Swaps
-                  </th>
-                  <th scope="col" className="r">
-                    Round trips
-                  </th>
-                  <th scope="col" className="r">
-                    Per day
-                  </th>
-                  <th scope="col" className="r">
-                    Volume, QOR
-                  </th>
-                  <th scope="col" className="r">
-                    Last swap
-                  </th>
-                  <th scope="col" className="r">
-                    <span className="sr-only">Follow</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {byVolume.slice(0, 15).map((l, i) => (
-                  <TraderRow key={l.addr} l={l} rank={i + 1} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <section aria-label="Copy feed" className="glass">

@@ -27,7 +27,7 @@ export function XpBar({ swaps }: { swaps: number }) {
   const pct = Math.round(l.progress * 100);
   return (
     <div className="mt-3">
-      <div className="flex items-baseline justify-between font-pixel text-[9px] leading-none text-fog">
+      <div className="flex items-baseline justify-between font-pixel text-[11px] leading-none text-fog">
         <span>LV {l.level}</span>
         <span>
           {fmtNum(swaps)}/{fmtNum(l.to)}
