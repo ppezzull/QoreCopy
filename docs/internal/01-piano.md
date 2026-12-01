@@ -6,6 +6,13 @@
 
 > **Aggiornamento del 1/12/2026:** la categoria resta **Post-Quantum AI Agents** (decisione di ppezz del 30/11). Requisiti letti su `build.qorechain.io/prizes`: finestra EVM scoped; limiti per transazione, valore, durata e target; regole di spesa dello smart account; messaggi autenticati. Cross-VM non vale più come categoria. Il passo 9 comprende anche Segui e Smetti a runtime: sceglie l'utente chi seguire, i tre trader del piano sono esempi (specificazione: `qorechain-req-scelta-trader.md` nel vault). Il passo 1, lo spike, decide se il livello A esiste: è ciò che porta i limiti sulla chain.
 
+> **Decisioni del 1/12/2026 (ppezz):**
+> - Il tetto giornaliero è per conto che paga, non per trader seguito: vale per gli account mirror e per chi accede con il wallet.
+> - Il grant authz resta senza limite d'importo e lo si dichiara nel threat model.
+> - "Authenticated messaging" è come lo pubblica il sito (accesso con QoreX verificato dal demone e grant firmato dall'utente): non si firmano ML-DSA-87 anche i singoli comandi.
+> - Il gas delle copie dei wallet user lo paga oggi il relayer. Dopo lo spike authz si aggiunge un fee grant all'utente verso il relayer, con limite di spesa e scadenza, e ogni copia prende la commissione dal conto dell'utente. Sulla testnet i moduli sono attivi (1/12: 374 transazioni con authz, 54 con feegrant); non è misurato che un fee grant funzioni insieme a `MsgExec` né che QoreX lo firmi.
+> - Nessuna commissione a favore della piattaforma in questa consegna.
+
 ## Obiettivo verificabile
 
 Mercoledì 2 dicembre 2026 alle 21:00 UTC il repository pubblico contiene un demone che, su testnet, replica in tempo reale gli swap di tre trader reali dell'AMM nativo di QoreChain, ognuno con una ricevuta sul registro Native nella stessa transazione, una vetrina che mostra classifica, repliche e pulsante Ferma, un video di massimo 3 minuti e i documenti per la giuria.
