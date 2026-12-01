@@ -91,6 +91,8 @@ export interface DaemonState {
   mirrors: Mirror[];
   /** The followed traders, changed at runtime by the API. */
   followers: Follower[];
+  /** What each paying account spent in a UTC day: the daily cap is per account, whatever and however many traders it follows. */
+  accountSpend: Map<string, { day: number; uqor: bigint }>;
   /** Newest first. */
   copies: CopyRecord[];
   listeners: Set<(type: string, data: unknown) => void>;
@@ -129,6 +131,7 @@ export function createState(mirrors: Mirror[], followed: (Pair & { level: Level 
     swapsByTrader: new Map(),
     mirrors,
     followers: followed.map((f) => newFollower({ mirror: f.mirror, account: address(f), trader: f.trader }, f.level, sinceHeight)),
+    accountSpend: new Map(),
     copies: [],
     listeners: new Set(),
   };
@@ -157,6 +160,16 @@ export function subscribe(state: DaemonState, listener: (type: string, data: unk
 
 export function emit(state: DaemonState, type: string, data: unknown): void {
   for (const listener of state.listeners) listener(type, data);
+}
+
+/** What a paying account has spent on UTC day `day`. The cap outlives the pair that spent it: an unfollow gives no budget back. */
+export function spentToday(state: DaemonState, account: string, day: number): bigint {
+  const spent = state.accountSpend.get(account);
+  return spent?.day === day ? spent.uqor : 0n;
+}
+
+export function addSpend(state: DaemonState, account: string, day: number, uqor: bigint): void {
+  state.accountSpend.set(account, { day, uqor: spentToday(state, account, day) + uqor });
 }
 
 const ADDRESS = /^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/;

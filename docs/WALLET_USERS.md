@@ -1,13 +1,13 @@
 # Wallet users
 
-Branches `manuel/wallet-users-daemon` and `manuel/wallet-users-web`. Not merged. One part is not proven on chain yet: see "What is not proven".
+Merged to `main` on 2026-12-01. One part is not proven on chain yet: see "What is not proven".
 
 ## What changed
 
 Before, the daemon copied for its own mirror accounts, whose keys it holds. Now a person can sign in with the QoreX wallet and be copied from their own account:
 
 - They follow the traders they choose, at most two at a time (`tradersPerUser` in the config, default 2).
-- Each followed trader has its own daily budget (`policy.dailyCap`). It is no longer shared per paying account.
+- The daily budget (`policy.dailyCap`) is per paying account, as it is for the mirror accounts: a user's cap covers every trader they follow. Taking a trader off gives no budget back.
 - The daemon holds no key of theirs. The user signs one authz grant in QoreX: the relayer account may send `/qorechain.amm.v1.MsgSwapExactIn` for them. The daemon copies by having the relayer broadcast `MsgExec` around a swap whose sender is the user. The relayer pays the fee.
 - The user takes the grant back from the dashboard or from QoreX at any time. The daemon checks the grant on chain before every copy and skips with rule 1, `no-permission`, when it is gone.
 
@@ -53,7 +53,7 @@ If the chain or QoreX refuses the grant, the fallback is a deposit account per u
 - `GET /followers` lists the mirror pairs only. `GET /copies` and its stream still show every copy with the paying address. The chain shows the same, but a hosted deployment should decide whether to.
 - One relayer signs for every wallet user, one transaction at a time. Many users on one trader are served one block apart.
 - The relayer pays the fee of every wallet copy. Nothing limits how many accounts one person signs in with.
-- Budgets are in memory: a restart gives every pair a new daily budget.
+- Budgets are in memory: a restart gives every account a new daily budget.
 
 ## Before a hosted deployment
 

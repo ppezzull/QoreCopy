@@ -8,6 +8,7 @@ import type { Auth } from "../auth.ts";
 import type { GrantView } from "../delegate.ts";
 import {
   newFollower,
+  spentToday,
   subscribe,
   type CopyRecord,
   type DaemonState,
@@ -165,9 +166,9 @@ export const swapView = (s: AmmSwap, tokenName: (denom: string) => string): Swap
   tokenOut: tokenName(s.denomOut),
 });
 
-export const followerView = (f: Follower, _state: DaemonState, dailyCap: bigint, nowSeconds = Math.floor(Date.now() / 1000)): FollowerView => {
-  // The budget restarts with the UTC day, also when no swap came to restart it.
-  const spent = f.budgetDay === Math.floor(nowSeconds / 86_400) ? f.spentTodayUqor : 0n;
+export const followerView = (f: Follower, state: DaemonState, dailyCap: bigint, nowSeconds = Math.floor(Date.now() / 1000)): FollowerView => {
+  // The budget is the paying account's, across every trader it follows, and restarts with the UTC day.
+  const spent = spentToday(state, f.account, Math.floor(nowSeconds / 86_400));
   return {
     id: f.id,
     trader: f.trader,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AmmSwap, Leader } from "@qorecopy/core";
 import { createApp } from "../src/api/app.ts";
-import { createState, emit, type CopyRecord, type DaemonState, type LabRun } from "../src/state.ts";
+import { addSpend, createState, emit, type CopyRecord, type DaemonState, type LabRun } from "../src/state.ts";
 
 const TRADER = "qor1trader000000000000000000000000000000000";
 const OTHER = "qor1other0000000000000000000000000000000000";
@@ -195,8 +195,7 @@ describe("GET /followers", () => {
     const state = makeState();
     const follower = state.followers[0];
     follower.lastCopyAtSeconds = 1700000000;
-    follower.spentTodayUqor = 400000n;
-    follower.budgetDay = Math.floor(Date.now() / 86_400_000);
+    addSpend(state, MIRROR, Math.floor(Date.now() / 86_400_000), 400000n);
     const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     const res = await app.request("/followers");
     expect(res.status).toBe(200);
@@ -489,14 +488,13 @@ describe("POST /follows and DELETE /follows/:id", () => {
     expect(state.followers).toHaveLength(1);
   });
 
-  it("gives each followed trader its own budget, also on the same mirror account", async () => {
+  it("shows the paying account's budget on every trader it follows", async () => {
     const state = withTraders(A, B);
     const app = appFor(state);
-    state.followers[1].spentTodayUqor = 400000n;
-    state.followers[1].budgetDay = Math.floor(Date.now() / 86_400_000);
+    addSpend(state, MIRROR, Math.floor(Date.now() / 86_400_000), 400000n);
     const { followers } = await (await app.request("/followers")).json();
     expect(followers).toMatchObject([
-      { trader: A, mirror: "follower-1", account: MIRROR, spentTodayUqor: "0", remainingTodayUqor: "1000000" },
+      { trader: A, mirror: "follower-1", account: MIRROR, spentTodayUqor: "400000", remainingTodayUqor: "600000" },
       { trader: B, mirror: "follower-1", account: MIRROR, spentTodayUqor: "400000", remainingTodayUqor: "600000" },
     ]);
   });
