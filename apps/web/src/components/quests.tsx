@@ -9,7 +9,7 @@ export function QuestCard({ followed, copied, skipped }: { followed: number; cop
   const [didFollow, setDidFollow] = useState(false); // this visitor pressed Follow in this browser
   useEffect(() => {
     try {
-      setToured(localStorage.getItem("qorecopy:tour:v1") !== null);
+      setToured(localStorage.getItem("qorecopy:tour:v2") !== null);
       setDidFollow(localStorage.getItem("qorecopy:followed") !== null);
     } catch {
       // storage blocked: the tour quest stays open

@@ -66,14 +66,14 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
       <div className="space-y-5 min-w-0">
         {/* Profile header: banner, face, name, stats, the follow button. */}
         <section className="rise glass overflow-hidden rounded-3xl">
-          {/* The banner is this trader's own: colours, pattern and the side of the lattice come from the address. */}
+          {/* The banner is this trader's own: the glow, the dashes and the side of the lattice come from the address. */}
           <div aria-hidden="true" className="relative h-32 overflow-hidden md:h-40" style={look.base}>
             <div className="sv-drift absolute inset-x-0 -top-12 bottom-0" style={look.pattern} />
             <QuantumOrb pulse={null} className={`sv-swell absolute -top-24 h-[340px] w-[380px] opacity-80 ${look.orbLeft ? "-left-6" : "-right-6"}`} />
           </div>
           <div className="px-5 pb-5">
             <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-              <div className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-ink">
+              <div className="relative z-10 -mt-12 shrink-0 rounded-[4px] ring-4 ring-ink">
                 <Avatar addr={addr} size={96} />
               </div>
               <div className="min-w-[9.5rem] flex-1 pb-1">

@@ -15,10 +15,10 @@ describe("nickname and banner", () => {
     expect(nickname(addrs[7])).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
   });
 
-  it("spread across addresses: many names, every pattern, both orb sides", () => {
+  it("spread across addresses: many names, every dash spacing, both orb sides", () => {
     expect(new Set(addrs.map(nickname)).size).toBeGreaterThan(170);
     expect(new Set(addrs.map((a) => JSON.stringify(banner(a).pattern))).size).toBeGreaterThan(100);
-    expect(new Set(addrs.map((a) => String(banner(a).pattern.backgroundImage).split("(")[0])).size).toBe(4); // linear (stripes and grid), radial dots, radial rings, conic
+    expect(new Set(addrs.map((a) => banner(a).pattern.backgroundSize)).size).toBe(15); // every dash spacing from 10 to 24 px
     expect(new Set(addrs.map((a) => banner(a).orbLeft)).size).toBe(2);
   });
 });
