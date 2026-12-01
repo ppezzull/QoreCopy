@@ -37,8 +37,8 @@
   --radius-3xl: 4px;
 }
 
-/* Fonts (SIL OFL 1.1, self-hosted by next/font): Inter Tight for headlines, Inter for text, JetBrains Mono
-   for numbers, hashes and small labels. */
+/* Fonts (SIL OFL 1.1, self-hosted by next/font): Geist for headlines and text, Geist Mono for numbers,
+   hashes and small labels. */
 @theme inline {
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-display: var(--font-heading), system-ui, sans-serif;
