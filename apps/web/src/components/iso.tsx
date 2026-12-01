@@ -73,7 +73,7 @@ export function IsoCopy() {
   const right = 154;
   const base = 130;
   return (
-    <svg viewBox="0 0 220 160" className="h-auto w-[180px] md:w-[210px]" aria-hidden="true">
+    <svg viewBox="0 0 220 160" className="h-auto w-[200px] md:w-[250px]" aria-hidden="true">
       <Glass cx={left} base={base} height={92} />
       <Glass cx={right} base={base} height={92} />
       <Coin cx={left} cy={base} tone={TONE.grey} />
@@ -92,14 +92,15 @@ export function IsoCopy() {
 
 /** Lab: an attack cube runs at the rules and bounces off them. */
 export function IsoShield() {
-  const floor = [0, 1, 2].flatMap((x) => [0, 1, 2].map((y) => ({ x, y })));
+  // A 5x3 floor: the attack starts at the far end and runs two cubes along it, into the blue one.
+  const floor = [0, 1, 2, 3, 4].flatMap((x) => [0, 1, 2].map((y) => ({ x, y })));
   return (
-    <svg viewBox="-120 -50 240 150" className="h-auto w-[180px] md:w-[210px]" aria-hidden="true">
+    <svg viewBox="-124 -88 204 160" className="h-auto w-[220px] md:w-[290px]" aria-hidden="true">
       {floor.map((c) => (
-        <Cube key={`${c.x}${c.y}`} x={c.x - 1.5} y={c.y - 1.5} z={-1} tone={TONE.grey} />
+        <Cube key={`${c.x}${c.y}`} x={c.x - 3.5} y={c.y - 1.5} z={-1} tone={TONE.grey} />
       ))}
       <g className="iso-bounce">
-        <Cube x={-3.6} y={-0.5} z={0} tone={TONE.rust} />
+        <Cube x={-3.5} y={-0.5} z={0} tone={TONE.rust} />
       </g>
       <Cube x={-0.5} y={-0.5} z={0} tone={TONE.blue} stud />
     </svg>
@@ -115,7 +116,7 @@ export function IsoBuild() {
     { x: 1, y: 1, tone: TONE.grey, dx: 16, dy: 26 },
   ];
   return (
-    <svg viewBox="-80 -40 160 120" className="h-auto w-[170px] md:w-[200px]" aria-hidden="true">
+    <svg viewBox="-80 -84 160 140" className="h-auto w-[200px] md:w-[260px]" aria-hidden="true">
       {pieces.map((s) => (
         <g key={`${s.x}${s.y}`} className="iso-snap" style={{ "--dx": `${s.dx}px`, "--dy": `${s.dy}px` } as React.CSSProperties}>
           <Cube x={s.x - 1} y={s.y - 1} tone={s.tone} stud />
