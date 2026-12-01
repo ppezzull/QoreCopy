@@ -2,7 +2,7 @@ import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { CountUp } from "@/components/count-up";
 import { LivePnl, PnlFigure } from "@/components/live-pnl";
-import { QuantumOrb } from "@/components/quantum-orb";
+import { HeroField } from "@/components/hero-field";
 import { Down } from "@/components/down";
 import { FollowToggle } from "@/components/follow";
 import { FollowButton } from "@/components/follow-button";
@@ -64,10 +64,9 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
       <div className="stagger space-y-5 min-w-0">
         {/* Profile header: banner, face, name, stats, the follow button. */}
         <section className="glass overflow-hidden rounded-3xl">
-          {/* The banner is this trader's own: the glow, the dashes and the side of the lattice come from the address. */}
-          <div aria-hidden="true" className="relative h-32 overflow-hidden md:h-40" style={look.base}>
-            <div className="absolute inset-0" style={look.pattern} />
-            <QuantumOrb pulse={null} className={`absolute -top-24 h-[340px] w-[380px] opacity-80 ${look.orbLeft ? "-left-6" : "-right-6"}`} />
+          {/* The banner is this trader's own: the glow, the sphere's angle and its tint come from the address. */}
+          <div className="relative h-32 overflow-hidden md:h-40" style={look.base}>
+            <HeroField api={browserApi()} seed={look.seed} tint={look.tint} />
           </div>
           <div className="px-5 pb-5">
             <div className="flex flex-wrap items-end gap-x-4 gap-y-3">

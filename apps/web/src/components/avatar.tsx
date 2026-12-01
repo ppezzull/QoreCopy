@@ -1,6 +1,9 @@
-// A mark per address: a 5x5 grid of squares, mirrored left to right, in one shade of the site's blue
-// with one white square. The cells, the shade and the white square come from the address hash, so the
-// same trader has the same mark on every page. No images, no network.
+import { Cube, TONE } from "./iso";
+
+// A 3D mark per address, in the same isometric style as the page heads: a 2x2 block of columns, each one
+// to three cubes tall. Some columns are in the trader's shade of blue, the rest grey, and one column has a
+// white cap. Heights, colours and the cap come from the address hash, so the same trader has the same mark
+// on every page. No images, no network.
 
 function fnv(s: string): number {
   let h = 0x811c9dc5;
@@ -11,45 +14,44 @@ function fnv(s: string): number {
 }
 
 // The blue scale from globals.css: brand, epic, lilac.
-const SHADES = ["#1e6ef3", "#5c97ff", "#8db4ff"];
-const N = 5;
-const CELL = 10;
-const GAP = 2;
-const OFF = (64 - (N * CELL + (N - 1) * GAP)) / 2;
+export const SHADE_RGB = { blue: "30,110,243", epic: "92,151,255", lilac: "141,180,255" } as const;
+type Shade = keyof typeof SHADE_RGB;
+const SHADES: Shade[] = ["blue", "epic", "lilac"];
 
-/** The lit cells (row, col) of the mirrored grid, the shade, and which lit cell is white. */
-export function mark(addr: string): { cells: [number, number][]; shade: string; white: number } {
+type Col = { x: number; y: number; h: number; blue: boolean };
+
+/** The four columns (back to front), the trader's shade, and which column wears the white cap. */
+export function mark(addr: string): { cols: Col[]; shade: Shade; cap: number } {
   const h = fnv(addr);
   const h2 = fnv(addr + "#mark");
-  const cells: [number, number][] = [];
-  // 15 bits fill the left three columns; the right two mirror them.
-  for (let r = 0; r < N; r++)
-    for (let c = 0; c < 3; c++) {
-      if (!((h >>> (r * 3 + c)) & 1)) continue;
-      cells.push([r, c]);
-      if (c < 2) cells.push([r, N - 1 - c]);
-    }
-  // Never an empty or near-empty mark: light the middle column when the hash left it bare.
-  if (cells.length < 6) for (let r = 0; r < N; r++) if (!cells.some(([a, b]) => a === r && b === 2)) cells.push([r, 2]);
-  return { cells, shade: SHADES[h2 % SHADES.length], white: (h2 >>> 4) % cells.length };
+  const cols = [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ].map(([x, y], i) => ({ x, y, h: 1 + ((h >>> (i * 3)) % 3), blue: ((h >>> (12 + i)) & 1) === 1 }));
+  // Never an all-grey mark.
+  if (!cols.some((c) => c.blue)) cols[(h >>> 16) % 4].blue = true;
+  return { cols, shade: SHADES[h2 % SHADES.length], cap: (h2 >>> 4) % 4 };
 }
 
 export function Avatar({ addr, size = 32 }: { addr: string; size?: number }) {
   const m = mark(addr);
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0 rounded-[4px]">
-      <rect width="64" height="64" fill="#0d0e10" />
-      <rect x="0.5" y="0.5" width="63" height="63" fill="none" stroke="#2f3237" />
-      {m.cells.map(([r, c], i) => (
-        <rect
-          key={`${r}-${c}`}
-          x={OFF + c * (CELL + GAP)}
-          y={OFF + r * (CELL + GAP)}
-          width={CELL}
-          height={CELL}
-          fill={i === m.white ? "#ffffff" : m.shade}
-        />
-      ))}
+    <svg width={size} height={size} viewBox="-68 -107 136 136" aria-hidden="true" className="shrink-0 rounded-[4px]">
+      <rect x="-68" y="-107" width="136" height="136" fill="#0d0e10" />
+      <rect x="-68" y="-107" width="136" height="136" fill="none" stroke="#2f3237" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      {m.cols.map((c, i) =>
+        Array.from({ length: c.h }, (_, z) => (
+          <Cube
+            key={`${i}-${z}`}
+            x={c.x - 1}
+            y={c.y - 1}
+            z={z}
+            tone={i === m.cap && z === c.h - 1 ? TONE.white : c.blue ? TONE[m.shade] : TONE.grey}
+          />
+        )),
+      )}
     </svg>
   );
 }

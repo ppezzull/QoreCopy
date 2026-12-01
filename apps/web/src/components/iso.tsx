@@ -5,9 +5,11 @@
 const C = Math.cos(Math.PI / 6);
 const U = 26; // one cube edge, in viewBox units
 
-type Tone = { top: string; left: string; right: string };
-const TONE: Record<string, Tone> = {
+export type Tone = { top: string; left: string; right: string };
+export const TONE: Record<string, Tone> = {
   blue: { top: "#5c97ff", left: "#1e6ef3", right: "#1650c0" },
+  epic: { top: "#8db4ff", left: "#5c97ff", right: "#3a74d9" },
+  lilac: { top: "#c3d6ff", left: "#8db4ff", right: "#6690e0" },
   white: { top: "#ffffff", left: "#d6d9de", right: "#a6abb3" },
   grey: { top: "#3d4046", left: "#2b2d32", right: "#1e2024" },
   ink: { top: "#232529", left: "#141518", right: "#0c0d0f" },
@@ -17,7 +19,7 @@ const TONE: Record<string, Tone> = {
 // Isometric projection: x runs right and down, y left and down, z up.
 const p = (x: number, y: number, z: number) => `${((x - y) * C * U).toFixed(2)},${((x + y) * 0.5 * U - z * U).toFixed(2)}`;
 
-function Cube({ x, y, z = 0, tone, stud = false }: { x: number; y: number; z?: number; tone: Tone; stud?: boolean }) {
+export function Cube({ x, y, z = 0, tone, stud = false }: { x: number; y: number; z?: number; tone: Tone; stud?: boolean }) {
   const r = 0.26; // stud radius, in cube edges
   const [sx, sy] = p(x + 0.5, y + 0.5, z + 1).split(",").map(Number);
   const rx = r * Math.SQRT2 * C * U;

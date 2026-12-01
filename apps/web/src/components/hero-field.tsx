@@ -14,7 +14,9 @@ const CAM = 3.4; // camera distance, in sphere radii
 const RIPPLE_S = 3; // seconds a block ripple lives
 const BANDS = 6; // depth bands for drawing
 
-export function HeroField({ api }: { api: string }) {
+// `seed` turns the sphere to its own starting angle and `tint` colours its accents (an "r,g,b" string):
+// a trader's banner passes its own, so each banner is that trader's.
+export function HeroField({ api, seed = 0, tint = "30,110,243" }: { api: string; seed?: number; tint?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const clock = useRef(0);
   const ripples = useRef<{ t0: number; x: number; y: number }[]>([]);
@@ -76,7 +78,7 @@ export function HeroField({ api }: { api: string }) {
       const grey: number[][] = Array.from({ length: BANDS }, () => []);
       const blues: number[][] = Array.from({ length: BANDS }, () => []);
       for (let m = 0; m < MERIDIANS; m++) {
-        const lon = (m / MERIDIANS) * Math.PI * 2 + t * 0.06;
+        const lon = (m / MERIDIANS) * Math.PI * 2 + t * 0.06 + seed;
         for (let r = 0; r < ROWS; r++) {
           const lat = -Math.PI / 2 + step * (r + 1.5) + 0.04 * Math.sin(t * 0.8 + m * 0.7);
           const a = project(lat, lon, k, cx, cy);
@@ -108,7 +110,7 @@ export function HeroField({ api }: { api: string }) {
       for (let i = 0; i < BANDS; i++) {
         const d = (i + 0.5) / BANDS;
         stroke(grey[i], `rgba(132,146,170,${0.18 + 0.55 * d})`, 1 + 1.2 * d);
-        stroke(blues[i], `rgba(30,110,243,${Math.min(1, 0.35 + d)})`, 2);
+        stroke(blues[i], `rgba(${tint},${Math.min(1, 0.35 + d)})`, 2);
       }
     };
     const frame = (now: number) => {
@@ -132,7 +134,7 @@ export function HeroField({ api }: { api: string }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
     };
-  }, [on]);
+  }, [on, seed, tint]);
 
   const flip = () => {
     const next = !on;
