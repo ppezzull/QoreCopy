@@ -48,39 +48,57 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
       cv.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    // A point on the turning, tilted sphere, projected to the screen. z > 0 faces the viewer.
-    const project = (lat: number, lon: number, k: number, cx: number, cy: number) => {
-      const x0 = Math.cos(lat) * Math.sin(lon);
-      const y0 = Math.sin(lat);
-      const z0 = Math.cos(lat) * Math.cos(lon);
-      const y = y0 * Math.cos(TILT) - z0 * Math.sin(TILT);
-      const z = y0 * Math.sin(TILT) + z0 * Math.cos(TILT);
-      const d = k / (CAM - z);
-      return { x: cx + x0 * d, y: cy - y * d, z };
-    };
+    // Sines and cosines that never change, computed once: each row's latitude (and the dash end's), each
+    // meridian's starting longitude, the tilt. A frame then turns them with angle sums instead of calling
+    // Math.sin/cos for every dash (3,840 dashes, two ends each).
+    const step = Math.PI / (ROWS + 2);
+    const sLat = new Float64Array(ROWS), cLat = new Float64Array(ROWS), sEnd = new Float64Array(ROWS), cEnd = new Float64Array(ROWS);
+    for (let r = 0; r < ROWS; r++) {
+      const lat = -Math.PI / 2 + step * (r + 1.5);
+      sLat[r] = Math.sin(lat);
+      cLat[r] = Math.cos(lat);
+      sEnd[r] = Math.sin(lat + step * 0.45);
+      cEnd[r] = Math.cos(lat + step * 0.45);
+    }
+    const sLon0 = new Float64Array(MERIDIANS), cLon0 = new Float64Array(MERIDIANS);
+    for (let m = 0; m < MERIDIANS; m++) {
+      sLon0[m] = Math.sin((m / MERIDIANS) * Math.PI * 2);
+      cLon0[m] = Math.cos((m / MERIDIANS) * Math.PI * 2);
+    }
+    const sT = Math.sin(TILT), cT = Math.cos(TILT);
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
-      // Full bleed: the rim stays on screen, where the columns curve most. Whole: the rim sits 8% inside the box, clear of the corner button.
+      // Full bleed: the rim stays on screen, where the columns curve most. Whole: the rim sits 8% inside the box.
       const k = whole ? 0.42 * Math.min(w, h) * Math.sqrt(CAM * CAM - 1) : 0.46 * Math.max(w, h * 1.3) * CAM;
       const cx = w / 2;
       const cy = h * 0.5;
-      const step = Math.PI / (ROWS + 2);
       ctx.lineCap = "butt";
       // Dashes are grouped into a few depth bands (grey) and blue levels, one stroke per group per frame.
       const grey: number[][] = Array.from({ length: BANDS }, () => []);
       const blues: number[][] = Array.from({ length: BANDS }, () => []);
+      const live = ripples.current.filter((rp) => t - rp.t0 >= 0 && t - rp.t0 <= RIPPLE_S);
+      const sA = Math.sin(t * 0.06), cA = Math.cos(t * 0.06);
       for (let m = 0; m < MERIDIANS; m++) {
-        const lon = (m / MERIDIANS) * Math.PI * 2 + t * 0.06;
+        // longitude = start + t * 0.06; latitude wobble = 0.04 * sin(t * 0.8 + m * 0.7), the same down a meridian
+        const sLon = sLon0[m] * cA + cLon0[m] * sA;
+        const cLon = cLon0[m] * cA - sLon0[m] * sA;
+        const wob = 0.04 * Math.sin(t * 0.8 + m * 0.7);
+        const sW = Math.sin(wob), cW = Math.cos(wob);
         for (let r = 0; r < ROWS; r++) {
-          const lat = -Math.PI / 2 + step * (r + 1.5) + 0.04 * Math.sin(t * 0.8 + m * 0.7);
-          const a = project(lat, lon, k, cx, cy);
-          if (a.z < -0.15) continue; // the back of the sphere stays hidden
-          const b = project(lat + step * 0.45, lon, k, cx, cy);
+          // dash start, projected; z > 0 faces the viewer
+          const sl = sLat[r] * cW + cLat[r] * sW, cl = cLat[r] * cW - sLat[r] * sW;
+          const az = sl * sT + cl * cLon * cT;
+          if (az < -0.15) continue; // the back of the sphere stays hidden
+          const ad = k / (CAM - az);
+          const a = { x: cx + cl * sLon * ad, y: cy - (sl * cT - cl * cLon * sT) * ad, z: az };
+          // dash end, a little further along the meridian
+          const se = sEnd[r] * cW + cEnd[r] * sW, ce = cEnd[r] * cW - sEnd[r] * sW;
+          const bd = k / (CAM - (se * sT + ce * cLon * cT));
+          const b = { x: cx + ce * sLon * bd, y: cy - (se * cT - ce * cLon * sT) * bd };
           const depth = (a.z + 0.15) / 1.15; // 0 at the rim, 1 facing us
           let blue = (m * 7 + r * 13) % 97 === 0 ? 0.6 : 0;
-          for (const rp of ripples.current) {
+          for (const rp of live) {
             const age = t - rp.t0;
-            if (age < 0 || age > RIPPLE_S) continue;
             const band = Math.abs(Math.hypot(a.x - rp.x * w, a.y - rp.y * h) - age * 320);
             if (band < 46) blue = Math.max(blue, (1 - band / 46) * (1 - age / RIPPLE_S));
           }

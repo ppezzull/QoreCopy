@@ -135,7 +135,14 @@ export function QuantumOrb({ pulse, className = "", zoom = 2.6 }: { pulse: numbe
     else window.addEventListener("pointermove", onMove, { passive: true });
     let raf = 0;
     const start = performance.now();
+    let drawn = -1e9;
     const frame = (now: number) => {
+      // 30 fps is enough for a slow turn and halves the work; the first frame always draws.
+      if (!still && now - drawn < 33) {
+        raf = visible ? requestAnimationFrame(frame) : 0;
+        return;
+      }
+      drawn = now;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
       if (el.width !== w || el.height !== h) {
@@ -151,8 +158,8 @@ export function QuantumOrb({ pulse, className = "", zoom = 2.6 }: { pulse: numbe
       gl.uniform1f(uAspect, w / Math.max(h, 1));
       gl.uniform1f(uSince, still ? 10 : t - pulseAt.current);
       gl.uniform1f(uSize, 3.2 * dpr);
-      lean.x += (want.x - lean.x) * 0.05;
-      lean.y += (want.y - lean.y) * 0.05;
+      lean.x += (want.x - lean.x) * 0.1;
+      lean.y += (want.y - lean.y) * 0.1;
       gl.uniform2f(uTilt, lean.x, lean.y);
       bind(lBuf);
       gl.uniform1f(uLines, 1);
