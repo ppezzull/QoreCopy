@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-const KEY = "qorecopy:tour:v1";
+// v2: step 3 changed (shared daily cap), so a "done" flag from v1 no longer hides the tour.
+const KEY = "qorecopy:tour:v2";
+const EVENT = "qorecopy:tour";
+
+// Restarts the tour from anywhere on the home page.
+export function TourButton({ className }: { className?: string }) {
+  return (
+    <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(EVENT))}>
+      Take the tour
+    </button>
+  );
+}
 
 type Step = {
   target?: string; // value of a data-tour attribute; no target means a centered card
@@ -49,7 +60,7 @@ export const STEPS: Step[] = [
   {
     target: "nav-how",
     title: "That is the tour",
-    text: "To see it again, open How and press Take the tour.",
+    text: "To see it again, press Take the tour under the headline, or open How.",
   },
 ];
 
@@ -83,8 +94,14 @@ export function Tour() {
   const opener = useRef<HTMLElement | null>(null);
   const targetEl = useRef<HTMLElement | null>(null);
 
-  // First visit or ?tour=1.
+  // First visit, ?tour=1, or the Take the tour button.
   useEffect(() => {
+    const start = () => {
+      opener.current = document.activeElement as HTMLElement | null;
+      setStep(0);
+      setPos(null);
+      setOpen(true);
+    };
     let seen = false;
     try {
       seen = localStorage.getItem(KEY) !== null;
@@ -92,13 +109,12 @@ export function Tour() {
       /* treat as unseen */
     }
     const forced = new URLSearchParams(window.location.search).get("tour") === "1";
-    if (seen && !forced) return;
-    const t = setTimeout(() => {
-      opener.current = document.activeElement as HTMLElement | null;
-      setStep(0);
-      setOpen(true);
-    }, 800);
-    return () => clearTimeout(t);
+    const t = seen && !forced ? undefined : setTimeout(start, 800);
+    window.addEventListener(EVENT, start);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener(EVENT, start);
+    };
   }, []);
 
   const close = useCallback(() => {
