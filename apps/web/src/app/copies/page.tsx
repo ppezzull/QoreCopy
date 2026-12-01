@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { Down } from "@/components/down";
@@ -69,7 +70,7 @@ export default async function CopiesPage() {
                   const pct = budget > 0 ? Math.min(100, Math.round((Number(f.spentTodayUqor) / budget) * 100)) : 0;
                   return (
                     <li key={f.id}>
-                      <a href={`/leaders/${f.trader}`} className="flex items-center gap-3 hover:text-lilac">
+                      <Link href={`/leaders/${f.trader}`} className="flex items-center gap-3 hover:text-lilac">
                         <Avatar addr={f.trader} size={32} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold">{short(f.trader, 10)}</span>
@@ -78,7 +79,7 @@ export default async function CopiesPage() {
                           </span>
                         </span>
                         <span className="data text-sm font-semibold">{pct}%</span>
-                      </a>
+                      </Link>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raise" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Daily budget used for ${short(f.trader, 10)}`}>
                         <div className="sv-fill h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
                       </div>
