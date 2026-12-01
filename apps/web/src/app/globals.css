@@ -153,7 +153,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .flow::after { animation: none; top: 8px; }
 }
-html[data-motion="off"] .flow::after { animation: none; top: 8px; }
 
 /* Isometric page-head pieces (components/iso.tsx). */
 .iso-drop {
@@ -190,9 +189,6 @@ html[data-motion="off"] .flow::after { animation: none; top: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .iso-drop, .iso-snap, .iso-bounce { animation: none; }
 }
-html[data-motion="off"] .iso-drop,
-html[data-motion="off"] .iso-snap,
-html[data-motion="off"] .iso-bounce { animation: none; }
 
 /* A "+" in each corner of a panel. */
 .plus {
@@ -486,12 +482,6 @@ html[data-motion="off"] .iso-bounce { animation: none; }
   color: #fff;
 }
 
-/* One motion switch: the hero's pause button sets html[data-motion="off"], and every CSS loop stops with it. */
-html[data-motion="off"] .pulse,
-html[data-motion="off"] .blink,
-html[data-motion="off"] .marquee {
-  animation-play-state: paused;
-}
 .badge {
   border-radius: 3px;
 }

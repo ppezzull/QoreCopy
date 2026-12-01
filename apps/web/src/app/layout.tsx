@@ -15,7 +15,6 @@ const body = Geist({ subsets: ["latin"], variable: "--font-body" });
 const code = Geist_Mono({ subsets: ["latin"], variable: "--font-code" });
 
 // Applies a saved "motion off" choice before the first paint, on every page.
-const MOTION_SCRIPT = `try{if(localStorage.getItem("qorecopy:motion")==="off")document.documentElement.dataset.motion="off"}catch(e){}`;
 
 export const metadata: Metadata = {
   title: { default: "qorecopy", template: "%s · qorecopy" },
@@ -25,11 +24,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // suppressHydrationWarning: the script below may set data-motion on <html> before React hydrates.
-    <html lang="en" className={`${heading.variable} ${body.variable} ${code.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
-      </head>
+    <html lang="en" className={`${heading.variable} ${body.variable} ${code.variable}`}>
       <body className="min-h-screen flex flex-col">
         <p className="announce">
           Testnet only, on qorechain-diana.{" "}
