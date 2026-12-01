@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { short } from "@/lib/format";
 import type { Me, WalletMessage } from "@/lib/types";
@@ -35,7 +35,22 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const busy = useRef(false); // one sign-in at a time, even when two Follow presses ask for it
   async function signIn() {
+    if (busy.current) return;
+    busy.current = true;
+    let ok = false;
+    try {
+      ok = (await attempt()) === true;
+    } finally {
+      busy.current = false;
+      // A Follow waiting on this sign-in is dropped when it does not land.
+      if (!ok) window.dispatchEvent(new Event("qorecopy:signin-failed"));
+    }
+  }
+
+  // True only when the session is set; every other way out shows its error and returns nothing.
+  async function attempt() {
     setError(null);
     const wallet = qorex();
     if (!wallet) return setError("QoreX is not installed in this browser. Get it at qorechain.io/qorex.");
@@ -51,13 +66,25 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
       const session = await fetch("/api/auth/session", { method: "POST", headers: json, body: JSON.stringify({ id, address, signature }) });
       if (session.status === 401) return setError("The signature did not verify. If this account has never sent a transaction, send one from QoreX first.");
       if (!session.ok) return setError("The daemon refused the sign-in.");
+      window.dispatchEvent(new Event("qorecopy:signed-in"));
       router.refresh();
+      return true;
     } catch (e) {
       setError(explain(e, chainId));
     } finally {
       setPending(false);
     }
   }
+
+  // A Follow pressed while signed out asks for the sign-in here.
+  const signInRef = useRef(signIn);
+  signInRef.current = signIn;
+  useEffect(() => {
+    if (me) return;
+    const on = () => void signInRef.current();
+    window.addEventListener("qorecopy:connect", on);
+    return () => window.removeEventListener("qorecopy:connect", on);
+  }, [me]);
 
   async function signOut() {
     setPending(true);

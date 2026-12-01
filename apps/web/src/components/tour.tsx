@@ -95,7 +95,7 @@ export function Tour() {
   const opener = useRef<HTMLElement | null>(null);
   const targetEl = useRef<HTMLElement | null>(null);
 
-  // First visit, ?tour=1, or the Take the tour button.
+  // First visit, /#tour, or the Take the tour button.
   useEffect(() => {
     const start = () => {
       opener.current = document.activeElement as HTMLElement | null;
@@ -110,15 +110,29 @@ export function Tour() {
     } catch {
       /* treat as unseen */
     }
-    const forced = new URLSearchParams(window.location.search).get("tour") === "1";
+    // /#tour starts it. A hash, not ?tour=1: Next's router keeps its own copy of the query and puts it
+    // back on refresh, while the hash it leaves alone. It is dropped at once, so a reload does not restart it.
+    const forced = () => {
+      if (window.location.hash !== "#tour") return false;
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      return true;
+    };
+    const onHash = () => {
+      if (forced()) start();
+    };
     // No timer: a late dialog is the page's largest paint, and it shifts layout when it lands.
-    if (!seen || forced) start();
+    if (forced() || !seen) start();
     window.addEventListener(EVENT, start);
-    return () => window.removeEventListener(EVENT, start);
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener(EVENT, start);
+      window.removeEventListener("hashchange", onHash);
+    };
   }, []);
 
   const close = useCallback(() => {
     mark(true);
+    window.dispatchEvent(new Event("qorecopy:toured")); // ticks the quest without a reload
     setOpen(false);
     opener.current?.focus?.();
   }, []);

@@ -750,3 +750,17 @@ body {
   font-size: 11px;
   min-width: 20px;
 }
+
+/* Arriving at the traders table from "Follow a trader": a short blue ring says where to look. */
+@media (prefers-reduced-motion: no-preference) {
+  #traders:target {
+    animation: target-ring 1.8s ease-out;
+  }
+}
+#traders:target {
+  border-color: var(--color-brand);
+}
+@keyframes target-ring {
+  from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand) 45%, transparent); }
+  to { box-shadow: 0 0 0 0 transparent; }
+}

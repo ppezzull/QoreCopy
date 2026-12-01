@@ -29,7 +29,7 @@ export default function HowPage() {
     <div className="space-y-12">
       <div aria-hidden="true" className="sv-progress" />
       <PageHero label="eye, brain, hand, index" title="How QoreCopy works" art={<IsoBuild />}>
-        <Link href="/?tour=1" className="btn btn-blue">
+        <Link href="/#tour" className="btn btn-blue">
           Take the tour
         </Link>
       </PageHero>
