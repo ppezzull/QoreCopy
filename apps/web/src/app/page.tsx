@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { CountUp } from "@/components/count-up";
@@ -27,7 +28,7 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
     <tr>
       <td className="num w-10 text-fog">{rank}</td>
       <td>
-        <a href={`/leaders/${l.addr}`} className="flex items-center gap-2.5 hover:text-lilac">
+        <Link href={`/leaders/${l.addr}`} className="flex items-center gap-2.5 hover:text-lilac">
           <span className="relative shrink-0">
             <Avatar addr={l.addr} size={26} />
             <span className="absolute -right-2 -bottom-1.5">
@@ -38,7 +39,7 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
             {short(l.addr, 10)}
           </span>
           <RarityTag volQOR={l.volQOR} />
-        </a>
+        </Link>
       </td>
       <td className="num r">{fmtNum(l.n)}</td>
       <td className="num r">{fmtNum(l.roundtrips)}</td>
@@ -128,9 +129,9 @@ export default async function HomePage() {
           <a href="#traders" className="btn btn-blue">
             Follow a trader
           </a>
-          <a href="/how" className="btn btn-ghost">
+          <Link href="/how" className="btn btn-ghost">
             How it works
-          </a>
+          </Link>
           <TourButton className="btn btn-ghost" />
         </div>
         </div>
@@ -252,9 +253,9 @@ export default async function HomePage() {
         <section aria-label="Copy feed" className="glass">
           <div className="phead">
             <h2>Copy feed</h2>
-            <a href="/copies" className="ml-auto text-xs text-fog hover:text-chalk">
+            <Link href="/copies" className="ml-auto text-xs text-fog hover:text-chalk">
               All copies
-            </a>
+            </Link>
           </div>
           <div data-tour="feed" className="px-2 pb-2">
             <CopiesFeed initial={copies} traders={traders} api={browserApi()} limit={8} />
@@ -273,9 +274,9 @@ export default async function HomePage() {
               <p className="text-sm font-medium">Attack lab</p>
               <p className="mt-0.5 text-xs text-fog">Five attack scenarios against the copy pipeline, with results once run on testnet.</p>
             </div>
-            <a href="/lab" className="btn btn-ghost shrink-0">
+            <Link href="/lab" className="btn btn-ghost shrink-0">
               Open
-            </a>
+            </Link>
           </section>
         </div>
       </div>

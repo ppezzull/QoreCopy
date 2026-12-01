@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { getJson } from "@/lib/api";
 import { fmtMinAgo, short } from "@/lib/format";
@@ -19,12 +20,12 @@ export async function Ticker() {
     <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
       {recent.map((l) => (
         <li key={l.addr}>
-          <a href={`/leaders/${l.addr}`} tabIndex={hidden ? -1 : undefined} className="flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap hover:bg-raise">
+          <Link href={`/leaders/${l.addr}`} tabIndex={hidden ? -1 : undefined} className="flex items-center gap-2 px-5 py-2 text-sm whitespace-nowrap hover:bg-raise">
             <Avatar addr={l.addr} size={20} />
             <span className="font-semibold">{short(l.addr, 10)}</span>
             <span className="text-aqua">{compact.format(l.volQOR)} QOR</span>
             <span className="text-fog">swapped {fmtMinAgo(l.lastSwapMinAgo)}</span>
-          </a>
+          </Link>
         </li>
       ))}
     </ul>

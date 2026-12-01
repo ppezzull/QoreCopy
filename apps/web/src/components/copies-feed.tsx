@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Pill, TokenIcon, type PillTone } from "@/components/fomo";
@@ -31,9 +32,9 @@ export function FeedItem({ copy, trader, fresh, order }: { copy: Copy; trader?: 
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-2">
           {trader ? (
-            <a href={`/leaders/${trader}`} className="font-semibold truncate hover:underline" title={trader}>
+            <Link href={`/leaders/${trader}`} className="font-semibold truncate hover:underline" title={trader}>
               {short(trader, 10)}
-            </a>
+            </Link>
           ) : (
             <span className="font-semibold truncate">{who}</span>
           )}

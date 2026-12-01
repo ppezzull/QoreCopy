@@ -1,6 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+
+// A page link switches without a reload; a hash link (#traders, /#tour) stays a plain anchor, because the
+// tour and the traders jump listen for the hash.
+function Go({ href, className, children }: { href: string; className: string; children: React.ReactNode }) {
+  return href.includes("#") ? <a href={href} className={className}>{children}</a> : <Link href={href} className={className}>{children}</Link>;
+}
 
 // First-visit quests, ticked from real state: the tour flag in this browser, followed traders, and the
 // copies and skips the daemon recorded. No points or rewards are invented: the bar counts quests done.
@@ -55,7 +62,7 @@ export function QuestCard({ followed, copied, skipped }: { followed: number; cop
       <ul className="mt-3 space-y-1">
         {quests.map((q) => (
           <li key={q.title}>
-            <a href={q.href} className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-raise">
+            <Go href={q.href} className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-raise">
               <span className={`quest-check ${q.done ? "is-done" : ""}`} aria-hidden="true">
                 {q.done ? "✓" : ""}
               </span>
@@ -64,7 +71,7 @@ export function QuestCard({ followed, copied, skipped }: { followed: number; cop
                 <span className="block text-xs text-fog">{q.hint}</span>
               </span>
               <span className="sr-only">{q.done ? "done" : "not done yet"}</span>
-            </a>
+            </Go>
           </li>
         ))}
       </ul>

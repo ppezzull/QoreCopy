@@ -1,3 +1,4 @@
+import Link from "next/link";
 // Game pieces over real trader data (rules in lib/game.ts): a level hex, an XP bar to the next level, a
 // rarity tag, milestone badges, and the collectible player card that puts them together.
 import { Avatar } from "@/components/avatar";
@@ -78,7 +79,7 @@ export function BadgeChips({ l, max = 3 }: { l: Leader; max?: number }) {
 export function PlayerCard({ l, swaps, api }: { l: Leader; swaps: Swap[]; api: string }) {
   const t = tier(l.volQOR);
   return (
-    <a href={`/leaders/${l.addr}`} className="player-card lift block rounded-2xl p-3" style={{ "--rar": `var(--color-${t.tier})` } as React.CSSProperties}>
+    <Link href={`/leaders/${l.addr}`} className="player-card lift block rounded-2xl p-3" style={{ "--rar": `var(--color-${t.tier})` } as React.CSSProperties}>
       <span className="flex items-center gap-3">
         <span className="relative shrink-0">
           <Avatar addr={l.addr} size={46} />
@@ -100,6 +101,6 @@ export function PlayerCard({ l, swaps, api }: { l: Leader; swaps: Swap[]; api: s
         <LivePnl api={api} addr={l.addr} initial={swaps} compact />
       </span>
       <BadgeChips l={l} />
-    </a>
+    </Link>
   );
 }

@@ -22,6 +22,7 @@ export function Nav({ bar = false }: { bar?: boolean }) {
           <Link
             key={item.href}
             href={item.href}
+            prefetch={true}
             data-tour={item.href === "/how" ? "nav-how" : undefined}
             aria-current={active ? "page" : undefined}
             className={bar ? "navlink py-2.5 text-center" : "navlink"}
