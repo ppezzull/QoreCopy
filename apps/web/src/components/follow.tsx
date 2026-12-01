@@ -57,7 +57,7 @@ function useFollow() {
 }
 
 const BUTTON =
-  "shrink-0 rounded-xl border border-edge bg-raise px-4 py-1.5 text-sm font-semibold transition-opacity hover:border-aqua hover:text-aqua disabled:opacity-50";
+  "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-edge px-3 text-[13px] font-medium transition-colors hover:bg-raise hover:border-[#2b323d] disabled:opacity-50";
 
 /** Follow or unfollow one trader, for the signed-in wallet. */
 export function FollowToggle({ trader, followed }: { trader: string; followed: boolean }) {

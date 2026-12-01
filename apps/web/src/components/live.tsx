@@ -102,10 +102,11 @@ export function HealthPill({ api }: { api: string }) {
   return (
     <span
       role="status"
-      className={`data text-xs border border-edge rounded-md px-3 py-1 ${tone(connected, health?.watching ?? null)}`}
+      className={`status ${tone(connected, health?.watching ?? null)}`}
       title={connected && health ? `Block ${health.blockHeight}, level ${health.level}` : undefined}
     >
-      {label}
+      {/* Phones show the dot alone; the words stay for screen readers. */}
+      <span className="sr-only sm:not-sr-only">{label}</span>
     </span>
   );
 }
@@ -116,13 +117,11 @@ export function LiveBlock({ api, initial }: { api: string; initial: Health | nul
   const h = (connected ? health : null) ?? initial;
   return (
     <div>
-      <p className="relative flex items-center gap-2 text-sm text-white">
-        {h?.watching === "live" && <span className="pulse text-mint" aria-hidden="true" />}
-        {h ? WATCHING_LABEL[h.watching] : "daemon not connected"} · block
+      <p className="label flex items-center gap-1.5">
+        {h?.watching === "live" && <span className="pulse !size-1.5 text-mint" aria-hidden="true" />}
+        Block, {h ? WATCHING_LABEL[h.watching] : "daemon not connected"}
       </p>
-      <p className="relative font-display text-4xl md:text-5xl font-bold tracking-tight text-white">
-        {h ? <CountUp value={Number(h.blockHeight)} duration={700} /> : "-"}
-      </p>
+      <p className="stat-value">{h ? <CountUp value={Number(h.blockHeight)} duration={700} /> : "-"}</p>
     </div>
   );
 }

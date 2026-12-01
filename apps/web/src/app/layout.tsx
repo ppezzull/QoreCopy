@@ -37,19 +37,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             See how a copy works
           </Link>
         </p>
-        {/* The nav floats in its own box, over whatever the page puts under it. */}
-        <header className="sticky top-0 z-20 h-[72px] bg-linear-to-b from-ink to-transparent px-4 py-3">
-          <div className="nav-box mx-auto flex h-full max-w-3xl items-center gap-4 pr-1.5 pl-3.5">
-            <Link href="/" className="font-display flex items-center gap-2 text-xl leading-none text-white" aria-label="qorecopy home">
-              <span aria-hidden="true" className="grid size-6 place-items-center rounded-[4px] bg-brand text-sm">
+        {/* Top bar as in a trading app: logo, sections, status and wallet, full width, a hairline under it. */}
+        <header className="topbar sticky top-0 z-20 h-14">
+          <div className="mx-auto flex h-full max-w-7xl items-center gap-6 px-4">
+            <Link href="/" className="font-display flex items-center gap-2 text-[17px] leading-none text-white" aria-label="qorecopy home">
+              <span aria-hidden="true" className="grid size-6 place-items-center rounded-[6px] bg-brand text-sm">
                 q
               </span>
               QoreCopy
             </Link>
-            <div className="ml-auto hidden md:block">
+            <div className="hidden md:block">
               <Nav />
             </div>
-            <div className="ml-auto flex items-center gap-2 md:ml-0">
+            <div className="ml-auto flex items-center gap-2">
               <HealthPill api={browserApi()} />
               <Suspense fallback={null}>
                 <Account />

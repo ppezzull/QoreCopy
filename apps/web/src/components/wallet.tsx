@@ -26,8 +26,8 @@ function explain(e: unknown, chainId: string): string {
   return text.replace(/^QoreX:\s*/, "").slice(0, 200) || "QoreX did not answer.";
 }
 
-const BUTTON = "rounded-xl px-4 py-1.5 text-sm font-semibold transition-opacity disabled:opacity-50";
-const QUIET = `${BUTTON} border border-edge bg-raise hover:border-aqua hover:text-aqua`;
+const BUTTON = "inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3.5 text-[13px] font-medium transition-colors disabled:opacity-50";
+const QUIET = `${BUTTON} border border-edge hover:bg-raise`;
 
 /** Header control: connect the wallet and sign in, or show who is signed in. */
 export function WalletButton({ me, chainId, insecure = false }: { me: Me | null; chainId: string; insecure?: boolean }) {

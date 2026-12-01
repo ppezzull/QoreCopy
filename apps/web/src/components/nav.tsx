@@ -10,7 +10,7 @@ const NAV = [
   { href: "/how", label: "How" },
 ];
 
-// Current page: aria-current plus the glowing pill, not colour alone.
+// Current page: aria-current, drawn as a raised cell with a blue underline, not colour alone.
 // `bar` is the phone's bottom tab bar: four equal cells.
 export function Nav({ bar = false }: { bar?: boolean }) {
   const path = usePathname();
@@ -24,9 +24,7 @@ export function Nav({ bar = false }: { bar?: boolean }) {
             href={item.href}
             data-tour={item.href === "/how" ? "nav-how" : undefined}
             aria-current={active ? "page" : undefined}
-            className={`rounded-md px-3.5 py-2 text-center text-sm font-medium transition-colors ${
-              active ? "glow-blue" : "text-fog hover:text-chalk"
-            }`}
+            className={bar ? "navlink py-2.5 text-center" : "navlink"}
           >
             {item.label}
           </Link>
