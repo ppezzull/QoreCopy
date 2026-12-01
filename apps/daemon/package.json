@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@qorechain/qoresign": "0.2.0",
     "@qorecopy/core": "workspace:*",
     "hono": "^4.10.0"
   }

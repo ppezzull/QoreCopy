@@ -129,7 +129,7 @@ export async function registerPqcKey(acc: UnifiedAccount): Promise<string | null
 }
 
 /** A fixed-in swap on a native AMM pool, with a minimum output. */
-export function swapMsg(acc: UnifiedAccount, poolId: number, denomIn: string, amountIn: bigint, denomOut: string, minOut: bigint): EncodeObject {
+export function swapMsg(acc: { cosmos: string }, poolId: number, denomIn: string, amountIn: bigint, denomOut: string, minOut: bigint): EncodeObject {
   return msg.amm.swapExactIn({
     sender: acc.cosmos,
     poolId: String(poolId),
@@ -142,7 +142,7 @@ export function swapMsg(acc: UnifiedAccount, poolId: number, denomIn: string, am
 const JOURNAL_ABI = parseAbi(["function record(string note) returns (bytes)", "function recordAndRevert(string note)"]);
 
 /** A call to the journal contract from the account, executed inside this transaction. */
-export function receiptMsg(acc: UnifiedAccount, journal: `0x${string}`, note: string, fn: "record" | "recordAndRevert" = "record"): EncodeObject {
+export function receiptMsg(acc: { cosmos: string }, journal: `0x${string}`, note: string, fn: "record" | "recordAndRevert" = "record"): EncodeObject {
   return {
     typeUrl: "/qorechain.crossvm.v1.MsgCrossVMCall",
     value: {
