@@ -9,7 +9,7 @@ import { HeroField } from "@/components/hero-field";
 import { LiveBlock } from "@/components/live";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { QuestCard } from "@/components/quests";
-import { Tour } from "@/components/tour";
+import { Tour, TourButton } from "@/components/tour";
 import { Permission } from "@/components/wallet";
 import { PriceChart } from "@/components/price-chart";
 import { qorSeries } from "@/lib/price";
@@ -143,6 +143,7 @@ export default async function HomePage() {
           <a href="/how" className="btn btn-white">
             How it works
           </a>
+          <TourButton className="btn border border-white/50 text-white" />
         </div>
       </section>
 

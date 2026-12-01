@@ -132,7 +132,9 @@ export function buildLeaders(txs: RpcTransaction[], nowHeight: number): Leader[]
 
   const rows: Leader[] = [];
   for (const [addr, s] of traders) {
-    const sw = s.swaps;
+    // Oldest first, whatever order the pages came in: tx_search pages can arrive newest first, and the
+    // span, the last-swap age and lastTx below read sw[0] as the first swap and the end as the last.
+    const sw = [...s.swaps].sort((a, b) => a.height - b.height);
     if (sw.length === 0) continue;
     let vol = 0;
     for (const z of sw) vol += qor(z.tokenIn, z.pool, z.amountIn) + qor(z.tokenOut, z.pool, z.amountOut);

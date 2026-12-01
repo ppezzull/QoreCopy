@@ -4,6 +4,7 @@
 // social proof: no followers, no bio, no join date the chain does not show.
 import type { CSSProperties } from "react";
 import type { Leader } from "./types";
+import { mark, SHADE_RGB } from "../components/avatar";
 
 function hash(s: string, salt: number): number {
   let h = (0x811c9dc5 ^ salt) >>> 0;
@@ -30,30 +31,22 @@ export function nickname(addr: string): string {
   return `${FIRST[hash(addr, 1) % FIRST.length]} ${SECOND[hash(addr, 2) % SECOND.length]}`;
 }
 
-/** The profile banner: a colour pair and one of five patterns, placed and angled by the address. */
-export function banner(addr: string): { base: CSSProperties; pattern: CSSProperties; orbLeft: boolean } {
+/**
+ * The profile banner: black, a blue glow from one side, and the page heads' turning sphere of dashes,
+ * started at its own angle and tinted in the trader's own shade (the same shade as their mark).
+ * The glow side and strength, the angle and the tint are placed by the address.
+ */
+export function banner(addr: string): { base: CSSProperties; seed: number; tint: string } {
   const h = hash(addr, 3);
-  const hue = h % 360;
-  const hue2 = (hue + 40 + ((h >>> 9) % 140)) % 360;
-  const angle = (h >>> 4) % 180;
-  const x = 15 + ((h >>> 12) % 70);
-  const y = (h >>> 18) % 100;
-  const gap = 10 + ((h >>> 22) % 14);
-  const line = "rgba(255,255,255,0.09)";
-  const orbLeft = ((h >>> 27) & 1) === 1;
-  const patterns: CSSProperties[] = [
-    { backgroundImage: `repeating-linear-gradient(${angle}deg, ${line} 0 2px, transparent 2px ${gap}px)` },
-    { backgroundImage: `radial-gradient(rgba(255,255,255,0.16) 1.5px, transparent 2px)`, backgroundSize: `${gap}px ${gap}px` },
-    { backgroundImage: `repeating-radial-gradient(circle at ${x}% ${y}%, ${line} 0 2px, transparent 2px ${gap}px)` },
-    { backgroundImage: `repeating-linear-gradient(0deg, ${line} 0 1px, transparent 1px ${gap + 6}px), repeating-linear-gradient(90deg, ${line} 0 1px, transparent 1px ${gap + 6}px)` },
-    { backgroundImage: `repeating-conic-gradient(from ${angle}deg at ${x}% ${y}%, rgba(255,255,255,0.07) 0 6deg, transparent 6deg 14deg)` },
-  ];
+  const left = ((h >>> 27) & 1) === 1;
+  const glow = 0.35 + ((h >>> 2) % 30) / 100; // 0.35 to 0.64
   return {
     base: {
-      backgroundImage: `radial-gradient(120% 160% at ${orbLeft ? 15 : 85}% 0%, hsl(${hue2} 80% 52% / 0.85), hsl(${hue} 70% 35%) 45%, #123a35 78%, #0a0a0b)`,
+      backgroundColor: "#000",
+      backgroundImage: `radial-gradient(90% 150% at ${left ? 12 : 88}% 0%, rgba(30,110,243,${glow}), rgba(30,110,243,0.08) 55%, transparent 75%)`,
     },
-    pattern: patterns[(h >>> 7) % patterns.length],
-    orbLeft,
+    seed: ((h >>> 8) % 360) * (Math.PI / 180),
+    tint: SHADE_RGB[mark(addr).shade],
   };
 }
 

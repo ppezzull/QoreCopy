@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { IsoBuild } from "@/components/iso";
+import { PageHero, Rule } from "@/components/page-hero";
 import { RULES } from "@/lib/rules";
 
 export const metadata = {
@@ -14,7 +16,8 @@ function Box({ tone = "", children }: { tone?: string; children: React.ReactNode
 function Arrow({ label }: { label?: string }) {
   return (
     <div className="flex flex-col items-center text-fog text-xs" aria-hidden="true">
-      <span>↓</span>
+      {/* A blue square runs down the line: the data moving from one piece to the next. */}
+      <span className="flow" />
       {label && <span className="mt-0.5">{label}</span>}
     </div>
   );
@@ -23,15 +26,12 @@ function Arrow({ label }: { label?: string }) {
 export default function HowPage() {
   return (
     <div className="space-y-12">
-      <header className="rise">
-        <p className="label">eye, brain, hand, index</p>
-        <h1 className="font-display mt-2 text-4xl font-bold">
-          How qorecopy <span className="qgrad-text">works</span>
-        </h1>
-        <Link href="/?tour=1" className="btn btn-blue mt-4">
+      <PageHero label="eye, brain, hand, index" title="How QoreCopy works" art={<IsoBuild />}>
+        <Link href="/?tour=1" className="btn btn-blue">
           Take the tour
         </Link>
-      </header>
+      </PageHero>
+      <Rule />
 
       <div className="grid items-start gap-10 lg:grid-cols-2">
         <div className="space-y-10">

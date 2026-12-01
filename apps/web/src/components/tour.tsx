@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-const KEY = "qorecopy:tour:v1";
+// v2: step 3 changed (shared daily cap), so a "done" flag from v1 no longer hides the tour.
+const KEY = "qorecopy:tour:v2";
+const EVENT = "qorecopy:tour";
+
+// Restarts the tour from anywhere on the home page.
+export function TourButton({ className }: { className?: string }) {
+  return (
+    <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(EVENT))}>
+      Take the tour
+    </button>
+  );
+}
 
 type Step = {
   target?: string; // value of a data-tour attribute; no target means a centered card
@@ -49,7 +60,7 @@ export const STEPS: Step[] = [
   {
     target: "nav-how",
     title: "That is the tour",
-    text: "To see it again, open How and press Take the tour.",
+    text: "To see it again, press Take the tour under the headline, or open How.",
   },
 ];
 
@@ -79,12 +90,20 @@ export function Tour() {
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [settled, setSettled] = useState(false); // the card slides between steps, but never flies in from the corner
   const card = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const targetEl = useRef<HTMLElement | null>(null);
 
-  // First visit or ?tour=1.
+  // First visit, ?tour=1, or the Take the tour button.
   useEffect(() => {
+    const start = () => {
+      opener.current = document.activeElement as HTMLElement | null;
+      setStep(0);
+      setPos(null);
+      setSettled(false);
+      setOpen(true);
+    };
     let seen = false;
     try {
       seen = localStorage.getItem(KEY) !== null;
@@ -92,13 +111,10 @@ export function Tour() {
       /* treat as unseen */
     }
     const forced = new URLSearchParams(window.location.search).get("tour") === "1";
-    if (seen && !forced) return;
-    const t = setTimeout(() => {
-      opener.current = document.activeElement as HTMLElement | null;
-      setStep(0);
-      setOpen(true);
-    }, 800);
-    return () => clearTimeout(t);
+    // No timer: a late dialog is the page's largest paint, and it shifts layout when it lands.
+    if (!seen || forced) start();
+    window.addEventListener(EVENT, start);
+    return () => window.removeEventListener(EVENT, start);
   }, []);
 
   const close = useCallback(() => {
@@ -183,11 +199,12 @@ export function Tour() {
     else setPos({ top: vh - h - GAP, left: Math.max(GAP, (vw - w) / 2) });
   }, [open, rect, step]);
 
-  // Focus the card on every step. The card stays visibility:hidden until it has a position, and a hidden
-  // element cannot take focus, so the first focus waits for the position.
+  // Focus the card on every step. The card stays at opacity 0 until it has a position.
   const placed = pos !== null;
   useEffect(() => {
-    if (open && placed) card.current?.focus({ preventScroll: true });
+    if (!open || !placed) return;
+    card.current?.focus({ preventScroll: true });
+    setSettled(true);
   }, [open, step, placed]);
 
   if (!open || typeof document === "undefined") return null;
@@ -223,10 +240,9 @@ export function Tour() {
       {rect && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed rounded-2xl border border-aqua motion-safe:transition-all motion-safe:duration-200"
+          className="pointer-events-none fixed top-0 left-0 rounded-2xl border border-aqua motion-safe:transition-transform motion-safe:duration-200"
           style={{
-            top: rect.top - PAD,
-            left: rect.left - PAD,
+            transform: `translate(${rect.left - PAD}px, ${rect.top - PAD}px)`,
             width: rect.width + PAD * 2,
             height: rect.height + PAD * 2,
             boxShadow: "0 0 0 9999px rgba(0,0,0,0.65)",
@@ -240,8 +256,8 @@ export function Tour() {
         aria-labelledby="tour-title"
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="fixed w-[min(340px,calc(100vw-24px))] rounded-2xl border border-edge bg-panel p-5 text-chalk shadow-2xl outline-none motion-safe:transition-[top,left] motion-safe:duration-200"
-        style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden" }}
+        className={`fixed w-[min(340px,calc(100vw-24px))] rounded-2xl border border-edge bg-panel p-5 text-chalk shadow-2xl outline-none transition-opacity motion-reduce:transition-none motion-safe:duration-200 ${settled ? "motion-safe:transition-[transform,opacity]" : ""}`}
+        style={{ top: 0, left: 0, transform: `translate(${pos?.left ?? 0}px, ${pos?.top ?? 0}px)`, opacity: pos ? 1 : 0 }}
       >
         <p className="font-mono text-xs text-fog">
           {step + 1} of {STEPS.length}
