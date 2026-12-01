@@ -91,6 +91,13 @@ describe("buildLeaders on a constructed case", () => {
     expect(later[0]).toMatchObject({ lastSwapMinAgo: 1440, spanDays: 1, swapsPerDay: 2 });
   });
 
+  it("reads the same numbers when newer pages come first, as the daemon's refresh adds them", () => {
+    // The daemon puts each fresh page in front of the history, so a trader's swaps can arrive newest first.
+    const later = H2 + 66462;
+    expect(buildLeaders([swapB, swapA, liquidityOnly], later)).toEqual(buildLeaders(txs2, later));
+    expect(buildLeaders([swapB, swapA], later)[0]).toMatchObject({ lastSwapMinAgo: 1440, lastTx: `HASH${H2}` });
+  });
+
   it("gives no row to a sender with only liquidity events and no swaps", () => {
     expect(buildLeaders([liquidityOnly], NOW)).toHaveLength(0);
   });
