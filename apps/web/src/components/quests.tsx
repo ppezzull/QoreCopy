@@ -9,19 +9,24 @@ export function QuestCard({ followed, copied, skipped }: { followed: number; cop
   const [didFollow, setDidFollow] = useState(false); // this visitor pressed Follow in this browser
   useEffect(() => {
     try {
-      setToured(localStorage.getItem("qorecopy:tour:v1") !== null);
+      setToured(localStorage.getItem("qorecopy:tour:v2") !== null);
       setDidFollow(localStorage.getItem("qorecopy:followed") !== null);
     } catch {
       // storage blocked: the tour quest stays open
     }
     const onFollow = () => setDidFollow(true);
+    const onTour = () => setToured(true);
     window.addEventListener("qorecopy:followed", onFollow);
-    return () => window.removeEventListener("qorecopy:followed", onFollow);
+    window.addEventListener("qorecopy:toured", onTour);
+    return () => {
+      window.removeEventListener("qorecopy:followed", onFollow);
+      window.removeEventListener("qorecopy:toured", onTour);
+    };
   }, []);
 
   const quests = [
-    { done: toured, title: "Take the tour", hint: "Seven steps through this page", href: "/?tour=1" },
-    { done: didFollow, title: "Follow a trader", hint: "Pick one from the leaderboard", href: "#following" },
+    { done: toured, title: "Take the tour", hint: "Seven steps through this page", href: "/#tour" },
+    { done: didFollow, title: "Follow a trader", hint: "Pick one from the leaderboard", href: "#traders" },
     { done: skipped > 0, title: "See a rule stop a swap", hint: "Each skipped swap names its rule", href: "/copies" },
     { done: copied > 0, title: "Land your first copy", hint: "Needs a funded mirror account", href: "/copies" },
   ];

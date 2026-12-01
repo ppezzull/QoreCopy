@@ -245,8 +245,9 @@ function Chart({ points, quote, label }: Props) {
         <span className="font-display text-2xl font-bold tabular-nums">
           {fmt(price)} <span className="text-fog text-sm font-medium">{quote} per QOR</span>
         </span>
-        <span className={`text-sm font-semibold tabular-nums ${change >= 0 ? "text-aqua" : "text-rust"}`}>
+        <span className={`text-sm font-semibold tabular-nums ${change >= 0 ? "up" : "down"}`}>
           {change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(2)}%
+          <span className="text-xs font-normal text-fog"> since the first point shown</span>
         </span>
       </figcaption>
       <div className="mt-2">
@@ -280,7 +281,7 @@ function Chart({ points, quote, label }: Props) {
         ) : b ? (
           b.swaps.length === 1 ? (
             <>
-              <span className={b.swaps[0].side === "buy" ? "font-semibold text-aqua" : "font-semibold text-rust"}>{b.swaps[0].side === "buy" ? "Bought" : "Sold"} QOR</span> · block{" "}
+              <span className={b.swaps[0].side === "buy" ? "font-semibold text-aqua" : "font-semibold text-lilac"}>{b.swaps[0].side === "buy" ? "Bought" : "Sold"} QOR</span> · block{" "}
               {n0(b.to)} · tx <span className="font-mono">{short(b.swaps[0].txHash, 8)}</span>
             </>
           ) : (
@@ -393,7 +394,7 @@ function Chart({ points, quote, label }: Props) {
           )}
           {buckets.map((k, i) => {
             const one = k.swaps.length === 1;
-            const fill = one ? (k.swaps[0].side === "buy" ? "var(--color-aqua)" : "var(--color-rust)") : "var(--color-lilac)";
+            const fill = one ? (k.swaps[0].side === "buy" ? "var(--color-aqua)" : "var(--color-brand)") : "var(--color-lilac)";
             const r = (one ? 4.5 : 4.5 + Math.min(4, Math.sqrt(k.swaps.length - 1) * 1.6)) + (i === a ? 2 : 0);
             const seen = !morph && x(i) <= revealW;
             return (
@@ -442,7 +443,7 @@ function Chart({ points, quote, label }: Props) {
           >
             <span className="font-mono tabular-nums">{fmt(buckets[ti].price)}</span>
             {b && (
-              <span className={b.swaps.length > 1 ? "text-lilac" : b.swaps[0].side === "buy" ? "text-aqua" : "text-rust"}>
+              <span className={b.swaps.length > 1 ? "text-lilac" : b.swaps[0].side === "buy" ? "text-aqua" : "text-lilac"}>
                 {" "}
                 {b.swaps.length > 1 ? `${b.swaps.length} swaps` : b.swaps[0].side === "buy" ? "bought" : "sold"}
               </span>
@@ -481,7 +482,7 @@ function Chart({ points, quote, label }: Props) {
       <p className="mt-2 text-xs text-fog">
         {pts.length === points.length ? `${pts.length} swaps` : `${pts.length} of ${points.length} swaps`} by one trader on QoreChain testnet, blocks {n0(pts[0].height)} to{" "}
         {n0(pts[pts.length - 1].height)}. <span className="inline-block size-2 rounded-full bg-aqua align-middle" aria-hidden="true" /> bought QOR,{" "}
-        <span className="inline-block size-2 rounded-full bg-rust align-middle" aria-hidden="true" /> sold QOR
+        <span className="inline-block size-2 rounded-full bg-brand align-middle" aria-hidden="true" /> sold QOR
         {n < pts.length ? (
           <>
             , <span className="inline-block size-2 rounded-full bg-lilac align-middle" aria-hidden="true" /> several swaps in one step

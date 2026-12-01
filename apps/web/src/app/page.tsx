@@ -3,16 +3,17 @@ import { CopiesFeed } from "@/components/copies-feed";
 import { CountUp } from "@/components/count-up";
 import { Down } from "@/components/down";
 import { FollowForm, FollowToggle } from "@/components/follow";
-import { HomeTabs } from "@/components/home-tabs";
 import { LevelBadge, PlayerCard, RarityTag } from "@/components/game";
 import { HeroField } from "@/components/hero-field";
 import { LiveBlock } from "@/components/live";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { QuestCard } from "@/components/quests";
-import { Tour } from "@/components/tour";
+import { Tour, TourButton } from "@/components/tour";
+import { Permission } from "@/components/wallet";
 import { PriceChart } from "@/components/price-chart";
 import { qorSeries } from "@/lib/price";
-import { getJson, apiBase } from "@/lib/api";
+import { browserApi, getJson } from "@/lib/api";
+import { getMe } from "@/lib/session";
 import { fmtMinAgo, fmtNum, fmtBps, short } from "@/lib/format";
 import type { Copy, Follower, Health, Leader, Swap } from "@/lib/types";
 
@@ -20,57 +21,47 @@ export const dynamic = "force-dynamic";
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-const RANK_TONE = ["bg-brand text-white", "bg-chalk text-ink", "bg-fog text-ink"];
-
-// FOMO leaderboard row: rank, face, name, swaps; volume and last swap on the right.
+// Leaderboard row as in a trading app's table: rank, trader, figures, the follow button.
 function TraderRow({ l, rank }: { l: Leader; rank: number }) {
   return (
-    <li className="flex items-center gap-2">
-      <a href={`/leaders/${l.addr}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-2.5 transition-all hover:translate-x-1 hover:bg-raise">
-        <span
-          className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${RANK_TONE[rank - 1] ?? "text-fog"}`}
-        >
-          {rank}
-        </span>
-        <span className="relative shrink-0">
-          <Avatar addr={l.addr} size={36} />
-          <span className="absolute -bottom-1.5 -right-2">
-            <LevelBadge swaps={l.n} small />
+    <tr>
+      <td className="num w-10 text-fog">{rank}</td>
+      <td>
+        <a href={`/leaders/${l.addr}`} className="flex items-center gap-2.5 hover:text-lilac">
+          <span className="relative shrink-0">
+            <Avatar addr={l.addr} size={26} />
+            <span className="absolute -right-2 -bottom-1.5">
+              <LevelBadge swaps={l.n} small />
+            </span>
           </span>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold truncate" title={l.addr}>
+          <span className="data ml-1" title={l.addr}>
             {short(l.addr, 10)}
           </span>
-          {/* The swap count lives in the level badge's tooltip; the row is too narrow for both. */}
           <RarityTag volQOR={l.volQOR} />
+        </a>
+      </td>
+      <td className="num r">{fmtNum(l.n)}</td>
+      <td className="num r">{fmtNum(l.roundtrips)}</td>
+      <td className="num r">{l.swapsPerDay === null ? "-" : fmtNum(Math.round(l.swapsPerDay))}</td>
+      <td className="num r">{compact.format(l.volQOR)}</td>
+      <td className="r text-fog">{fmtMinAgo(l.lastSwapMinAgo)}</td>
+      <td className="r">
+        <span className="inline-flex justify-end">
+          <FollowToggle trader={l.addr} followed={l.followed} />
         </span>
-        <span className="text-right">
-          <span className="block font-semibold whitespace-nowrap">{compact.format(l.volQOR)} QOR</span>
-          <span className="block text-xs text-fog whitespace-nowrap">{fmtMinAgo(l.lastSwapMinAgo)}</span>
-        </span>
-      </a>
-      <FollowToggle trader={l.addr} followed={l.followed} />
-    </li>
-  );
-}
-
-// Hairline between sections, with the two blue squares.
-function Rule() {
-  return (
-    <div aria-hidden="true" className="rule bleed">
-      <span />
-      <span />
-    </div>
+      </td>
+    </tr>
   );
 }
 
 export default async function HomePage() {
-  const [health, leadersRes, copiesRes, followersRes] = await Promise.all([
+  const [health, leadersRes, copiesRes, followersRes, me, config] = await Promise.all([
     getJson<Health>("/health"),
     getJson<{ leaders: Leader[] }>("/leaders"),
     getJson<{ copies: Copy[] }>("/copies"),
     getJson<{ followers: Follower[] }>("/followers"),
+    getMe(),
+    getJson<{ signIn: boolean; limit: number }>("/auth/config"),
   ]);
 
   const leaders = leadersRes?.leaders ?? [];
@@ -80,7 +71,11 @@ export default async function HomePage() {
   for (const f of followers) traders[f.id] = f.trader;
 
   const byVolume = [...leaders].sort((a, b) => b.volQOR - a.volQOR);
-  const followed = byVolume.filter((l) => l.followed);
+  // Signed in: the traders this wallet follows, also one the index has not seen swap yet.
+  // Signed out: the pairs the daemon's own mirror accounts run.
+  const unseen = (addr: string): Leader =>
+    ({ addr, n: 0, volQOR: 0, inQOR: 0, roundtrips: 0, liq: 0, createdPools: 0, pools: {}, pairs: {}, lastSwapMinAgo: null, spanDays: null, swapsPerDay: null, lastTx: null, followed: true, copiers: 1 });
+  const followed = me ? me.follows.map((f) => leaders.find((l) => l.addr === f.trader) ?? unseen(f.trader)) : byVolume.filter((l) => l.followed);
 
   // The QOR line for the hero: the followed trader whose swaps give the most price points.
   const swapLists = await Promise.all(
@@ -115,146 +110,175 @@ export default async function HomePage() {
   if (health === null && leadersRes === null) return <Down what="Live status" />;
 
   return (
-    <>
+    <div className="space-y-4">
       <Tour />
 
-      {/* Hero, as wide as the window and running under the floating nav: the live dash field, one line, two buttons. */}
-      <section className="bleed relative isolate -mt-24 flex min-h-[min(760px,92vh)] flex-col items-center justify-end overflow-hidden px-4 pt-40 pb-16 text-center">
-        <HeroField api={apiBase()} />
-        <p className="label relative z-10 flex items-center gap-2">
-          <span className="pulse text-brand" aria-hidden="true" /> QoreChain testnet
-        </p>
-        <h1 className="font-display relative z-10 mt-4 text-5xl leading-[0.95] text-balance text-white sm:text-6xl md:text-[84px]">They trade. You copy.</h1>
-        <p className="relative z-10 mt-4 max-w-xl text-base text-white md:text-lg">
-          Copy trading on QoreChain&apos;s native pools, inside fixed limits. Each copy is designed to write its receipt in the same transaction.
-        </p>
-        <div className="relative z-10 mt-6 flex flex-wrap justify-center gap-2">
-          <a href="#following" className="btn btn-blue">
+      {/* Header: what this is in one line and the three ways in, beside the live dash sphere (one ripple per
+          new block), whole in a box of its own. */}
+      <section className="rise glass flex flex-wrap items-center gap-x-8 gap-y-6 p-5 md:p-8">
+        <div className="min-w-0 flex-1 basis-[22rem]">
+          <p className="label flex items-center gap-2">
+            <span className="pulse text-brand" aria-hidden="true" /> QoreChain testnet
+          </p>
+          <h1 className="font-display mt-1 text-4xl leading-tight text-white md:text-5xl">They trade. You copy.</h1>
+          <p className="mt-3 max-w-xl text-sm text-fog md:text-base">
+            Copy trading on QoreChain&apos;s native pools, inside fixed limits. Each copy is designed to write its receipt in the same transaction.
+          </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <a href="#traders" className="btn btn-blue">
             Follow a trader
           </a>
-          <a href="/how" className="btn btn-white">
+          <a href="/how" className="btn btn-ghost">
             How it works
           </a>
+          <TourButton className="btn btn-ghost" />
+        </div>
+        </div>
+        <div className="relative mx-auto size-[min(320px,calc(100vw-72px))] shrink-0 md:size-[340px]">
+          <HeroField api={browserApi()} whole />
         </div>
       </section>
 
-      <Rule />
-
-      {/* Live: the chain on the blue panel, the price line on the dotted one. */}
-      <section aria-label="Live from the chain" className="grid border border-edge lg:grid-cols-2">
-        <div className="card-violet plus flex min-h-[380px] flex-col items-center justify-between gap-8 p-8 text-center md:p-10">
-          <p className="text-sm">Live from the chain</p>
-          <div data-tour="live">
-            <LiveBlock api={apiBase()} initial={health} />
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <span className="rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-black">
-              <CountUp value={copied} /> copied
-            </span>
-            <span className="rounded-md border border-white px-3 py-1.5 text-sm font-semibold text-white">
-              <CountUp value={skipped} /> skipped
-            </span>
-            <span className="rounded-md border border-white px-3 py-1.5 text-sm font-semibold text-white">
-              lag {avgLag === null ? "not measured yet" : fmtBps(avgLag)}
-            </span>
-          </div>
+      <section aria-label="The network at a glance" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <div data-tour="live" className="glass stat col-span-2 md:col-span-1">
+          <LiveBlock api={browserApi()} initial={health} />
         </div>
-        <div className="dotgrid flex items-center p-5 md:p-10">
-          {series ? (
-            <div data-tour="chart" className="w-full border border-edge bg-ink p-4">
-              <PriceChart points={series.points} quote={series.quote} label={`QOR in pool ${series.pool}, from a followed trader's swaps`} />
-            </div>
-          ) : (
-            <p className="mx-auto max-w-xs bg-ink p-4 text-center text-sm text-fog">No followed trader has swapped QOR yet, so there is no price line to draw.</p>
-          )}
-        </div>
-      </section>
-
-      <section aria-label="The network at a glance" className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="traders indexed" value={leaders.length} />
-        <StatTile label="swaps indexed" value={totalSwaps} />
+        <StatTile label="Traders indexed" value={leaders.length} />
+        <StatTile label="Swaps indexed" value={totalSwaps} />
         <StatTile label="QOR volume" value={totalVol / 1e6} decimals={1} suffix="M" />
-        <StatTile label="pools traded" value={poolRows.length} />
+        <StatTile label="Copied" value={copied} />
+        <div className="glass stat col-span-2 md:col-span-1">
+          <p className="label">Skipped · lag</p>
+          <p className="stat-value">
+            <CountUp value={skipped} />
+            <span className="text-base text-fog"> · {avgLag === null ? "-" : fmtBps(avgLag)}</span>
+          </p>
+        </div>
       </section>
 
-      <Rule />
-
-      <section aria-labelledby="following">
-        <div className="mb-5 flex flex-wrap items-end gap-3">
-          <h2 id="following" className="font-display text-4xl leading-none md:text-5xl">
-            Following
-          </h2>
-          <span className="data text-fog">{followed.length}</span>
-          <span className="ml-auto">
-            <FollowForm />
-          </span>
+      {/* Every indexed trader, by volume, as a dense table. */}
+      <section id="traders" aria-labelledby="traders-h" className="glass scroll-mt-20">
+        <div className="phead">
+          <h2 id="traders-h">Traders</h2>
+          <span className="text-xs text-fog">by QOR volume, top {Math.min(15, byVolume.length)} of {leaders.length}</span>
         </div>
-        {followed.length === 0 ? (
-          <p className="text-sm text-fog">No trader is followed yet.</p>
+        {byVolume.length === 0 ? (
+          <p className="py-10 text-center text-sm text-fog">No trader indexed yet.</p>
         ) : (
-          <div className="stagger grid gap-3 grid-cols-[repeat(auto-fit,minmax(230px,1fr))]">
-            {followed.map((l, i) => (
-              <PlayerCard key={l.addr} l={l} swaps={swapLists[i]?.swaps ?? []} api={apiBase()} />
-            ))}
+          <div data-tour="traders" className="relative overflow-x-auto">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Trader</th>
+                  <th scope="col" className="r">
+                    Swaps
+                  </th>
+                  <th scope="col" className="r">
+                    Round trips
+                  </th>
+                  <th scope="col" className="r">
+                    Per day
+                  </th>
+                  <th scope="col" className="r">
+                    Volume, QOR
+                  </th>
+                  <th scope="col" className="r">
+                    Last swap
+                  </th>
+                  <th scope="col" className="r">
+                    <span className="sr-only">Follow</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {byVolume.slice(0, 15).map((l, i) => (
+                  <TraderRow key={l.addr} l={l} rank={i + 1} />
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
 
-      <Rule />
-
-      <div className="grid items-start gap-3 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <div className="space-y-3">
-          <QuestCard followed={followed.length} copied={copied} skipped={skipped} />
-          <section aria-label="Discover" className="glass pb-2">
-            <HomeTabs
-              tabs={[
-                {
-                  id: "feed",
-                  label: "Feed",
-                  content: (
-                    <div data-tour="feed">
-                      <CopiesFeed initial={copies} traders={traders} api={apiBase()} limit={12} />
-                    </div>
-                  ),
-                },
-                {
-                  id: "traders",
-                  label: "Traders",
-                  content: (
-                    <ol data-tour="traders">
-                      {byVolume.slice(0, 15).map((l, i) => (
-                        <TraderRow key={l.addr} l={l} rank={i + 1} />
-                      ))}
-                    </ol>
-                  ),
-                },
-              ]}
-            />
-          </section>
-        </div>
-        <div className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-2">
-            <Panel title="Pool activity" note={`Swaps per pool across the ${leaders.length} indexed traders.`}>
-              <Bars rows={poolRows} />
-            </Panel>
-            <Panel
-              title="Rules at work"
-              note={copies.length ? `What stopped a copy, out of ${copies.length} followed swaps seen.` : "No followed swap seen yet."}
-            >
-              <Bars rows={ruleRows(copies)} />
-            </Panel>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <section aria-label="Price" className="glass min-w-0">
+          <div className="phead">
+            <h2>Price</h2>
+            {series && <span className="ml-auto text-xs text-fog">pool {series.pool}, from a followed trader</span>}
           </div>
-          <section className="card-orange plus flex flex-wrap items-center justify-between gap-4 p-8">
+          <div data-tour="chart" className="p-4">
+            {series ? (
+              <PriceChart points={series.points} quote={series.quote} label={`QOR in pool ${series.pool}, from a followed trader's swaps`} />
+            ) : (
+              <p className="py-12 text-center text-sm text-fog">No followed trader has swapped QOR yet, so there is no price line to draw.</p>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="following" className="glass">
+          <div className="phead">
+            <h2 id="following">Following</h2>
+            <span className="data text-xs text-fog">
+              {followed.length}
+              {me ? ` / ${me.limit}` : ""}
+            </span>
+          </div>
+          <div className="space-y-3 p-4">
+            {me && <FollowForm />}
+            {me ? (
+              <Permission me={me} />
+            ) : (
+              config?.signIn && (
+                <p className="text-xs text-fog">
+                  These pairs run on the daemon&apos;s own accounts. Connect QoreX to choose your own traders, up to {config.limit} at a time, copied from your wallet.
+                </p>
+              )
+            )}
+            {followed.length === 0 ? (
+              <p className="py-6 text-center text-sm text-fog">{me ? "You follow no trader yet. Pick one from the table below, or paste an address." : "No trader is followed yet."}</p>
+            ) : (
+              <div className="grid gap-3">
+                {followed.map((l, i) => (
+                  <PlayerCard key={l.addr} l={l} swaps={swapLists[i]?.swaps ?? []} api={browserApi()} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <section aria-label="Copy feed" className="glass">
+          <div className="phead">
+            <h2>Copy feed</h2>
+            <a href="/copies" className="ml-auto text-xs text-fog hover:text-chalk">
+              All copies
+            </a>
+          </div>
+          <div data-tour="feed" className="px-2 pb-2">
+            <CopiesFeed initial={copies} traders={traders} api={browserApi()} limit={8} />
+          </div>
+        </section>
+        <Panel title="Pool activity" note={`Swaps per pool across the ${leaders.length} indexed traders.`}>
+          <Bars rows={poolRows} />
+        </Panel>
+        <div className="space-y-4">
+          <Panel title="Rules at work" note={copies.length ? `What stopped a copy, out of ${copies.length} followed swaps seen.` : "No followed swap seen yet."}>
+            <Bars rows={ruleRows(copies)} />
+          </Panel>
+          <QuestCard followed={followed.length} copied={copied} skipped={skipped} />
+          <section className="glass flex items-center justify-between gap-4 p-4">
             <div>
-              <p className="font-display text-3xl leading-none">Five attacks, one brain</p>
-              <p className="mt-2 text-sm">Five attack scenarios against the copy pipeline. Each result shows up once it has run on testnet.</p>
+              <p className="text-sm font-medium">Attack lab</p>
+              <p className="mt-0.5 text-xs text-fog">Five attack scenarios against the copy pipeline, with results once run on testnet.</p>
             </div>
-            <a href="/lab" className="btn btn-white shrink-0">
-              Open the lab
+            <a href="/lab" className="btn btn-ghost shrink-0">
+              Open
             </a>
           </section>
         </div>
       </div>
-    </>
+    </div>
   );
 }

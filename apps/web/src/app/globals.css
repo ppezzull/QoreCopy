@@ -37,8 +37,8 @@
   --radius-3xl: 4px;
 }
 
-/* Fonts (SIL OFL 1.1, self-hosted by next/font): Inter Tight for headlines, Inter for text, JetBrains Mono
-   for numbers, hashes and small labels. */
+/* Fonts (SIL OFL 1.1, self-hosted by next/font): Geist for headlines and text, Geist Mono for numbers,
+   hashes and small labels. */
 @theme inline {
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-display: var(--font-heading), system-ui, sans-serif;
@@ -128,6 +128,68 @@ body {
 .rule span:last-child {
   left: 75%;
 }
+/* How page arrows: a hairline with a blue square running down it. */
+.flow {
+  position: relative;
+  width: 1px;
+  height: 22px;
+  background: var(--color-edge);
+}
+.flow::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  background: var(--color-brand);
+  animation: flow 1.6s linear infinite;
+}
+@keyframes flow {
+  from { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translateY(17px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow::after { animation: none; top: 8px; }
+}
+
+/* Isometric page-head pieces (components/iso.tsx). */
+.iso-drop {
+  animation: iso-drop 4s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+}
+.iso-late {
+  animation-delay: 0.9s;
+}
+@keyframes iso-drop {
+  0% { transform: translateY(-64px); opacity: 0; }
+  12% { opacity: 1; }
+  30%, 78% { transform: translateY(0); opacity: 1; }
+  92%, 100% { transform: translateY(0); opacity: 0; }
+}
+.iso-snap {
+  animation: iso-snap 4.5s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+}
+@keyframes iso-snap {
+  0% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+  15% { opacity: 1; }
+  35%, 80% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+.iso-bounce {
+  animation: iso-bounce 3.6s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+@keyframes iso-bounce {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: 1; }
+  40% { transform: translate(45px, 26px); }
+  62% { transform: translate(8px, 5px); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iso-drop, .iso-snap, .iso-bounce { animation: none; }
+}
+
 /* A "+" in each corner of a panel. */
 .plus {
   background-image:
@@ -420,12 +482,6 @@ body {
   color: #fff;
 }
 
-/* One motion switch: the hero's pause button sets html[data-motion="off"], and every CSS loop stops with it. */
-html[data-motion="off"] .pulse,
-html[data-motion="off"] .blink,
-html[data-motion="off"] .marquee {
-  animation-play-state: paused;
-}
 .badge {
   border-radius: 3px;
 }
@@ -434,4 +490,267 @@ html[data-motion="off"] .marquee {
 }
 .lv-badge.lv-sm {
   font-size: 11px;
+}
+
+/* ======================================================================================================
+   Terminal layer (manuel/modern-ui, 1 Dec 2026). Reference: Hyperliquid's Vaults and vault pages, a pro
+   trading app. Near-black surfaces in two steps, 1px hairlines, 8-10px corners, dense 13px tables with
+   tabular mono numbers, grey labels, one blue accent, green and red only for gains and losses (always
+   with a sign or a word, never colour alone). It sits last so it overrides the layer above.
+   ====================================================================================================== */
+:root {
+  --color-ink: #0a0c10;
+  --color-panel: #0f1217;
+  --color-raise: #161a21;
+  --color-edge: #1f242d;
+  --color-fog: #8a93a2;
+  --color-chalk: #e9edf2;
+  --color-lilac: #7fb0ff;
+  --color-up: #2ebd85;
+  --color-down: #f6465d;
+  --color-mint: #2ebd85;
+  --color-rust: #f0a35b;
+  --color-blood: #f6465d;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 10px;
+  --radius-3xl: 10px;
+}
+body {
+  background: var(--color-ink);
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  body {
+    font-size: 15px;
+  }
+}
+.font-display {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-fog);
+}
+.label::first-letter {
+  text-transform: uppercase;
+}
+.data,
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.up {
+  color: var(--color-up);
+}
+.down {
+  color: var(--color-down);
+}
+
+/* Surfaces: one panel step over the page, a hairline, no shadow. */
+.panel,
+.glass {
+  background: var(--color-panel);
+  border: 1px solid var(--color-edge);
+  border-radius: 10px;
+}
+.lift:hover {
+  border-color: #2b323d;
+}
+.card-violet,
+.card-orange,
+.glow-blue {
+  background: var(--color-brand);
+  color: #fff;
+}
+.qgrad-text {
+  color: var(--color-lilac);
+}
+
+/* Top bar and status. */
+.announce {
+  background: transparent;
+  color: var(--color-fog);
+  border-bottom: 1px solid var(--color-edge);
+  font-weight: 400;
+  padding: 5px 12px;
+}
+.announce a {
+  color: var(--color-chalk);
+}
+.topbar {
+  background: color-mix(in srgb, var(--color-ink) 88%, transparent);
+  border-bottom: 1px solid var(--color-edge);
+  backdrop-filter: blur(10px);
+}
+.navlink {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--color-fog);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.navlink:hover {
+  color: var(--color-chalk);
+  background: var(--color-raise);
+}
+.navlink[aria-current="page"] {
+  color: var(--color-chalk);
+  background: var(--color-raise);
+  box-shadow: inset 0 -2px 0 var(--color-brand);
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--color-edge);
+  border-radius: 6px;
+  background: var(--color-panel);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Buttons: 36px, 8px corners, colour change on hover instead of fading. */
+.btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn:hover {
+  opacity: 1;
+}
+.btn-blue:hover {
+  background: #3a82f6;
+}
+.btn-ghost {
+  border: 1px solid var(--color-edge);
+  color: var(--color-chalk);
+}
+.btn-ghost:hover {
+  background: var(--color-raise);
+  border-color: #2b323d;
+}
+.badge {
+  border-radius: 4px;
+}
+
+/* Panel header: title left, controls right, a hairline under it. */
+.phead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-edge);
+}
+.phead h2,
+.phead h3 {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+/* Stat card: grey label on top, the figure under it. */
+.stat {
+  padding: 12px 14px;
+}
+.stat-value {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+/* Dense data table. */
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tbl th {
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--color-fog);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-edge);
+}
+.tbl td {
+  padding: 8px 12px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.04);
+  white-space: nowrap;
+}
+.tbl tbody tr {
+  transition: background-color 0.12s ease;
+}
+.tbl tbody tr:hover {
+  background: rgb(255 255 255 / 0.025);
+}
+.tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+.tbl .r {
+  text-align: right;
+}
+
+/* Section dividers: a plain hairline here, the blue squares belong to the old marketing pages. */
+.rule {
+  margin-top: 32px;
+  margin-bottom: 32px;
+}
+.rule span {
+  display: none;
+}
+.dotgrid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1.6px);
+}
+/* Player card (game layer) in the terminal surfaces: the rarity is a thin top line. */
+.player-card {
+  border-radius: 10px;
+  border-top-width: 2px;
+  background: var(--color-panel);
+}
+/* Game tags at a readable size in the terminal tables. */
+.rarity-tag {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.lv-badge.lv-sm {
+  font-size: 11px;
+  min-width: 20px;
+}
+
+/* Arriving at the traders table from "Follow a trader": a short blue ring says where to look. */
+@media (prefers-reduced-motion: no-preference) {
+  #traders:target {
+    animation: target-ring 1.8s ease-out;
+  }
+}
+#traders:target {
+  border-color: var(--color-brand);
+}
+@keyframes target-ring {
+  from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand) 45%, transparent); }
+  to { box-shadow: 0 0 0 0 transparent; }
 }

@@ -1,3 +1,5 @@
+import { IsoShield } from "@/components/iso";
+import { PageHero } from "@/components/page-hero";
 import { TxLink } from "@/components/tx";
 import { getJson } from "@/lib/api";
 import { fmtAgo } from "@/lib/format";
@@ -19,20 +21,16 @@ export default async function LabPage() {
   const asExpected = runs.filter((r) => r?.run?.outcome === "as-expected").length;
 
   return (
-    <div className="space-y-6">
-      <header className="rise">
-        <p className="label">five attacks, one brain</p>
-        <h1 className="font-display mt-2 text-4xl font-bold">
-          Attack <span className="qgrad-text">lab</span>
-        </h1>
-        <p className="text-fog text-sm mt-1 max-w-prose">
+    <div className="space-y-5">
+      <PageHero label="five attacks, one brain" title="Attack lab" art={<IsoShield />}>
+        <p>
           Five attacks against the copy pipeline, each launched on the real testnet with its outcome read
           back from the chain.
         </p>
-      </header>
+      </PageHero>
 
       {!anyLoaded && (
-        <div className="panel p-6">
+        <div className="panel p-6 text-center">
           <p className="font-display text-lg text-rust">Daemon not connected</p>
           <p className="text-fog mt-1 max-w-prose">
             Attack results could not be read. Start the daemon and reload this page.
@@ -41,78 +39,79 @@ export default async function LabPage() {
       )}
 
       {anyLoaded && (
-        <ol className="stagger grid gap-4 list-none p-0 lg:grid-cols-2">
-          <li className="card-violet aurora flex flex-col justify-between rounded-3xl p-5">
-            <div>
-              <p className="label !text-aqua">scoreboard</p>
-              <p className="font-display mt-2 text-5xl font-bold text-white">
-                {ran} <span className="text-2xl font-medium text-white/70">of {ATTACKS.length} run</span>
-              </p>
-              <p className="mt-1 text-sm text-white/80">
-                {ran === 0
-                  ? "No attack has been launched yet. Each card fills in with the real outcome and its transactions once it runs."
-                  : `${asExpected} ended as expected.`}
+        <>
+          <section aria-label="Scoreboard" className="grid grid-cols-3 gap-3">
+            <div className="glass stat">
+              <p className="label">Attacks run</p>
+              <p className="stat-value">
+                {ran}
+                <span className="text-base text-fog"> / {ATTACKS.length}</span>
               </p>
             </div>
-            <div className="mt-4 flex gap-1.5" aria-hidden="true">
-              {runs.map((r, i) => (
-                <span key={i} className={`h-2 flex-1 rounded-full ${r?.run ? (r.run.outcome === "as-expected" ? "bg-aqua" : "bg-rust") : "bg-white/20"}`} />
-              ))}
+            <div className="glass stat">
+              <p className="label">As expected</p>
+              <p className="stat-value">{asExpected}</p>
             </div>
-          </li>
-          {ATTACKS.map((attack, i) => {
-            const run = runs[i]?.run ?? null;
-            const outcome = run ? OUTCOME[run.outcome] : null;
-            return (
-              <li key={attack.id} className="glass lift rounded-3xl p-5">
-                <div className="flex items-baseline gap-3 flex-wrap">
-                  <span className="qgrad-text font-display text-3xl font-bold" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  <h2 className="font-display text-xl font-bold">{attack.title}</h2>
-                  <span className={`ml-auto badge ${outcome ? outcome.tone : "text-fog"}`}>
-                    {run ? outcome?.label ?? run.outcome : "not run yet"}
-                  </span>
-                </div>
-                <dl className="mt-3 grid gap-x-8 gap-y-1 text-sm md:grid-cols-[10rem_1fr]">
-                  <dt className="text-fog">The attack</dt>
-                  <dd>{attack.what}</dd>
-                  <dt className="text-fog">Expected</dt>
-                  <dd>{attack.expected}</dd>
-                  <dt className="text-fog">Who stops it</dt>
-                  <dd>{attack.stoppedBy}</dd>
-                  <dt className="text-fog">Real outcome</dt>
-                  <dd>
-                    {run ? (
+            <div className="glass stat">
+              <p className="label">Unexpected</p>
+              <p className={`stat-value ${ran - asExpected > 0 ? "text-blood" : ""}`}>{runs.filter((r) => r?.run?.outcome === "unexpected").length}</p>
+            </div>
+          </section>
+          {ran === 0 && <p className="text-xs text-fog">No attack has been launched yet. Each card fills in with the real outcome and its transactions once it runs.</p>}
+
+          <ol className="stagger grid list-none gap-4 p-0 lg:grid-cols-2">
+            {ATTACKS.map((attack, i) => {
+              const run = runs[i]?.run ?? null;
+              const outcome = run ? OUTCOME[run.outcome] : null;
+              return (
+                <li key={attack.id} className="glass lift">
+                  <div className="phead">
+                    <span className="data text-xs text-fog" aria-hidden="true">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <h2>{attack.title}</h2>
+                    <span className={`ml-auto badge ${outcome ? outcome.tone : "text-fog"}`}>{run ? outcome?.label ?? run.outcome : "not run yet"}</span>
+                  </div>
+                  <dl className="grid gap-x-6 gap-y-2 p-4 text-sm md:grid-cols-[8.5rem_1fr]">
+                    <dt className="text-xs text-fog md:text-sm">The attack</dt>
+                    <dd>{attack.what}</dd>
+                    <dt className="text-xs text-fog md:text-sm">Expected</dt>
+                    <dd>{attack.expected}</dd>
+                    <dt className="text-xs text-fog md:text-sm">Who stops it</dt>
+                    <dd>{attack.stoppedBy}</dd>
+                    <dt className="text-xs text-fog md:text-sm">Real outcome</dt>
+                    <dd>
+                      {run ? (
+                        <>
+                          <span className={outcome?.tone}>{run.outcome.replace("-", " ")}</span>
+                          {run.evidence ? <span className="text-fog">. {run.evidence}</span> : null}
+                        </>
+                      ) : (
+                        <span className="text-fog">not measured yet, no chain data to show</span>
+                      )}
+                    </dd>
+                    {run && run.txHashes.length > 0 && (
                       <>
-                        <span className={outcome?.tone}>{run.outcome.replace("-", " ")}</span>
-                        {run.evidence ? <span className="text-fog">. {run.evidence}</span> : null}
+                        <dt className="text-xs text-fog md:text-sm">On chain</dt>
+                        <dd className="flex flex-wrap gap-x-4 gap-y-1">
+                          {run.txHashes.map((h) => (
+                            <TxLink key={h} hash={h} />
+                          ))}
+                        </dd>
                       </>
-                    ) : (
-                      <span className="text-fog">not measured yet, no chain data to show</span>
                     )}
-                  </dd>
-                  {run && run.txHashes.length > 0 && (
-                    <>
-                      <dt className="text-fog">On chain</dt>
-                      <dd className="flex flex-wrap gap-x-4 gap-y-1">
-                        {run.txHashes.map((h) => (
-                          <TxLink key={h} hash={h} />
-                        ))}
-                      </dd>
-                    </>
-                  )}
-                  {run?.at && (
-                    <>
-                      <dt className="text-fog">Recorded</dt>
-                      <dd className="data text-fog">{fmtAgo(run.at)}</dd>
-                    </>
-                  )}
-                </dl>
-              </li>
-            );
-          })}
-        </ol>
+                    {run?.at && (
+                      <>
+                        <dt className="text-xs text-fog md:text-sm">Recorded</dt>
+                        <dd className="data text-fog">{fmtAgo(run.at)}</dd>
+                      </>
+                    )}
+                  </dl>
+                </li>
+              );
+            })}
+          </ol>
+        </>
       )}
     </div>
   );

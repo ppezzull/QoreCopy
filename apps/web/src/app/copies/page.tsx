@@ -1,8 +1,12 @@
 import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { Down } from "@/components/down";
+import { IsoCopy } from "@/components/iso";
+import { PageHero } from "@/components/page-hero";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
-import { apiBase, getJson } from "@/lib/api";
+import { browserApi, getJson } from "@/lib/api";
+import { getMe } from "@/lib/session";
+import "@/app/scroll.css";
 import { fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower } from "@/lib/types";
 
@@ -14,7 +18,9 @@ export default async function CopiesPage() {
     getJson<{ followers: Follower[] }>("/followers"),
   ]);
 
-  const followers = followersRes?.followers ?? [];
+  // Signed in: this wallet's budgets. Signed out: the daemon's own mirror pairs.
+  const me = await getMe();
+  const followers = me ? me.follows : (followersRes?.followers ?? []).filter((f) => f.mirror !== null);
   const copies = copiesRes?.copies ?? [];
   const traders: Record<string, string> = {};
   for (const f of followers) traders[f.id] = f.trader;
@@ -22,36 +28,41 @@ export default async function CopiesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="rise">
-        <p className="label">every swap, every decision</p>
-        <h1 className="font-display mt-2 text-4xl font-bold">
-          Copy <span className="qgrad-text">feed</span>
-        </h1>
-        <p className="text-fog text-sm mt-1 max-w-prose">
+      <div aria-hidden="true" className="sv-progress" />
+      <PageHero label="every swap, every decision" title="Copy feed" art={<IsoCopy />}>
+        <p>
           Every attempted copy, newest first. A copied row carries our transaction hash and the receipt
           written in that same transaction. A skipped row says which rule stopped it.
         </p>
-      </header>
+      </PageHero>
       {copiesRes === null ? (
         <Down what="The copy feed" />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="rise glass rounded-3xl px-3 py-3">
-            <CopiesFeed initial={copies} traders={traders} api={apiBase()} />
-          </div>
-
-          <aside aria-label="Summary" className="stagger space-y-5 lg:sticky lg:top-20">
-            <div className="grid grid-cols-3 gap-3">
-              <StatTile label="copied" value={count("copied")} tone="text-aqua" />
-              <StatTile label="skipped" value={count("skipped")} tone="text-rust" />
-              <StatTile label="failed" value={count("failed")} tone={count("failed") ? "text-blood" : "text-chalk"} />
+        <div className="space-y-4">
+          <section aria-label="Totals" className="sv-card grid grid-cols-2 gap-3 md:grid-cols-4">
+            <StatTile label="Followed swaps seen" value={copies.length} />
+            <StatTile label="Copied" value={count("copied")} />
+            <StatTile label="Skipped" value={count("skipped")} tone={count("skipped") ? "text-rust" : "text-chalk"} />
+            <StatTile label="Failed" value={count("failed")} tone={count("failed") ? "text-blood" : "text-chalk"} />
+          </section>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <section className="rise glass min-w-0">
+            <div className="phead">
+              <h2>Copy feed</h2>
+              <span className="text-xs text-fog">newest first</span>
             </div>
+            <div className="px-2 pb-2">
+              <CopiesFeed initial={copies} traders={traders} api={browserApi()} />
+            </div>
+          </section>
+
+          <aside aria-label="Summary" className="space-y-4 lg:sticky lg:top-20">
 
             <Panel title="Rules at work" note={`What stopped a copy, out of ${copies.length} followed swaps seen.`}>
               <Bars rows={ruleRows(copies)} />
             </Panel>
 
-            <Panel title="Budgets today" note="The daily cap is per account, shared by every trader it follows.">
+            <Panel title={me ? "Your budgets today" : "Budgets today"} note="The daily cap is per account, shared by every trader it follows.">
               <ul className="space-y-4">
                 {followers.map((f) => {
                   const budget = Number(f.budgetDailyUqor);
@@ -68,8 +79,8 @@ export default async function CopiesPage() {
                         </span>
                         <span className="data text-sm font-semibold">{pct}%</span>
                       </a>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-raise" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Daily budget used for ${short(f.trader, 10)}`}>
-                        <div className="barfill h-full rounded-full bg-aqua" style={{ width: `${pct}%` }} />
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raise" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Daily budget used for ${short(f.trader, 10)}`}>
+                        <div className="sv-fill h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
                       </div>
                     </li>
                   );
@@ -77,6 +88,7 @@ export default async function CopiesPage() {
               </ul>
             </Panel>
           </aside>
+        </div>
         </div>
       )}
     </div>
