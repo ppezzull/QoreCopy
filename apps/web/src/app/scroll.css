@@ -1,0 +1,110 @@
+/* Scroll-driven motion for the app pages (trader profile, copies, how), after the reference's scroll story:
+   cards rise in, rows slide in like its divider cubes, the How rail fills step by step, the architecture
+   lights up as it passes the middle of the screen. Pure CSS scroll timelines: no JS, transform and opacity
+   only, so it runs on the compositor. Browsers without scroll timelines and reduced motion get the plain page. */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* A thin blue bar along the top edge: how far down the page you are. Hidden on a page too short to scroll. */
+    .sv-progress {
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 30;
+      height: 2px;
+      background: var(--color-brand);
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+      animation: sv-grow-x-full linear both;
+      animation-timeline: scroll(root);
+    }
+
+    /* A card rises and settles as it enters. */
+    .sv-card {
+      animation: sv-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+
+    /* A row slides in from the left; --i (set below) staggers neighbours. */
+    .sv-row,
+    .sv-rail > li {
+      animation: sv-slide linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 6%) entry calc(80% + var(--i, 0) * 6%);
+    }
+    .sv-rows > :nth-child(3n + 2) { --i: 1; }
+    .sv-rows > :nth-child(3n) { --i: 2; }
+
+    /* A bar fills as it comes into view, and is full once it is all on screen. Its width is the value. */
+    .sv-fill {
+      transform-origin: 0 50%;
+      animation: sv-grow-x linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+
+    /* Trader banner: the pattern drifts down and the lattice swells and fades as the header scrolls away. */
+    .sv-drift {
+      animation: sv-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 320px;
+    }
+    .sv-swell {
+      animation: sv-swell linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 320px;
+    }
+
+    /* How page: the rail beside the six steps fills as you read down them. */
+    .sv-rail {
+      view-timeline: --rail block;
+    }
+    .sv-rail::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 2px;
+      background: var(--color-brand);
+      transform-origin: 50% 0;
+      animation: sv-grow-y linear both;
+      animation-timeline: --rail;
+      animation-range: cover 15% cover 75%;
+    }
+
+    /* Architecture: each box lights up as it comes fully into view, top to bottom. Phones and tablets
+       only: on wide screens the panel is sticky, and a stuck box would keep its half-lit state. */
+    @media (max-width: 1023px) {
+      .sv-lit {
+        animation: sv-lit linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 100%;
+      }
+    }
+  }
+}
+
+@keyframes sv-grow-x {
+  from { transform: scaleX(0); }
+}
+@keyframes sv-grow-x-full {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes sv-grow-y {
+  from { transform: scaleY(0); }
+}
+@keyframes sv-rise {
+  from { opacity: 0; transform: translateY(56px) scale(0.97); }
+}
+@keyframes sv-slide {
+  from { opacity: 0; transform: translateX(-28px); }
+}
+@keyframes sv-drift {
+  to { transform: translateY(48px); }
+}
+@keyframes sv-swell {
+  to { opacity: 0; transform: scale(1.3); }
+}
+@keyframes sv-lit {
+  from { opacity: 0.25; transform: scale(0.96); }
+}

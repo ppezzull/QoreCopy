@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 // A turning quantum lattice in raw WebGL: points on a sphere, links between neighbours, an orbit ring.
 // Each time `pulse` changes (a new block), a ripple runs across the sphere.
 // It leans toward the pointer. No library. Reduced motion draws one still frame. Without WebGL
-// the canvas stays empty.
+// the canvas stays empty. Off screen it stops drawing, so a scrolled-away orb costs nothing.
 
 const VERT = `
 attribute vec3 a_pos;
@@ -135,7 +135,7 @@ export function QuantumOrb({ pulse, className = "" }: { pulse: number | null; cl
     let raf = 0;
     const start = performance.now();
     const frame = (now: number) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
       if (el.width !== w || el.height !== h) {
         el.width = w;
@@ -159,10 +159,18 @@ export function QuantumOrb({ pulse, className = "" }: { pulse: number | null; cl
       bind(pBuf);
       gl.uniform1f(uLines, 0);
       gl.drawArrays(gl.POINTS, 0, points.length / 4);
-      if (!still) raf = requestAnimationFrame(frame);
+      raf = !still && visible ? requestAnimationFrame(frame) : 0;
     };
+    // Draw only while some of it is on screen; the first frame always runs.
+    let visible = true;
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (visible && !raf && !still) raf = requestAnimationFrame(frame);
+    });
+    io.observe(el);
     raf = requestAnimationFrame(frame);
     return () => {
+      io.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("resize", redraw);

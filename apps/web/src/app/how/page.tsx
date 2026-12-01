@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RULES } from "@/lib/rules";
+import "@/app/scroll.css";
 
 export const metadata = {
   title: "How QoreCopy works",
@@ -7,7 +8,7 @@ export const metadata = {
 
 function Box({ tone = "", children }: { tone?: string; children: React.ReactNode }) {
   return (
-    <div className={`glass lift rounded-xl px-3 py-2 text-sm ${tone}`}>{children}</div>
+    <div className={`sv-lit glass lift rounded-xl px-3 py-2 text-sm ${tone}`}>{children}</div>
   );
 }
 
@@ -23,6 +24,7 @@ function Arrow({ label }: { label?: string }) {
 export default function HowPage() {
   return (
     <div className="space-y-12">
+      <div aria-hidden="true" className="sv-progress" />
       <header className="rise">
         <p className="label">eye, brain, hand, index</p>
         <h1 className="font-display mt-2 text-4xl font-bold">
@@ -35,24 +37,24 @@ export default function HowPage() {
 
       <div className="grid items-start gap-10 lg:grid-cols-2">
         <div className="space-y-10">
-      <section className="reveal space-y-3">
+      <section className="sv-card space-y-3">
         <h2 className="font-display text-2xl font-bold">The problem</h2>
         <p>
           Skilled traders work the native AMM of QoreChain around the clock. Following them by hand is
           hopeless: bursts of swaps land seconds apart, and every manual copy pays gas, slippage, and your
           own hesitation. QoreCopy turns one choice, "follow this trader", into a deterministic daemon that
-          watches the chain and mirrors each qualifying swap on your funds, within limits you set.
+          watches the chain and mirrors each qualifying swap on your funds, inside fixed limits.
         </p>
         <p>
-          The core promise is honesty about cost: every copy records, in the same transaction, a receipt on
-          the Native registry, and the dashboard measures the lag cost of each copy in basis points against
+          The core promise is honesty about cost: each copy is designed to record, in the same transaction, a
+          receipt on the Native registry, and the dashboard measures the lag cost of each copy in basis points against
           the trader's own price.
         </p>
       </section>
 
-      <section className="reveal space-y-3">
+      <section className="sv-card space-y-3">
         <h2 className="font-display text-2xl font-bold">Six steps</h2>
-        <ol className="space-y-2 list-decimal list-inside text-chalk [&>li]:rounded-xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-panel [&>li]:px-4 [&>li]:py-3">
+        <ol className="sv-rail sv-rows relative space-y-2 pl-4 list-decimal list-inside text-chalk [&>li]:rounded-xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-panel [&>li]:px-4 [&>li]:py-3">
           <li>
             The Eye subscribes to the node's transaction events and keeps only swaps signed by followed
             traders; if the websocket drops it falls back to polling every 10 seconds.
@@ -82,7 +84,7 @@ export default function HowPage() {
       </section>
         </div>
 
-      <section className="reveal space-y-3 lg:sticky lg:top-24">
+      <section className="sv-card space-y-3 lg:sticky lg:top-24">
         <h2 className="font-display text-2xl font-bold">Architecture</h2>
         <div className="glass rounded-3xl p-6 flex flex-col items-center gap-1">
           <div className="flex flex-col items-center">
@@ -118,11 +120,11 @@ export default function HowPage() {
       </section>
       </div>
 
-      <section className="reveal space-y-3">
+      <section className="sv-card space-y-3">
         <h2 className="font-display text-2xl font-bold">The eight rules</h2>
-        <ol className="stagger grid gap-3 list-none p-0 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="grid gap-3 list-none p-0 sm:grid-cols-2 lg:grid-cols-4">
           {RULES.map((r) => (
-            <li key={r.n} className="glass lift rounded-2xl p-4">
+            <li key={r.n} className="sv-card glass lift rounded-2xl p-4">
               <span className="qgrad-text font-display text-3xl font-bold">{r.n}</span>
               <h3 className="mt-1 font-semibold">{r.name}</h3>
               <p className="mt-1 text-sm text-fog">{r.why}</p>
@@ -131,7 +133,7 @@ export default function HowPage() {
         </ol>
       </section>
 
-      <section className="reveal space-y-3">
+      <section className="sv-card space-y-3">
         <h2 className="font-display text-2xl font-bold">What the chain enforces vs what our code enforces</h2>
         <div className="grid md:grid-cols-2 gap-4">
           <div className="glass lift rounded-2xl p-4">
@@ -156,7 +158,7 @@ export default function HowPage() {
         </div>
       </section>
 
-      <section className="reveal space-y-3">
+      <section className="sv-card space-y-3">
         <h2 className="font-display text-2xl font-bold">Limits, honestly</h2>
         <ul className="list-disc list-inside space-y-2 text-sm text-fog lg:columns-2 lg:gap-10">
           <li>
@@ -165,6 +167,17 @@ export default function HowPage() {
           </li>
           <li>
             Level A, where an agent key signs through a relayer, is still unverified on the live network.
+          </li>
+          <li>
+            Wallet users sign in with QoreX and follow up to two traders, sharing one daily budget for the account. The tokens
+            stay in the user&apos;s wallet: the user gives the relayer one permission, for the swap message, and can take it
+            back at any time.
+          </li>
+          <li>
+            That permission carries no amount limit on chain: it covers any swap from the account, in any pool. The copy
+            size, the allowed pools and the daily budget are enforced by the daemon&apos;s code. Whoever held the relayer key
+            could trade the account badly on purpose, so use an account that holds only what you are ready to lose. A copy
+            through this permission has not been run on the live network yet.
           </li>
           <li>
             No database: the index lives in memory and is rebuilt from the chain at startup. History older

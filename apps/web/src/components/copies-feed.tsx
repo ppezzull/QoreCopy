@@ -19,7 +19,7 @@ const STATUS: Record<Copy["status"], { tone: PillTone; word: string }> = {
 // One row of the feed, FOMO style: avatar, name, status pill, time; the swap on the line below;
 // for a copy, an inner card with what we did.
 export function FeedItem({ copy, trader, fresh, order }: { copy: Copy; trader?: string; fresh?: boolean; order?: number }) {
-  const who = trader ?? copy.followerId;
+  const who = copy.trader || trader || copy.followerId;
   const s = STATUS[copy.status];
   const traderTx = explorerTx(copy.traderTxHash);
   return (

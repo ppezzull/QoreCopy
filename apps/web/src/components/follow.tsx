@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-// Follow and unfollow go to our own route handlers, which attach the daemon token server side.
-// The token never reaches the browser. Stop and Start live in follow-button.tsx.
+// Follow and unfollow go to our own route handlers, which act for the signed-in wallet: the session
+// sits in an httpOnly cookie and never reaches this code. Pause and resume live in follow-button.tsx.
 function useFollow() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -30,11 +30,14 @@ function useFollow() {
         }
         router.refresh();
       } else if (res.status === 400) {
-        setError("Not a qor1 address.");
+        setError("Not a qor1 address you can follow.");
       } else if (res.status === 401) {
-        setError("The daemon rejected the request: token missing or wrong.");
+        setError("Connect QoreX first.");
       } else if (res.status === 409) {
-        setError("Already followed.");
+        const { error, limit } = (await res.json().catch(() => ({}))) as { error?: string; limit?: number };
+        setError(error === "limit-reached" ? `You follow ${limit} traders, the most allowed. Unfollow one first.` : "Already followed.");
+      } else if (res.status === 503) {
+        setError("This daemon cannot copy for wallet users: it has no relayer account.");
       } else {
         setError("The daemon refused the request. Check that it is running.");
       }
@@ -48,15 +51,15 @@ function useFollow() {
   return {
     pending,
     error,
-    follow: (trader: string) => send("/api/follows", "POST", { trader }),
-    unfollow: (trader: string) => send(`/api/follows/${encodeURIComponent(trader)}`, "DELETE"),
+    follow: (trader: string) => send("/api/me/follows", "POST", { trader }),
+    unfollow: (trader: string) => send(`/api/me/follows/${encodeURIComponent(trader)}`, "DELETE"),
   };
 }
 
 const BUTTON =
   "shrink-0 rounded-xl border border-edge bg-raise px-4 py-1.5 text-sm font-semibold transition-opacity hover:border-aqua hover:text-aqua disabled:opacity-50";
 
-/** Follow or unfollow one trader, whatever the daemon was started with. */
+/** Follow or unfollow one trader, for the signed-in wallet. */
 export function FollowToggle({ trader, followed }: { trader: string; followed: boolean }) {
   const { pending, error, follow, unfollow } = useFollow();
   return (
