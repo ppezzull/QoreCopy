@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/toast";
+import { short } from "@/lib/format";
 
 // Follow and unfollow go to our own route handlers, which act for the signed-in wallet: the session
 // sits in an httpOnly cookie and never reaches this code. Pause and resume live in follow-button.tsx.
@@ -18,11 +20,11 @@ function dropRetry() {
 function useFollow() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Every outcome is a toast, success and error alike.
+  const fail = (text: string) => toast(text, "error");
 
-  async function send(url: string, method: "POST" | "DELETE", body?: { trader: string }, retried = false) {
+  async function send(url: string, method: "POST" | "DELETE", body?: { trader: string }, retried = false, trader = body?.trader ?? "") {
     setPending(true);
-    setError(null);
     try {
       const res = await fetch(url, {
         method,
@@ -37,19 +39,22 @@ function useFollow() {
             // storage blocked: the quest stays open
           }
           window.dispatchEvent(new Event("qorecopy:followed"));
+          toast(`Following ${short(trader, 10)}.`, "ok");
+        } else {
+          toast(`Unfollowed ${short(trader, 10)}. Its swaps are no longer copied.`, "ok");
         }
         router.refresh();
       } else if (res.status === 400) {
-        setError("Not a qor1 address you can follow.");
+        fail("Not a qor1 address you can follow.");
       } else if (res.status === 401) {
         // Signed out: open the QoreX sign-in from the header, then finish this follow once it lands.
         // A second 401 right after a sign-in stops here instead of asking again.
-        setError("Connect QoreX in the top bar to follow.");
+        toast(retried ? "The sign-in did not stick. Connect QoreX in the top bar and try again." : "Approve the sign-in in QoreX to follow.", retried ? "error" : "info");
         if (!retried) {
           dropRetry();
           const again = () => {
             dropRetry();
-            void send(url, method, body, true);
+            void send(url, method, body, true, trader);
           };
           retry = again;
           window.addEventListener("qorecopy:signed-in", again);
@@ -58,14 +63,14 @@ function useFollow() {
         }
       } else if (res.status === 409) {
         const { error, limit } = (await res.json().catch(() => ({}))) as { error?: string; limit?: number };
-        setError(error === "limit-reached" ? `You follow ${limit} traders, the most allowed. Unfollow one first.` : "Already followed.");
+        fail(error === "limit-reached" ? `You already follow ${limit} traders, the most allowed. Unfollow one first.` : "You already follow this trader.");
       } else if (res.status === 503) {
-        setError("This daemon cannot copy for wallet users: it has no relayer account.");
+        fail("This daemon cannot copy for wallet users: it has no relayer account.");
       } else {
-        setError("The daemon refused the request. Check that it is running.");
+        fail("The daemon refused the request. Check that it is running.");
       }
     } catch {
-      setError("Could not reach the daemon.");
+      fail("Could not reach the daemon.");
     } finally {
       setPending(false);
     }
@@ -73,9 +78,8 @@ function useFollow() {
 
   return {
     pending,
-    error,
     follow: (trader: string) => send("/api/me/follows", "POST", { trader }),
-    unfollow: (trader: string) => send(`/api/me/follows/${encodeURIComponent(trader)}`, "DELETE"),
+    unfollow: (trader: string) => send(`/api/me/follows/${encodeURIComponent(trader)}`, "DELETE", undefined, false, trader),
   };
 }
 
@@ -84,7 +88,7 @@ const BUTTON =
 
 /** Follow or unfollow one trader, for the signed-in wallet. */
 export function FollowToggle({ trader, followed }: { trader: string; followed: boolean }) {
-  const { pending, error, follow, unfollow } = useFollow();
+  const { pending, follow, unfollow } = useFollow();
   return (
     <span data-tour="follow-toggle" className="flex flex-col items-end gap-1">
       <button
@@ -95,18 +99,13 @@ export function FollowToggle({ trader, followed }: { trader: string; followed: b
       >
         {pending ? "Working" : followed ? "Unfollow" : "Follow"}
       </button>
-      {error && (
-        <span className="text-xs text-rust" role="alert">
-          {error}
-        </span>
-      )}
     </span>
   );
 }
 
 /** A field for a trader that is not in the leaderboard. */
 export function FollowForm() {
-  const { pending, error, follow } = useFollow();
+  const { pending, follow } = useFollow();
   return (
     <form
       className="flex flex-col items-end gap-1"
@@ -135,11 +134,6 @@ export function FollowForm() {
           {pending ? "Working" : "Follow"}
         </button>
       </span>
-      {error && (
-        <span className="text-xs text-rust" role="alert">
-          {error}
-        </span>
-      )}
     </form>
   );
 }

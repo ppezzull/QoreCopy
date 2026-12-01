@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Account } from "@/components/account";
+import { Toaster } from "@/components/toast";
 import { HealthPill } from "@/components/live";
 import { Nav } from "@/components/nav";
 import { browserApi } from "@/lib/api";
@@ -46,7 +47,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <div className="ml-auto flex items-center gap-2">
               <HealthPill api={browserApi()} />
-              <Suspense fallback={null}>
+              {/* While the server asks the daemon who is signed in: a skeleton the size of the button, not a
+                  "Connect QoreX" that flips to the address a moment later. */}
+              <Suspense fallback={<span role="status" aria-label="Checking your wallet" className="skeleton block h-9 w-[132px] rounded-lg" />}>
                 <Account />
               </Suspense>
             </div>
@@ -67,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="md:hidden fixed inset-x-0 bottom-0 z-20 border-t border-edge bg-ink px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <Nav bar />
         </div>
+        <Toaster />
       </body>
     </html>
   );
