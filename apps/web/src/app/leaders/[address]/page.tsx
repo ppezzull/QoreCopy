@@ -115,7 +115,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
               )}
               {leader && <span>Last swap {fmtMinAgo(leader.lastSwapMinAgo)}</span>}
               {leader && <span>{fmtNum(leader.volQOR)} QOR volume</span>}
-              {leader?.spanDays != null && <span>Active {Math.round(leader.spanDays)} days</span>}
+              {leader?.spanDays != null && <span>{leader.spanDays < 1 ? "Active under a day" : `Active ${Math.round(leader.spanDays)} days`}</span>}
             </div>
             {!follower && (
               <p className="mt-3 text-sm text-fog max-w-prose">
