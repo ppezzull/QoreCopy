@@ -2,7 +2,7 @@ import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { CountUp } from "@/components/count-up";
 import { LivePnl, PnlFigure } from "@/components/live-pnl";
-import { QuantumOrb } from "@/components/quantum-orb";
+import { HeroField } from "@/components/hero-field";
 import { Down } from "@/components/down";
 import { FollowToggle } from "@/components/follow";
 import { FollowButton } from "@/components/follow-button";
@@ -65,15 +65,14 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
       <div aria-hidden="true" className="sv-progress" />
       <div className="space-y-5 min-w-0">
         {/* Profile header: banner, face, name, stats, the follow button. */}
-        <section className="rise glass overflow-hidden rounded-3xl">
-          {/* The banner is this trader's own: colours, pattern and the side of the lattice come from the address. */}
-          <div aria-hidden="true" className="relative h-32 overflow-hidden md:h-40" style={look.base}>
-            <div className="sv-drift absolute inset-x-0 -top-12 bottom-0" style={look.pattern} />
-            <QuantumOrb pulse={null} className={`sv-swell absolute -top-24 h-[340px] w-[380px] opacity-80 ${look.orbLeft ? "-left-6" : "-right-6"}`} />
+        <section className="glass overflow-hidden rounded-3xl">
+          {/* The banner is this trader's own: the glow, the sphere's angle and its tint come from the address. */}
+          <div className="relative h-32 overflow-hidden md:h-40" style={look.base}>
+            <HeroField api={browserApi()} seed={look.seed} tint={look.tint} />
           </div>
           <div className="px-5 pb-5">
             <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-              <div className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-ink">
+              <div className="relative z-10 -mt-12 shrink-0 rounded-[4px] ring-4 ring-ink">
                 <Avatar addr={addr} size={96} />
               </div>
               <div className="min-w-[9.5rem] flex-1 pb-1">
@@ -118,7 +117,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
               )}
               {leader && <span>Last swap {fmtMinAgo(leader.lastSwapMinAgo)}</span>}
               {leader && <span>{fmtNum(leader.volQOR)} QOR volume</span>}
-              {leader?.spanDays != null && <span>Active {Math.round(leader.spanDays)} days</span>}
+              {leader?.spanDays != null && <span>{leader.spanDays < 1 ? "Active under a day" : `Active ${Math.round(leader.spanDays)} days`}</span>}
             </div>
             {!follower && (
               <p className="mt-3 text-sm text-fog max-w-prose">

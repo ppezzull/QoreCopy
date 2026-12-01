@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Account } from "@/components/account";
@@ -8,10 +8,11 @@ import { Nav } from "@/components/nav";
 import { browserApi } from "@/lib/api";
 import "./globals.css";
 
-// All three are SIL OFL 1.1 and self-hosted by next/font: no request to Google at runtime.
-const heading = Inter_Tight({ subsets: ["latin"], variable: "--font-heading" });
-const body = Inter({ subsets: ["latin"], variable: "--font-body" });
-const code = JetBrains_Mono({ subsets: ["latin"], variable: "--font-code" });
+// Both are SIL OFL 1.1 and self-hosted by next/font: no request to Google at runtime.
+// Geist for headlines and text (one family, two roles), Geist Mono for numbers, hashes and labels.
+const heading = Geist({ subsets: ["latin"], variable: "--font-heading" });
+const body = Geist({ subsets: ["latin"], variable: "--font-body" });
+const code = Geist_Mono({ subsets: ["latin"], variable: "--font-code" });
 
 // Applies a saved "motion off" choice before the first paint, on every page.
 const MOTION_SCRIPT = `try{if(localStorage.getItem("qorecopy:motion")==="off")document.documentElement.dataset.motion="off"}catch(e){}`;

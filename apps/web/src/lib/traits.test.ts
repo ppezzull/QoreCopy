@@ -15,11 +15,11 @@ describe("nickname and banner", () => {
     expect(nickname(addrs[7])).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
   });
 
-  it("spread across addresses: many names, every pattern, both orb sides", () => {
+  it("spread across addresses: many names, many sphere angles, all three tints", () => {
     expect(new Set(addrs.map(nickname)).size).toBeGreaterThan(170);
-    expect(new Set(addrs.map((a) => JSON.stringify(banner(a).pattern))).size).toBeGreaterThan(100);
-    expect(new Set(addrs.map((a) => String(banner(a).pattern.backgroundImage).split("(")[0])).size).toBe(4); // linear (stripes and grid), radial dots, radial rings, conic
-    expect(new Set(addrs.map((a) => banner(a).orbLeft)).size).toBe(2);
+    expect(new Set(addrs.map((a) => banner(a).seed)).size).toBeGreaterThan(150);
+    expect(new Set(addrs.map((a) => banner(a).tint)).size).toBe(3);
+    expect(new Set(addrs.map((a) => JSON.stringify(banner(a).base))).size).toBeGreaterThan(30);
   });
 });
 
