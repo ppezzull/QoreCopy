@@ -127,7 +127,7 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
     let seen = true;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (now - last < 33) return;
+      if (now - last < 30) return;
       clock.current += Math.min(0.05, (now - last) / 1000);
       last = now;
       draw(clock.current);

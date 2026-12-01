@@ -61,6 +61,9 @@ function closeHub() {
   hub.source?.close();
   hub.source = null;
   hub.connected = false;
+  // A later reopen starts from "nothing heard yet", so the skeleton shows again instead of "not connected".
+  hub.settled = false;
+  hub.health = null;
 }
 
 export function useHealthStream(api: string, onCopyEvent?: (event: string, data: string) => void) {

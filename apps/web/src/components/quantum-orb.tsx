@@ -138,7 +138,7 @@ export function QuantumOrb({ pulse, className = "", zoom = 2.6 }: { pulse: numbe
     let drawn = -1e9;
     const frame = (now: number) => {
       // 30 fps is enough for a slow turn and halves the work; the first frame always draws.
-      if (!still && now - drawn < 33) {
+      if (!still && now - drawn < 30) {
         raf = visible ? requestAnimationFrame(frame) : 0;
         return;
       }
