@@ -1,6 +1,6 @@
 # QoreCopy, architecture
 
-QoreCopy is a copy trading daemon for QoreChain's native AMM, on the public testnet `qorechain-diana` only. It follows three real traders, copies each of their swaps from a mirror account inside fixed limits, and is built so that every copy leaves a receipt on a second ledger in the same transaction. One line: choose a trader, and every swap they make is copied inside your limits, with a receipt in the same transaction.
+QoreCopy is a copy trading daemon for QoreChain's native AMM, on the public testnet `qorechain-diana` only. Users choose whom to follow, at runtime: a pair is a paying account plus a trader, and the paying account is either a mirror account whose keys the daemon holds, or a wallet user's own account, moved through the relayer under an authz grant. Each swap of a followed trader is copied inside fixed limits, and every copy is built to leave a receipt on a second ledger in the same transaction. One line: choose a trader, and every swap they make is copied inside your limits, with a receipt in the same transaction.
 
 The daemon is deterministic. No language model takes part in any decision: the trader's swap is the order, the policy is code, the chain is the last check.
 
@@ -17,7 +17,9 @@ flowchart LR
     I --> A[API on 127.0.0.1:8787]
     S --> A
     A -->|SSE| W[Web dashboard]
-    W -->|stop, start| B
+    W -->|follow, unfollow, stop, start| B
+    U[Wallet user] -->|sign-in, follow| A
+    B -.->|authz grant of a wallet user, read on chain| C
 ```
 
 ### The eye (`apps/daemon/src/watch.ts`)
@@ -26,30 +28,41 @@ A WebSocket subscription on the consensus node, `tm.event='Tx'`, filtered in our
 
 ### The brain (`packages/core/src/policy.ts`, `apps/daemon/src/brain.ts`)
 
-Input: the trader's `amm_swap` event, the mirror account's state, a fresh quote from the chain. Eight rules run in order, and the first that trips skips the copy. Who imposes each rule matters and is tabulated in `THREAT_MODEL.md`: `minOut` and the chain's 5 percent impact cap are chain guarantees, the rest is our code.
+Input: the trader's `amm_swap` event, the paying account's state, a fresh quote from the chain. Eight rules run in order, and the first that trips skips the copy. Who imposes each rule matters and is tabulated in `THREAT_MODEL.md`: `minOut` and the chain's 5 percent impact cap are chain guarantees, the rest is our code.
 
 | # | Rule | Starting value |
 |---|---|---|
-| 1 | Trader is followed and not stopped | config |
+| 1 | Trader is followed, not stopped, and the daemon may act for the paying account | config, and the authz grant on chain |
 | 2 | Pool is allowlisted | pools 2, 4, 6, 7 |
 | 3 | 60 seconds since our last copy of this trader | 60 s |
 | 4 | Trader's swap is at most 1 percent of the pool reserve of that token | 1 percent |
-| 5 | The mirror account holds the input token | balance |
-| 6 | Copy size plus maximum fee stays inside the daily cap | 30 QOR per day |
+| 5 | The paying account holds the input token | balance |
+| 6 | Copy size plus maximum fee stays inside the daily cap | 30 QOR per paying account per day |
 | 7 | Quote gives output above zero and impact under 2 percent | 2 percent |
 | 8 | `minOut` equals the quote minus the tolerance | 1 percent |
 
-The copy size is fixed at 0.5 QOR. A swap whose input is not QOR is copied at the trader's own price on the same pool, and counted against the budget at its QOR value. Every skipped swap is recorded with the rule number and reason, and shown in the dashboard.
+The copy size is fixed at 0.5 QOR. A swap whose input is not QOR is copied at the trader's own price on the same pool, and counted against the budget at its QOR value. Every skipped swap is recorded with the rule number and reason, and shown in the dashboard. The eye filters by the followed addresses, read fresh from the state on every swap, so a follow or unfollow applies immediately.
 
 ### The hand (`apps/daemon/src/hand.ts`, `real-hand.ts`)
 
 Builds, signs and broadcasts. Every transaction is hybrid signed: an ML-DSA-87 key registered on chain with proof of possession, plus the classical key. Only the one-time key registration is classical. The budget counts the worst fee the gas fallback allows (800,000 gas at 0.15 uqor, 0.12 QOR per copy); a measured AMM transaction on this chain paid about 0.047 QOR, so the budget is conservative per copy.
 
+A copy paid by a wallet user is different: the daemon holds no key of theirs. The user signs one authz grant naming one message type, `MsgSwapExactIn`, with an end date 30 days out; the relayer then broadcasts `MsgExec` around a swap whose sender is the user, and pays the fee. The grant is checked on chain before every copy (`apps/daemon/src/delegate.ts`, `maySwapFor`), and a missing grant skips with rule 1, `no-permission`. One relayer signs for every wallet user, so their copies share one queue, one transaction at a time; mirror accounts queue separately, one per account.
+
 ### The index and the API (`apps/daemon/src/main.ts`, `api/`)
 
 At startup the index downloads the AMM history with `tx_search` and rebuilds the leaderboard in memory: swaps, QOR volume, buys and sells, last swap per trader. After that it refreshes from the latest page every 10 seconds. There is no database: a restart rebuilds from the chain.
 
-The API is Hono on `127.0.0.1:8787`: `GET /health`, `/leaders`, `/leaders/:address/swaps`, `/followers`, `/copies`, `/copies/stream` (SSE), `/lab/runs/:id`, and `POST /followers/:id/stop` and `/start`, which require a token in `X-QoreCopy-Token` and refuse everyone when no token is configured.
+The API is Hono on `127.0.0.1:8787`. Reads, open: `GET /health`, `/leaders`, `/leaders/:address/swaps`, `/followers` (the mirror pairs only), `/copies`, `/copies/stream` (SSE), `/lab/runs/:id`, and `GET /auth/config` (chain id, whether sign-in is on, the relayer, the per-user limit). Operator writes, behind a token in `X-QoreCopy-Token`, refusing everyone when no token is configured: `POST /follows {trader}`, `DELETE /follows/:id`, `POST /followers/:id/stop` and `/start`. Wallet user writes, behind a session token from sign-in: `POST /auth/challenge`, `POST /auth/session`, `DELETE /auth/session`, `GET /me`, `POST /me/follows {trader}`, `DELETE /me/follows/:trader`, `POST /me/follows/:trader/stop` and `/start`. The wallet endpoints answer 503 when no relayer is configured (`apps/daemon/src/api/app.ts`).
+
+### Who pays, and how a pair is created
+
+A pair is one paying account following one trader, and it is what copies. The paying account is either:
+
+- a **mirror account** (`mirrors` in `config/testnet.json`), whose keys the daemon holds. `POST /follows` puts a new trader on the mirror account with the fewest traders.
+- a **wallet user's own account**. The user signs in with QoreX (a one-time message, checked against the keys the chain holds for that address) and follows their own traders with `POST /me/follows`; the copy moves their funds through the relayer under the grant they signed. One user follows at most `tradersPerUser` traders (default 2). Full detail in [`docs/WALLET_USERS.md`](docs/WALLET_USERS.md).
+
+The pairs live in `data/follows.json` (git ignored, written whole and renamed). On a first run, before anyone has chosen, they are seeded from `examples` in `config/testnet.json`, three traders followed for the demo only. A pair copies only swaps in a block after it was created: nothing is replayed at startup or after a follow. The daily cap of rule 6 is per paying account, shared by every trader it follows, and kept in memory (`accountSpend` in `apps/daemon/src/state.ts`): an unfollow gives no budget back.
 
 ## The two messages of a replica
 
@@ -72,9 +85,9 @@ TODO(spike C): whether the live chain accepts `MsgSwapExactIn` and `MsgCrossVMCa
 
 ## Configuration
 
-Everything variable lives in `config/testnet.json`: chain id and endpoints, the receipts contract, the journal address (null until deployed), the policy values of the eight rules, the token names and decimals, the three follower and trader pairs, the API port. Money values are decimal strings because JSON cannot hold big integers. `QORECOPY_CONFIG` selects a different file; `QORECOPY_JOURNAL` overrides the journal address. No `if` on the network anywhere in the code.
+Everything variable lives in `config/testnet.json`: chain id and endpoints, the receipts contract, the journal address (null until deployed), the policy values of the eight rules, the token names and decimals, the mirror account names (`mirrors`), the example pairs seeded on a first run (`examples`), the optional per-user trader limit (`tradersPerUser`, default 2) and the API port. Money values are decimal strings because JSON cannot hold big integers. `QORECOPY_CONFIG` selects a different file; `QORECOPY_JOURNAL` overrides the journal address; `QORECOPY_FOLLOWS` selects a different follows file. No `if` on the network anywhere in the code.
 
-Secrets are only in `.env.local` on the machine that runs the daemon: the mnemonics of `house`, `follower-1..3` and `relayer`, named `HOUSE_MNEMONIC`, `FOLLOWER_1_MNEMONIC` and so on, plus `AGENT_ED25519_KEY`. Nothing else is stored anywhere.
+Secrets are only in `.env.local` on the machine that runs the daemon: the mnemonics of `house`, `follower-1..3` and `relayer`, named `HOUSE_MNEMONIC`, `FOLLOWER_1_MNEMONIC` and so on, plus `AGENT_ED25519_KEY`. Nothing else is stored anywhere. For local development without a wallet, `QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature; the daemon refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`).
 
 ## Level A or level B, and why
 
@@ -87,7 +100,7 @@ TODO(spike A): level A is unproven. The only message types observed signed by li
 
 | Claim | Proof |
 |---|---|
-| The eight rules hold on 1,466 real swaps of 2026-11-29 | 98 Vitest tests, `pnpm test`
+| The eight rules hold on 1,466 real swaps of 2026-11-29 | 158 Vitest tests in 16 files, `pnpm test` |
 | The journal contract reverts if the bridge refuses | 14 Foundry tests with a mocked bridge, `pnpm test:contracts`. A mock proves nothing about the live chain |
 | The eye sees a trader's swap within milliseconds | Measured on 10 live swaps, 2026-11-30 (step D above) |
 | A hybrid signed swap on chain | TODO(spike B) |

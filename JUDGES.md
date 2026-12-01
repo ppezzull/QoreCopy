@@ -8,7 +8,7 @@ An honest note first: the code and its local tests are in place, but no copy has
 
 ```sh
 pnpm i
-pnpm test             # 98 tests, including the 8 rules against 1,466 real swaps of 2026-11-29
+pnpm test             # 158 tests in 16 files, including the 8 rules against 1,466 real swaps of 2026-11-29
 pnpm test:contracts   # 14 Foundry tests of the journal contract (first time: pnpm forge-std)
 pnpm --filter @qorecopy/web dev   # dashboard on http://localhost:3000, shows its "daemon down" state
 ```
@@ -21,7 +21,7 @@ The daemon needs `.env.local` in the repo root with the mirror account mnemonics
 QORECOPY_TOKEN=<any string> node --env-file=.env.local apps/daemon/src/main.ts
 ```
 
-Then `http://127.0.0.1:8787/health` shows the block height and `watching: live`, `/leaders` shows the leaderboard, and `/copies` lists every followed trader's swap with what the brain decided. With the dashboard running (`cd apps/web && QORECOPY_API=http://127.0.0.1:8787 QORECOPY_TOKEN=<same string> pnpm dev`) the same views are on the pages, live over SSE.
+Then `http://127.0.0.1:8787/health` shows the block height and `watching: live`, `/leaders` shows the leaderboard, and `/copies` lists every followed trader's swap with what the brain decided. With the dashboard running (`cd apps/web && QORECOPY_API=http://127.0.0.1:8787 QORECOPY_TOKEN=<same string> pnpm dev`, the token held server side for the follow, unfollow, stop and start buttons) the same views are on the pages, live over SSE.
 
 ## The accounts
 
@@ -30,12 +30,12 @@ All one purpose, all funded only by the faucet (100 QOR per account per 24 hours
 | Account | Address | Role |
 |---|---|---|
 | `house` | `qor15yuczdw0uvx6fcdh826z5a58z8jhpl3xrdr5kr` | Our own trader, used by the attack lab |
-| `follower-1` | `qor1m87h2s68pk0uh2v4txd0zhasat554j8pk9r74l` | Mirror of trader 1 |
-| `follower-2` | `qor18a7vq22m43het5l5lg25cum98xv3jrut6wyy30` | Mirror of trader 2 |
-| `follower-3` | `qor1y6lj4cyyhpuke04eahk93lvycxkzkgfmx7x40y` | Mirror of trader 3 |
-| `relayer` | `qor1v32g7t4820x26vwrq7tdr97ll9v8en5cde9dak` | Level A only, unused today |
+| `follower-1` | `qor1m87h2s68pk0uh2v4txd0zhasat554j8pk9r74l` | Mirror account, pays the copies of the example pair for trader 1 |
+| `follower-2` | `qor18a7vq22m43het5l5lg25cum98xv3jrut6wyy30` | Mirror account, example pair for trader 2 |
+| `follower-3` | `qor1y6lj4cyyhpuke04eahk93lvycxkzkgfmx7x40y` | Mirror account, example pair for trader 3 |
+| `relayer` | `qor1v32g7t4820x26vwrq7tdr97ll9v8en5cde9dak` | Signs the wallet users' copies under their authz grants (`docs/WALLET_USERS.md`); unused until someone signs in |
 
-The three followed traders, live on the AMM right now:
+The example traders, seeded as the followed pairs on a first run (users choose whom to follow at runtime, so the live list can differ):
 
 | Followed by | Trader | Activity on 2026-11-29 |
 |---|---|---|

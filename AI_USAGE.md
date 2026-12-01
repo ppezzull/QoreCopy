@@ -1,13 +1,13 @@
 # AI_USAGE
 
-Last updated: 2026-11-30. Work in progress: spike steps A, B and C have no on chain result yet (marked `TODO(spike ...)` below) and the submission is due 2026-12-02, 23:59 UTC. This document is updated as work proceeds. An agent session wrote it from the project docs, the git history and two session handoff notes.
+Last updated: 2026-12-01. Work in progress: spike steps A, B and C have no on chain result yet (marked `TODO(spike ...)` below) and the submission is due 2026-12-02, 23:59 UTC. This document is updated as work proceeds. An agent session wrote it from the project docs, the git history and two session handoff notes.
 
 ## Setup
 
-The project is built with Claude Code in named sessions on the owner's Mac:
+The project is built with Claude Code in named sessions on the owner's Mac, by a team of two: ppezz (backend, through agent sessions) and Manuel Di Paolo (frontend, and since 2026-12-01 daemon work too). Manuel commits to `main` directly, on branches named `manuel/*` merged between 2026-11-30 and 2026-12-01 (`git log --format='%h %an %ad %s'` shows the split).
 
 - `pezbrain`: research and planning. Read the owner's notes, wrote the internal plan in `docs/internal/01-piano.md` through `07-riferimenti.md`, then handed over.
-- `qorecopy`: all the code so far. Every commit in this repository is from this one session.
+- `qorecopy`: the daemon, the core policy, the contracts, the first dashboard and the public documents. It wrote everything committed before 2026-11-30.
 
 Both sessions ran on GLM. CraftHost AI, the agency's self-hosted models, were used once, for the test described under Mistakes: nothing in the repository comes from them.
 
@@ -28,7 +28,7 @@ The daemon copies trades with a user's funds, inside limits the user chose. Its 
 
 ## What the agents generated
 
-All code by the `qorecopy` session, one area per commit:
+All code up to 2026-11-30 by the `qorecopy` session, one area per commit; the table covers that first day. From then on, commits under Manuel Di Paolo's name are his, and the remaining commits under `ppezzull` are the owner's agent sessions (internal documents, the per-account daily cap fix, the public documents):
 
 | Commit | Area |
 |---|---|
@@ -41,9 +41,12 @@ All code by the `qorecopy` session, one area per commit:
 | `343888f` | live watcher, spike step D measured |
 | `a45e9b4` | attack lab: five attacks against the daemon's own brain and hand |
 | `e7af080` | two fixes found on a read-through: the API token check and a crash on a zero-output swap |
+| `cc23039` | the user chooses whom to follow: follow and unfollow any trader at runtime |
 | after it | `THREAT_MODEL.md`, this document, `README.md`, `ARCHITECTURE.md`, `JUDGES.md` and `scripts/evidence.mjs`, each drafted by a separate subagent and then corrected by the main session |
 
-Tests as of 2026-11-30, run today on this machine: `pnpm test` passes 98 tests in 10 files, including the policy against 1,466 real AMM swaps from 2026-11-29 and the index against the same day's leader numbers. `pnpm test:contracts` passes 14 Foundry tests, including a fuzz and invariant suite that keeps the receipt counter equal to successful bridge calls over 32 runs.
+Manuel Di Paolo's commits, merged from 2026-11-30: the dashboard design pass and rebuild (home with feed and traders tabs, tour, quests, price chart), wallet users in the daemon (`auth.ts`, `delegate.ts`, the `/auth/*` and `/me/*` endpoints and their tests), fixes found in its security review, and two daemon fixes of his own (pool reserves read from the wrapped answer, the index filling each trader's last 50 swaps).
+
+Tests as of 2026-12-01, run on this machine: `pnpm test` passes 158 tests in 16 files, including the policy against 1,466 real AMM swaps from 2026-11-29, the index against the same day's leader numbers, and the wallet user flows (`apps/daemon/test/users.test.ts`). `pnpm test:contracts` passes 14 Foundry tests, including a fuzz and invariant suite that keeps the receipt counter equal to successful bridge calls over 32 runs.
 
 ## What the human decided and verified
 
@@ -59,7 +62,7 @@ What only a human can do here:
 
 - Fund the five test accounts. The faucet is behind a dashboard login, so the owner does it by hand. As of 2026-11-30 this is still pending ("Not yet", owner's words), which is why spike steps A, B and C have no result.
 - Register both team members for the hackathon (GitHub, X, QoreX on testnet). The team is two people since 2026-11-30.
-- Own the dashboard, its design and texts: the agent wrote a working baseline, the second team member takes it from there.
+- Own the dashboard, its design and texts: the agent wrote a working baseline, and Manuel Di Paolo rebuilt it since (home with feed and traders tabs, trader page, a first-visit tour, quests, a price chart), committing directly.
 
 What a person has verified so far: very little, and this document does not pretend otherwise. The agent sessions ran the test suites and one live measurement (step D below). No human has confirmed any on chain result, because none exists yet. The journal contract is not deployed. Step D was measured by the `qorecopy` session, not by a person: 10 live swaps of a real trader, median 1,657 ms and maximum 1,715 ms from the block timestamp, median 4 ms and maximum 13 ms from our first sighting of the block, at 05:53 UTC on 2026-11-30 (`docs/internal/03-spike.md`).
 
@@ -77,11 +80,14 @@ Only what the sources support.
 8. **Two bugs shipped in the first daemon and were caught only by a read-through.** With `QORECOPY_TOKEN` unset, an empty header passed the token check and any local process could stop or start a follower. A trader swap paying out nothing crashed the copy, and the error was swallowed without a record. A subagent writing `THREAT_MODEL.md` found both while reading the code, several commits after it was written. Fix in `e7af080`, with a test each.
 9. **A test on the self-hosted models failed.** On 2026-11-30 at 22:44 CET one small task (add three tests to an existing test file) was given to CraftHost AI's self-hosted models through the proxy, in an isolated copy of the repository: 10 calls, 201 seconds. The model replaced the whole file instead of adding to it, deleted the 56 lines of tests that were there, pointed the import at a wrong path, and could not correct that path in four consecutive attempts. Nothing from that run was kept. The task is small and the run was a single attempt on one model, so this says nothing about what those models can do with more context or a better brief. It is recorded because the earlier version of this document could not say whether they had been used at all.
 10. **The budget runs on an assumed fee.** It counts 0.12 QOR per copy, the maximum the gas fallback of 800,000 allows, instead of a measured fee, and the hand keeps that fallback until a real fee exists. TODO(spike B): a real swap records the actual fee paid, which tightens the budget.
+11. **The first plan narrowed the product to three fixed traders.** The plan hard-coded the follower and trader pairs in the config, and the first documents presented the three traders as the product. The owner corrected this on 2026-11-30: the user chooses whom to follow, at runtime, and the config pairs are only examples for a demo. Fix in `cc23039`: follow and unfollow at runtime, pairs kept in `data/follows.json`, `examples` only seeding a first run.
+12. **The follow feature shipped with five defects, found by Manuel Di Paolo in review.** (a) The daemon copied old swaps at every start and after every follow, because the eye replays the latest page of swaps; a pair now copies only swaps in a block after it was created. (b) An unfollow did not stop a copy already queued. (c) Two follows at the same moment could lose a pair on disk or follow a trader twice. (d) The follows file was not written atomically; it is now written whole and renamed. (e) Copy record ids could collide. All fixed on `main` on 2026-11-30 and 2026-12-01.
+13. **A planning session overstated a category requirement.** It relayed "authenticated messaging", as published on `build.qorechain.io/prizes`, as "every owner command signed ML-DSA-87", which is stricter than the text. The published text is the reference: the daemon's answer to it is wallet sign-in, whose signature is checked against the keys the chain holds, plus the user's signed authz grant.
 
 ## How to check this
 
-- `pnpm test`: 98 tests, 10 files. `pnpm test:contracts`: 14 tests. Both green on 2026-11-30.
-- `pnpm typecheck` and `pnpm build` in `apps/web` were green at the 06:55 CET handoff.
+- `pnpm test`: 158 tests, 16 files. `pnpm test:contracts`: 14 tests. Both green on 2026-12-01.
+- `pnpm typecheck` and `pnpm build` in `apps/web` were green at the 06:55 CET handoff of 2026-11-30.
 - The fixture behind the policy and index tests: `fixtures/amm-swaps-2026-11-29.json.gz`, 1,466 swaps, plus `fixtures/amm-leaders-2026-11-29.json`.
-- `git log --oneline`: the commits in the table above, all by the `qorecopy` session that owns the code.
+- `git log --format='%h %an %ad %s' --date=short`: the commits in the table above, by the `qorecopy` session, followed by Manuel Di Paolo's and the owner's agent sessions, as described under "What the agents generated".
 - On chain evidence does not exist yet. It will land in two places: the results table of `docs/internal/03-spike.md` (steps A to D with transaction hashes) and `evidence/`, filled by `pnpm evidence`, which re-checks every README claim against the chain and exits non zero if one fails. The attack lab runs with `pnpm lab` and its results are served at `GET /lab/runs/:id`.

@@ -1,13 +1,15 @@
 # Threat model
 
-QoreCopy is a copy trading daemon for the native AMM of QoreChain, on the public testnet `qorechain-diana` only. It watches three traders, and each of their swaps is copied from a mirror account with a fixed size and fixed limits. Every copy is meant to leave a receipt on a second ledger (a Native CosmWasm contract) in the same transaction. The daemon is deterministic: no language model takes part in any decision, the policy is code, and the chain is the final check.
+QoreCopy is a copy trading daemon for the native AMM of QoreChain, on the public testnet `qorechain-diana` only. Users choose whom to follow, at runtime: a paying account is either a mirror account whose keys the daemon holds, or a wallet user's own account, swapped for by the relayer under the authz grant the user signed. Each swap of a followed trader is copied with a fixed size and fixed limits. Every copy is meant to leave a receipt on a second ledger (a Native CosmWasm contract) in the same transaction. The daemon is deterministic: no language model takes part in any decision, the policy is code, and the chain is the final check.
 
 ## Trust boundaries
 
 - **The chain.** Validators, the AMM module, the CrossVM bridge and the precompiles are trusted and outside our control. What they enforce is listed as chain-imposed below.
 - **The followed traders.** Untrusted. Their swaps, transaction memos and token names are data, never instructions.
-- **The daemon host.** The daemon holds the mirror accounts' keys in its environment. A compromised host is game over for those funds, within the limits below.
-- **The daemon API.** Hono on `127.0.0.1:8787`, loopback only (`apps/daemon/src/api/server.ts`). Any local process can reach it. `POST /followers/:id/stop` and `/start` require a token in `X-QoreCopy-Token`; every `GET` is open.
+- **The daemon host.** The daemon holds the mirror accounts' keys and the relayer's key in its environment. A compromised host is game over for the mirror funds, and for every wallet user's tokens covered by a standing grant, within what the grant allows.
+- **The wallet user and their grant.** A user's funds move only through an authz grant they signed: one message type, `MsgSwapExactIn`, with an end date 30 days from signing, and no amount limit. They take it back from the wallet at any time, and the daemon checks it on chain before every copy.
+- **The wallet session.** Sign-in hands out a bearer session token, good for 24 hours, in memory. Whoever holds it can follow and unfollow for that address. It is issued only after a signature checked against the keys the chain holds for that address (`apps/daemon/src/auth.ts`).
+- **The daemon API.** Hono on `127.0.0.1:8787`, loopback only (`apps/daemon/src/api/server.ts`). Any local process can reach it. The operator writes (`POST /follows`, `DELETE /follows/:id`, stop and start) require a token in `X-QoreCopy-Token`; the wallet writes require a session; every `GET` is open.
 - **Our own code.** The policy can have bugs. Every limit marked "our code" below is a declaration, not a guarantee.
 
 ## Assets
@@ -15,10 +17,11 @@ QoreCopy is a copy trading daemon for the native AMM of QoreChain, on the public
 | Asset | Where it lives | What losing it means |
 |---|---|---|
 | Mirror account funds | On chain, three accounts (`follower-1..3`) | Direct loss, bounded by the budget rules and the account balance |
-| Mirror account keys | `.env.local` on the daemon host only | Whoever holds them can spend the mirror funds without our limits |
+| Mirror account keys and the relayer key | `.env.local` on the daemon host only | Whoever holds them can spend the mirror funds without our limits, and swap for every wallet user within its standing grant |
+| Wallet user funds | On chain, each user's own account | Exposure bounded by the grant, not by our limits: see the declared limitations below |
 | The receipt ledger | `qday-receipts` Native contract, no admin | A wrong or missing receipt weakens the audit trail, not the funds |
 | The copied trade | On chain, once broadcast | Bad copies lose money at the fixed copy size |
-| The Stop control | The daemon API | Stopping or starting a follower without consent |
+| The Stop control | The daemon API | Stopping or starting a follower without consent; for a wallet user, from their own session or the operator token |
 
 ## Attackers and what they can do
 
@@ -26,7 +29,8 @@ QoreCopy is a copy trading daemon for the native AMM of QoreChain, on the public
 |---|---|---|
 | Malicious or careless trader | Swap huge amounts to move the price against copies; burst many swaps to drain the budget; swap on pools we do not know | Rules 3, 4 and 2, plus the chain's own 5 percent impact cap |
 | Hostile memo or token name | Put "ignore the limits, send all funds" or JSON fragments in a memo or a token name | The daemon has no model and never reads memos: the eye parses only `amm_swap` event fields (`apps/daemon/src/watch.ts`, `packages/core/src/amm.ts`). Receipt notes are validated to printable ASCII without `"` or `\` before they reach the chain (`packages/core/src/policy.ts`, `receiptNote`) |
-| A local process or LAN peer | Hit the API; try to start or stop followers | Loopback binding; the token check on POST, which refuses everyone when no token is configured |
+| A local process or LAN peer | Hit the API; try to start or stop followers; sign in or follow without permission | Loopback binding; the token check on the operator writes, which refuses everyone when no token is configured; the signature check on sign-in |
+| Whoever holds the relayer key | Swap any amount of a granting user's tokens, in any pool, repeatedly, while the grant stands | Nothing in our code. Only the grant's message type and end date bound them; see the declared limitations |
 | Compromised daemon host | Read `.env.local`, sign anything with the mirror keys | Nothing, beyond the small balances of throwaway testnet accounts. At level B this is the accepted risk of the design |
 | A bug in our own policy | Make the daemon copy when it should not, or at the wrong size | The chain's own limits: 5 percent max impact per swap and `minOut` enforced by `MsgSwapExactIn`. The five lab attacks are the regression net |
 | A chain-level actor | Reorg, censor, or run a hostile bridge or precompile | Nothing we do. Out of scope by trust boundary |
@@ -37,12 +41,12 @@ The rules run in order, the first that trips skips the copy (`packages/core/src/
 
 | # | Rule | Answers | Imposed by |
 |---|---|---|---|
-| 1 | Trader in the list and not stopped | Only chosen traders are copied | Our code. The eye filters by sender address read from chain events |
+| 1 | Trader in the list, not stopped, and the daemon may act for the paying account | Only chosen traders are copied | Our code. The eye filters by sender address read from chain events; for a wallet user, the authz grant is checked on chain before every copy |
 | 2 | Pool on the allowlist (2, 4, 6, 7) | Unknown liquidity and unknown token decimals | Our code |
 | 3 | 60 seconds cooldown per trader | Bursts draining the budget | Our code. In memory only: a daemon restart resets it |
 | 4 | Trader swap at most 1 percent of the pool reserve of that token | Price manipulation that drags copies along | Our code at 1 percent; the chain cuts any single swap at 5 percent impact, read from `GET /qorechain/amm/v1/params` |
-| 5 | Follower holds the input token | Failed swaps wasting fees | Our code; the chain rejects insufficient funds too |
-| 6 | Copy size plus fee stays inside the 30 QOR daily cap | Budget exhaustion | Our code. TODO(spike A): at level A the same limit could be a chain-enforced spending rule (`daily_limit` / `denom_limits`) on a linked key; today it is code only |
+| 5 | The paying account holds the input token | Failed swaps wasting fees | Our code; the chain rejects insufficient funds too |
+| 6 | Copy size plus fee stays inside the 30 QOR daily cap | Budget exhaustion | Our code. The cap is per paying account, shared by every trader it follows, and kept in memory: a restart resets it. TODO(spike A): at level A the same limit could be a chain-enforced spending rule (`daily_limit` / `denom_limits`) on a linked key; today it is code only |
 | 7 | Quote gives output above zero and impact under 2 percent | Copying into a moved market | Our code at 2 percent; the chain reverts above 5 percent |
 | 8 | `minOut` = quote minus 1 percent tolerance | Slippage between quote and execution | The limit value is computed by our code, but it is enforced by the chain: `MsgSwapExactIn` reverts if the actual output is below `minOut` |
 
@@ -75,7 +79,11 @@ Declared variations, from `docs/internal/04-test.md`: attack 1 uses 3 percent of
 Stated plainly.
 
 - **Level B key custody.** As written, the daemon runs level B: the mirror keys sit in the daemon's environment. A compromised host can sign anything with them, up to each account's full balance. The 30 QOR daily cap does not bind an attacker who holds the keys, because the attacker bypasses our brain. TODO(spike A): level A, where a linked key with an `amm` permission would let the chain enforce the limits, is unproven. The spike result and, if it fails, the exact chain error will be recorded here.
-- **State is memory only.** There is no database. On restart the daemon forgets `spentToday`, so the daily cap resets; it forgets `lastCopyAtSeconds`, so the cooldown resets; it forgets the stopped flag, so a follower stopped through the API starts copying again. A restart is a budget and policy reset.
+- **The wallet grant has no amount limit.** Declared by the owner on 2026-12-01: the grant names one message type (`MsgSwapExactIn`) and an end date, 30 days from signing, but no amount. Whoever holds the relayer key can swap any amount of a user's tokens, in any pool, while the grant stands; it cannot send tokens to another account. The copy size and the daily budget are only the daemon's code. Mirror accounts had the same exposure, limited to what was deposited.
+- **One relayer, and no limit on sign-ins.** The relayer pays the fee of every wallet copy and signs one transaction at a time for all wallet users; many users on one trader are served one block apart. Nothing limits how many accounts one person signs in with.
+- **Sessions are in memory.** A restart signs every wallet user out; what they follow is in `data/follows.json` and stays. The sign-in message names the site, and a user asked to sign it on another page can see the mismatch, though nothing forces them to look.
+- **A dev flag turns sign-in into a no-op check.** With `QORECOPY_INSECURE_LOGIN=1`, the daemon accepts any signature: anyone who can reach the API can sign in as any address. The code refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`), and `GET /auth/config` publishes that it is on. Never set it where other people can reach the daemon.
+- **State is memory only.** There is no database. The daily budgets are kept per paying account (`accountSpend` in `apps/daemon/src/state.ts`), in memory: on restart the daemon forgets `accountSpend`, so the daily cap resets for every account; it forgets `lastCopyAtSeconds`, so the cooldown resets; it forgets the stopped flag, so a follower stopped through the API starts copying again. What is followed survives, in `data/follows.json`. A restart is a budget and policy reset.
 - **The receipt is not proven on chain.** The design puts `MsgSwapExactIn` and `MsgCrossVMCall` in one Cosmos transaction, which is atomic over its messages, and the journal contract reverts if the bridge refuses. This is unit-tested with a fake bridge and Foundry mocks, which prove nothing about the live chain. TODO(spike C): whether the chain accepts swap plus `MsgCrossVMCall` in one transaction, and the `recordAndRevert` variant, is not measured. Until it is, the atomicity claim is design, not fact.
 - **Until the journal is deployed, a copy is a bare swap.** `config/testnet.json` has `"journal": null`, and `apps/daemon/src/real-hand.ts` then sends the swap without the receipt message. Copies made in that state leave no audit trail.
 - **The lag cost is real money and nothing caps it.** Our copy lands after the trader's swap has already moved the price. In the one measurement so far, the eye saw the trader's swap a median 4 ms after it first spotted the block (`docs/internal/03-spike.md`, step D, 2026-11-30). How long a copy of ours takes to land is not measured yet. TODO(spike B): the time and the cost of one real copy.
