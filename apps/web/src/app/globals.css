@@ -128,6 +128,33 @@ body {
 .rule span:last-child {
   left: 75%;
 }
+/* How page arrows: a hairline with a blue square running down it. */
+.flow {
+  position: relative;
+  width: 1px;
+  height: 22px;
+  background: var(--color-edge);
+}
+.flow::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  background: var(--color-brand);
+  animation: flow 1.6s linear infinite;
+}
+@keyframes flow {
+  from { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translateY(17px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow::after { animation: none; top: 8px; }
+}
+html[data-motion="off"] .flow::after { animation: none; top: 8px; }
+
 /* A "+" in each corner of a panel. */
 .plus {
   background-image:

@@ -1,6 +1,7 @@
 import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { Down } from "@/components/down";
+import { PageHero, Rule } from "@/components/page-hero";
 import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
@@ -25,16 +26,13 @@ export default async function CopiesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="rise">
-        <p className="label">every swap, every decision</p>
-        <h1 className="font-display mt-2 text-4xl font-bold">
-          Copy <span className="qgrad-text">feed</span>
-        </h1>
-        <p className="text-fog text-sm mt-1 max-w-prose">
+      <PageHero label="every swap, every decision" title="Copy feed">
+        <p>
           Every attempted copy, newest first. A copied row carries our transaction hash and the receipt
           written in that same transaction. A skipped row says which rule stopped it.
         </p>
-      </header>
+      </PageHero>
+      <Rule />
       {copiesRes === null ? (
         <Down what="The copy feed" />
       ) : (

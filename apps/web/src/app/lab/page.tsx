@@ -1,3 +1,4 @@
+import { PageHero, Rule } from "@/components/page-hero";
 import { TxLink } from "@/components/tx";
 import { getJson } from "@/lib/api";
 import { fmtAgo } from "@/lib/format";
@@ -20,16 +21,13 @@ export default async function LabPage() {
 
   return (
     <div className="space-y-6">
-      <header className="rise">
-        <p className="label">five attacks, one brain</p>
-        <h1 className="font-display mt-2 text-4xl font-bold">
-          Attack <span className="qgrad-text">lab</span>
-        </h1>
-        <p className="text-fog text-sm mt-1 max-w-prose">
+      <PageHero label="five attacks, one brain" title="Attack lab">
+        <p>
           Five attacks against the copy pipeline, each launched on the real testnet with its outcome read
           back from the chain.
         </p>
-      </header>
+      </PageHero>
+      <Rule />
 
       {!anyLoaded && (
         <div className="panel p-6">
