@@ -289,14 +289,14 @@ export async function writeFollows(file: string, followers: Follower[]): Promise
   await rename(`${file}.tmp`, file);
 }
 
-/** The pictures wallets picked, as the daemon saved them. A missing file is none; a damaged one stops the daemon. */
+/** The pictures wallets picked, as the daemon saved them. A missing or damaged file is none: pictures are not worth a stopped daemon. */
 export async function readProfiles(file: string): Promise<Record<string, { picture: number; banner: number }>> {
   let raw: unknown;
   try {
     raw = JSON.parse(await readFile(file, "utf8"));
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return {};
-    throw new Error(`the profiles file ${file} is not valid JSON`);
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error(`the profiles file ${file} is not valid JSON: starting with no picked pictures`);
+    return {};
   }
   const out: Record<string, { picture: number; banner: number }> = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;

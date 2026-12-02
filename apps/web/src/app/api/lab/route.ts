@@ -179,6 +179,7 @@ async function start(req: Request): Promise<Response> {
     child = null;
     try {
       unlinkSync(PID_FILE);
+      unlinkSync(WHICH_FILE);
     } catch {
       // already gone
     }

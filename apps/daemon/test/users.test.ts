@@ -54,7 +54,10 @@ function fakeHand(over: Partial<Hand> = {}) {
 }
 
 /** An app with sign-in on. `good` is the only signature the fake wallet check accepts. */
-function setup(state: DaemonState = createState([]), opts: { saveFollows?: Parameters<typeof createApp>[0]["saveFollows"]; height?: () => Promise<bigint> } = {}) {
+function setup(
+  state: DaemonState = createState([]),
+  opts: { saveFollows?: Parameters<typeof createApp>[0]["saveFollows"]; saveProfiles?: Parameters<typeof createApp>[0]["saveProfiles"]; height?: () => Promise<bigint> } = {},
+) {
   const auth = createAuth({ chainId: "qorechain-diana", verify: async ({ signature }) => signature === "good" });
   const app = createApp({
     state,
@@ -65,6 +68,7 @@ function setup(state: DaemonState = createState([]), opts: { saveFollows?: Param
     auth,
     chainId: "qorechain-diana",
     saveFollows: opts.saveFollows,
+    saveProfiles: opts.saveProfiles,
     height: opts.height,
     delegation: {
       relayer: RELAYER,
@@ -555,5 +559,20 @@ describe("profile picture and banner", () => {
     const ok = await put(token, { picture: 2, banner: 7 });
     expect(ok.status).toBe(200);
     expect((await (await app.request("/profiles")).json()).profiles).toEqual({ [ALICE]: { picture: 2, banner: 7 } });
+  });
+
+  it("keeps both picks on disk when two wallets save at the same moment", async () => {
+    const written: Record<string, unknown>[] = [];
+    const { app, signIn, as } = setup(createState([]), {
+      saveProfiles: async (p) => {
+        await new Promise((r) => setTimeout(r, 5));
+        written.push(p);
+      },
+    });
+    const [a, b] = [await signIn(ALICE), await signIn(BOB)];
+    const put = (token: string | null, picture: number) => app.request("/me/profile", { method: "PUT", headers: as(token), body: JSON.stringify({ picture, banner: picture }) });
+    const [ra, rb] = await Promise.all([put(a, 3), put(b, 4)]);
+    expect([ra.status, rb.status]).toEqual([200, 200]);
+    expect(Object.keys(written.at(-1) ?? {}).sort()).toEqual([ALICE, BOB].sort());
   });
 });

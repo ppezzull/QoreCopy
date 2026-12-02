@@ -22,8 +22,12 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
       const body = (await fetch("/api/lab").then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { running?: boolean; which?: Which; status?: string | null } | null;
       if (stop || !body) return;
       const on = Boolean(body.running);
+      const now: Which = on ? (body.which ?? null) : null;
       setRunning(on);
-      setWhich(on ? (body.which ?? null) : null);
+      setWhich(now);
+      // Every check tells the cards, not only a change: a card that marked itself running clears here
+      // even when its run ended before any check saw it.
+      window.dispatchEvent(new CustomEvent<LabState>("qorecopy:lab", { detail: { running: on, which: now } }));
       setStatus(body.status ?? null);
       if (on) router.refresh();
     };
@@ -38,8 +42,7 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     if (wasRunning.current && !running) router.refresh();
     wasRunning.current = running;
-    window.dispatchEvent(new CustomEvent<LabState>("qorecopy:lab", { detail: { running, which } }));
-  }, [running, which, router]);
+  }, [running, router]);
 
   async function run() {
     const ok = window.confirm(
@@ -58,7 +61,10 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
       return;
     }
     setRunning(true);
-    if (res.ok) setWhich("all"); // a 409 is a run already going: the next status check says which one
+    if (res.ok) {
+      setWhich("all");
+      window.dispatchEvent(new CustomEvent<LabState>("qorecopy:lab", { detail: { running: true, which: "all" } }));
+    } // a 409 is a run already going: the next status check says which one
   }
 
   // Only the run of all five shows here as running. A single card's run only locks this button.

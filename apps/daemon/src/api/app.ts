@@ -414,6 +414,7 @@ export function createApp(ctx: ApiContext): Hono {
 
   // Public: the pictures wallets picked. A wallet with no entry keeps the one drawn from its address.
   const profiles: Record<string, Profile> = { ...(ctx.profiles ?? {}) };
+  let profileSaves: Promise<unknown> = Promise.resolve();
   app.get("/profiles", (c) => c.json({ profiles }));
 
   // The signed-in wallet picks its picture and banner from the ones the app ships. Nothing is uploaded.
@@ -422,16 +423,20 @@ export function createApp(ctx: ApiContext): Hono {
     if (!me) return c.json({ error: "signed-out" }, 401);
     const body = (await c.req.json().catch(() => null)) as { picture?: unknown; banner?: unknown } | null;
     if (!body || !isPick(body.picture) || !isPick(body.banner)) return c.json({ error: `picture and banner must be whole numbers from 1 to ${PICTURES}` }, 400);
-    const next = { ...profiles, [me]: { picture: body.picture, banner: body.banner } };
-    if (ctx.saveProfiles) {
-      try {
-        await ctx.saveProfiles(next);
-      } catch {
-        return c.json({ error: "not saved" }, 500);
-      }
+    const pick = { picture: body.picture, banner: body.banner };
+    // One save at a time, each built on the list the one before it left: two wallets saving at once both stay.
+    const saved = profileSaves.then(async () => {
+      const next = { ...profiles, [me]: pick };
+      if (ctx.saveProfiles) await ctx.saveProfiles(next);
+      profiles[me] = pick;
+    });
+    profileSaves = saved.catch(() => undefined);
+    try {
+      await saved;
+    } catch {
+      return c.json({ error: "not saved" }, 500);
     }
-    profiles[me] = next[me];
-    return c.json({ profile: profiles[me] });
+    return c.json({ profile: pick });
   });
 
   // What the signed-in user follows. The account that pays is the user's own wallet.
