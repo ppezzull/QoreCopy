@@ -12,6 +12,8 @@ services:
       # Dokploy writes these into the compose .env. They stay on the daemon.
       RELAYER_MNEMONIC: ${RELAYER_MNEMONIC:-}
       QORECOPY_TOKEN: ${QORECOPY_TOKEN:-}
+      # The QoreCopyJournal address, 0x... Empty: copies carry their receipt only in the memo.
+      QORECOPY_JOURNAL: ${QORECOPY_JOURNAL:-}
     volumes:
       - follows:/data
       - evidence:/app/evidence
@@ -34,6 +36,7 @@ services:
       # The lab process starts here. Dokploy supplies both keys. They are not baked into the image.
       HOUSE_MNEMONIC: ${HOUSE_MNEMONIC:-}
       RELAYER_MNEMONIC: ${RELAYER_MNEMONIC:-}
+      QORECOPY_JOURNAL: ${QORECOPY_JOURNAL:-}
     volumes:
       - follows:/data:ro
       - evidence:/app/evidence
