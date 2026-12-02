@@ -1,5 +1,5 @@
-// Reads RELAYER_MNEMONIC (and QORECOPY_TOKEN, when set) from a mounted env file, then starts the daemon.
-// The file is not an image layer. Nothing from it is printed.
+// Starts the daemon with RELAYER_MNEMONIC and QORECOPY_TOKEN from the environment (Dokploy sets them).
+// An optional env file fills either key only when the environment does not already have it. Nothing is printed.
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 
@@ -19,14 +19,14 @@ try {
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     }
-    process.env[key] = value;
+    if (!process.env[key]) process.env[key] = value;
   }
 } catch (e) {
   if (e?.code !== "ENOENT") throw e;
 }
 
 if (!process.env.RELAYER_MNEMONIC) {
-  console.error("RELAYER_MNEMONIC is missing. Mount the env file at /run/secrets/env.local");
+  console.error("RELAYER_MNEMONIC is missing. Set it in the environment.");
   process.exit(1);
 }
 

@@ -8,8 +8,10 @@ services:
       NODE_ENV: production
       QORECOPY_BIND: 0.0.0.0
       QORECOPY_FOLLOWS: /data/follows.json
+      # Dokploy writes these into the compose .env. They stay on the daemon.
+      RELAYER_MNEMONIC: ${RELAYER_MNEMONIC:-}
+      QORECOPY_TOKEN: ${QORECOPY_TOKEN:-}
     volumes:
-      - ./.env.local:/run/secrets/env.local:ro
       - follows:/data
     restart: unless-stopped
     healthcheck:
