@@ -1,6 +1,6 @@
 // Blocked and failed copies never land on the chain, so the restart that rebuilds successful
 // copies would drop them. One JSON line per decision, next to the follows file. Newest 500.
-import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { CopyRecord, DaemonState } from "./state.ts";
 
@@ -98,7 +98,7 @@ export async function appendBlocked(file: string, record: CopyRecord): Promise<v
   await appendFile(file, `${JSON.stringify(toLine(record))}\n`);
 }
 
-/** The blocked copies in the file, oldest first. A broken line is skipped. The last 500 are kept. */
+/** The blocked copies in the file, oldest first. A broken line is skipped. The last 500 are kept, on disk too. */
 export async function readBlocked(file: string): Promise<CopyRecord[]> {
   let text: string;
   try {
@@ -108,7 +108,8 @@ export async function readBlocked(file: string): Promise<CopyRecord[]> {
     throw e;
   }
   const rows: CopyRecord[] = [];
-  for (const raw of text.split("\n")) {
+  const lines = text.split("\n");
+  for (const raw of lines) {
     if (!raw.trim()) continue;
     try {
       const row = fromLine(JSON.parse(raw) as Line);
@@ -121,7 +122,13 @@ export async function readBlocked(file: string): Promise<CopyRecord[]> {
       // one bad line does not drop the rest
     }
   }
-  return rows.slice(-KEEP);
+  const kept = rows.slice(-KEEP);
+  // Read once at startup, before any copy is decided: the file is cut to what is kept, whole then renamed.
+  if (lines.filter((l) => l.trim()).length > kept.length) {
+    await writeFile(`${file}.tmp`, kept.map((r) => `${JSON.stringify(toLine(r))}\n`).join(""));
+    await rename(`${file}.tmp`, file);
+  }
+  return kept;
 }
 
 /**

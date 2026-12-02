@@ -156,6 +156,17 @@ describe("the brain", () => {
     expect(state.followers[0].spentTodayUqor).toBe(620_000n);
   });
 
+  it("cuts a copy of a cheap sale down to the copy size at the pool's price", async () => {
+    // The pool pays 1,000,000 uqor for 4,376 fUSD; the trader sold 4,376 fUSD for only 100,000 uqor.
+    const f = fakeHand({ quote: async (_pool, _denom, amountIn) => ({ amountOut: (amountIn * 1_000_000n) / 4_376n, impactBps: 4 }) });
+    const { state, brain } = setup(f.hand);
+    brain.onSwap(swap({ denomIn: FUSD, denomOut: "uqor", amountIn: 4_376n, amountOut: 100_000n }));
+    await brain.idle();
+    // At the trader's price the copy would spend 21,880 fUSD, worth 5 QOR. It spends 2,188, worth 0.5 QOR.
+    expect(f.sent[0].request).toMatchObject({ denomIn: FUSD, copyAmountIn: 2_188n });
+    expect(state.followers[0].spentTodayUqor).toBe(620_000n);
+  });
+
   it("restarts the daily budget on a new UTC day", async () => {
     let now = 1_000_000;
     const f = fakeHand();

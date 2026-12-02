@@ -1,4 +1,4 @@
-import { appendFile, mkdtemp } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -51,6 +51,16 @@ describe("blocked copies", () => {
     expect(read[0]?.rule).toBe(2);
     expect(read[0]?.amountIn).toBe(1000n);
     expect(read[0]?.reason).toBe("pool-not-allowed");
+  });
+
+  it("cuts the file on disk to the 500 rows it keeps", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "qorecopy-blocked-"));
+    const file = join(dir, "blocked.jsonl");
+    for (let i = 0; i < 510; i++) await appendBlocked(file, row({ traderTxHash: `T${i}` }));
+    expect(await readBlocked(file)).toHaveLength(500);
+    const left = (await readFile(file, "utf8")).trim().split("\n");
+    expect(left).toHaveLength(500);
+    expect(JSON.parse(left[0]!).traderTxHash).toBe("T10");
   });
 
   it("keeps the later line when the same swap is written twice", async () => {

@@ -145,11 +145,18 @@ export function createBrain(opts: {
     // A wallet user took the permission back, or it ran out: the daemon may not touch that account.
     if (!follower.stopped && !(await hand.allowed(payer))) return skip(1, "no-permission");
 
-    const [q, reserve, balance] = await Promise.all([
+    const [first, reserve, balance] = await Promise.all([
       hand.quote(swap.poolId, swap.denomIn, copyAmountIn),
       hand.poolReserve(swap.poolId, swap.denomIn),
       hand.balance(payer, swap.denomIn),
     ]);
+    let q = first;
+    // Sized at the trader's price, a copy of a trader who sold cheap would fetch more QOR than the copy size,
+    // and the daily cap counts only the copy size. So it is cut down to the copy size at the pool's price.
+    if (swap.denomIn !== "uqor" && q.amountOut > rules.copySize) {
+      copyAmountIn = (copyAmountIn * rules.copySize) / q.amountOut;
+      q = await hand.quote(swap.poolId, swap.denomIn, copyAmountIn);
+    }
     const decision = decide({
       config: { ...rules, copySize: copyAmountIn },
       copyValue: rules.copySize,
