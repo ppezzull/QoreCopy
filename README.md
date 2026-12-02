@@ -8,7 +8,7 @@
 
 **Built for [Build Before Q-Day](https://build.qorechain.io/p/qorecopy) (the QoreChain Developer Fest), category Cross-VM, with the AI-Native and Regional (Italy) options. Testnet only.**
 
-**Links:** [Live app](https://qorecopy.pezserv.org) · [Project page](https://build.qorechain.io/p/qorecopy) · Video (3 min): TODO(add the link before the deadline) · [JUDGES.md](JUDGES.md) (re-check every claim) · [THREAT_MODEL.md](THREAT_MODEL.md) · [AI_USAGE.md](AI_USAGE.md)
+**Links:** [Live app](https://qorecopy.pezserv.org) · [Project page](https://build.qorechain.io/p/qorecopy) · [Video (3 min)](https://drive.google.com/file/d/1ewyP11O9QBppt4f4MTXp_i-yecJzxHph/view?usp=sharing) · [JUDGES.md](JUDGES.md) (re-check every claim) · [THREAT_MODEL.md](THREAT_MODEL.md) · [AI_USAGE.md](AI_USAGE.md)
 
 ---
 
