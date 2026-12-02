@@ -8,7 +8,7 @@ import { createApp } from "../src/api/app.ts";
 import { createAuth } from "../src/auth.ts";
 import { createBrain, type Hand } from "../src/brain.ts";
 import { SWAP_TYPE_URL, forWallet, genericAuthorization, grantMsg } from "../src/delegate.ts";
-import { createState, newFollower, readFollows, writeFollows, type DaemonState } from "../src/state.ts";
+import { createState, newFollower, readFollows, takePlan, writeFollows, type DaemonState } from "../src/state.ts";
 
 const addr = (c: string) => "qor1" + c.repeat(38);
 const ALICE = addr("a");
@@ -445,5 +445,99 @@ describe("the permission a user signs", () => {
     const back = qorechainRegistry().decode({ typeUrl: wire.typeUrl, value: Buffer.from(wire.value, "base64") });
     expect(wire.typeUrl).toBe("/cosmos.authz.v1beta1.MsgGrant");
     expect(back).toMatchObject({ granter: ALICE, grantee: RELAYER, grant: { authorization: { typeUrl: "/cosmos.authz.v1beta1.GenericAuthorization" }, expiration: { seconds: 1_800_000_000n } } });
+  });
+});
+
+describe("hardening after the 2026-12-02 pen test", () => {
+  it("keeps a stopped pair stopped after a restart", async () => {
+    const file = join(await mkdtemp(join(tmpdir(), "qc-")), "follows.json");
+    const { signIn, as, follow, app, state } = setup(createState([]), { saveFollows: (f) => writeFollows(file, f), height: async () => 100n });
+    const alice = await signIn(ALICE);
+    expect((await follow(alice, T1)).status).toBe(201);
+    expect((await app.request(`/me/follows/${T1}/stop`, { method: "POST", headers: as(alice) })).status).toBe(200);
+    expect(state.followers[0].stopped).toBe(true);
+    // What main.ts does at startup.
+    const saved = (await readFollows(file, []))!;
+    const restarted = createState([], saved.map((f) => ({ ...f, level: "B" as const })), 200n);
+    expect(restarted.followers[0]).toMatchObject({ account: ALICE, trader: T1, stopped: true });
+    expect((await app.request(`/me/follows/${T1}/start`, { method: "POST", headers: as(alice) })).status).toBe(200);
+    expect(createState([], (await readFollows(file, []))!.map((f) => ({ ...f, level: "B" as const }))).followers[0].stopped).toBe(false);
+  });
+
+  it("does not stop a pair when the stop cannot be saved", async () => {
+    let failing = false;
+    const { signIn, as, follow, app, state } = setup(createState([]), {
+      saveFollows: async () => {
+        if (failing) throw new Error("disk full");
+      },
+      height: async () => 100n,
+    });
+    const alice = await signIn(ALICE);
+    expect((await follow(alice, T1)).status).toBe(201);
+    failing = true;
+    expect((await app.request(`/me/follows/${T1}/stop`, { method: "POST", headers: as(alice) })).status).toBe(500);
+    expect(state.followers[0].stopped).toBe(false);
+  });
+
+  it("cannot be pushed out by a flood of challenges", async () => {
+    const auth = createAuth({ chainId: "c", verify: async () => true });
+    const mine = auth.challenge(ALICE, SITE).id;
+    for (let i = 0; i < 11_000; i++) auth.challenge(BOB, SITE); // the old store dropped the oldest past 10,000
+    expect(await auth.open(mine, ALICE, "x")).not.toBeNull();
+  });
+
+  it("opens one session per challenge, however its id is spelled, and refuses forged ids", async () => {
+    const auth = createAuth({ chainId: "c", verify: async () => true });
+    const { id } = auth.challenge(ALICE, SITE);
+    const [payload, tag] = id.split(".");
+    // A 32-byte HMAC in base64url ends in a character with two unused bits: another letter decodes the same.
+    const last = tag.at(-1)!;
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const twin = alphabet[(alphabet.indexOf(last) & ~3) | ((alphabet.indexOf(last) + 1) & 3)];
+    const respelled = `${payload}.${tag.slice(0, -1)}${twin}`;
+    expect(Buffer.from(respelled.split(".")[1], "base64url").equals(Buffer.from(tag, "base64url"))).toBe(true);
+    expect(await auth.open(id, ALICE, "x")).not.toBeNull();
+    expect(await auth.open(respelled, ALICE, "x")).toBeNull();
+    // An id this daemon did not sign: changed address inside, same tag.
+    const forged = Buffer.from(JSON.stringify({ address: BOB, message: "m", expires: 9e12 })).toString("base64url");
+    expect(await auth.open(`${forged}.${tag}`, BOB, "x")).toBeNull();
+    // Another daemon's key does not sign this one in.
+    const other = createAuth({ chainId: "c", verify: async () => true });
+    expect(await auth.open(other.challenge(BOB, SITE).id, BOB, "x")).toBeNull();
+  });
+
+  it("refuses a plan changed to dust copies or back-to-back cooldowns", async () => {
+    const { signIn, as, follow, app } = setup(createState([]), { height: async () => 100n });
+    const alice = await signIn(ALICE);
+    expect((await follow(alice, T1)).status).toBe(201);
+    const patch = (copySize: string, cooldownSeconds: number) =>
+      app.request(`/me/follows/${T1}`, { method: "PATCH", headers: as(alice), body: JSON.stringify({ copySize, dailyCap: "1000000", cooldownSeconds, maxImpactBps: 200, slippageToleranceBps: 100 }) });
+    expect((await patch("99999", 60)).status).toBe(400);
+    expect((await patch("100000", 29)).status).toBe(400);
+    expect((await patch("100000", 30)).status).toBe(200);
+  });
+
+  it("reads back a plan saved before the floor as it was, so nobody's cap goes up", () => {
+    expect(takePlan({ copySize: "50000", dailyCap: "50000", cooldownSeconds: 0 })).toEqual({ copySize: "50000", dailyCap: "50000", cooldownSeconds: 0 });
+  });
+
+  it("does not resume copying when a start cannot be saved", async () => {
+    let failing = false;
+    const { signIn, as, follow, app, state } = setup(createState([]), {
+      saveFollows: async (followers) => {
+        if (!failing) return;
+        // The disk is asked to keep the start, but memory does not have it yet.
+        expect(followers[0].stopped).toBe(false);
+        expect(state.followers[0].stopped).toBe(true);
+        throw new Error("disk full");
+      },
+      height: async () => 100n,
+    });
+    const alice = await signIn(ALICE);
+    expect((await follow(alice, T1)).status).toBe(201);
+    expect((await app.request(`/me/follows/${T1}/stop`, { method: "POST", headers: as(alice) })).status).toBe(200);
+    failing = true;
+    expect((await app.request(`/me/follows/${T1}/start`, { method: "POST", headers: as(alice) })).status).toBe(500);
+    expect(state.followers[0].stopped).toBe(true);
   });
 });

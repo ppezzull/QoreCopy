@@ -88,14 +88,14 @@ Five attacks against the daemon's own brain and hand. `house` plays the trader, 
 | 4 | Daily budget set to exactly one copy | Second copy skipped by rule 6 |
 | 5 | Follower stopped, then the trader swaps | No copy, skipped as `stopped` |
 
-Launch (needs `.env.local` and both accounts funded; attack 1 spends 1 fUSD from `house`):
+Launch (needs `.env.local`, both accounts funded, and a wallet of yours that has allowed copying: it pays the copies that land; attack 1 spends 1 fUSD from `house`):
 
 ```sh
-pnpm lab
+QORECOPY_LAB_COPIER=qor1... pnpm lab
 # written to evidence/lab.json, served by the daemon on GET /lab/runs/attack-1 ... attack-5
 ```
 
-With the daemon and dashboard up, the results are also on the `/lab` page. The five attacks are additionally covered by unit tests against a fake chain (`apps/daemon/test/lab.test.ts`), so `pnpm test` exercises the same logic without keys.
+With the daemon and dashboard up, the results are also on the `/lab` page, where a signed-in wallet that has allowed copying can run them itself and pays its own copies. The five attacks are additionally covered by unit tests against a fake chain (`apps/daemon/test/lab.test.ts`), so `pnpm test` exercises the same logic without keys.
 
 ## Re-check any copy yourself
 

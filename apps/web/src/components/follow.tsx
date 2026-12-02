@@ -277,6 +277,11 @@ function EditDialog({ trader, stats, plan, onClose }: { trader: string; stats?: 
       setError("Check the five limits. Copy size has to fit in the daily cap.");
       return;
     }
+    // The daemon's floor: every copy is one relayer transaction in a queue all users share.
+    if (BigInt(copySize) < 100_000n || cooldownSeconds < 30) {
+      setError("A copy has to be at least 0.1 QOR, with at least 30 seconds between copies.");
+      return;
+    }
     setPending(true);
     setError(null);
     try {

@@ -11,7 +11,7 @@ import { loadConfig } from "./config.ts";
 import { SWAP_TYPE_URL, forWallet, grantMsg, grantsTo, revokeMsg } from "./delegate.ts";
 import { MAX_FEE_UQOR, net, useNetwork } from "./hand.ts";
 import { createRealHand } from "./real-hand.ts";
-import { applyChainCopies, fetchRelayerExecs, restoredCopies } from "./restore.ts";
+import { applyChainCopies, fetchRelayerExecs, rebuildSpend, restoredCopies } from "./restore.ts";
 import { createState, emit, readFollows, rememberSwap, writeFollows } from "./state.ts";
 import { txSearchReader, watchSwaps } from "./watch.ts";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,6 @@ const BLOCKED_FILE = blockedFile(FOLLOWS_FILE);
 
 const INDEX_POLL_MS = 10_000;
 const STOP_POLL_MS = 1_000;
-const STOP_RETRY_MS = 60_000;
 const HISTORY_PAGES = 30;
 /** How long a user's swap permission lasts when they give it from the dashboard. They can take it back sooner. */
 const PERMISSION_DAYS = 30;
@@ -91,6 +90,7 @@ async function main(): Promise<void> {
       return true;
     },
   });
+  const rates = { copySize: config.policy.copySize, fee: MAX_FEE_UQOR };
   const relayer = await hand.relayer();
   if (!relayer) console.error("no RELAYER_MNEMONIC: a signed-in wallet cannot be copied");
   else {
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
     // A failure here leaves both empty, and copying still starts. sinceHeight stays the current block.
     try {
       const found = restoredCopies(await fetchRelayerExecs(net.rest, relayer), relayer, state.followers);
-      applyChainCopies(state, found, config.policy.copySize + MAX_FEE_UQOR, Math.floor(Date.now() / 1000));
+      applyChainCopies(state, found, rates, Math.floor(Date.now() / 1000));
       console.log(`restored ${found.length} copies from the chain`);
     } catch (e) {
       console.error(`copy history failed: ${(e as Error).message}`);
@@ -107,6 +107,8 @@ async function main(): Promise<void> {
   try {
     const blocked = await readBlocked(BLOCKED_FILE);
     mergeBlocked(state, blocked);
+    // Failed copies were charged too, and they only come back from this file.
+    rebuildSpend(state, rates, Math.floor(Date.now() / 1000));
     if (blocked.length) console.log(`loaded ${blocked.length} blocked copies`);
   } catch (e) {
     console.error(`blocked copies failed: ${(e as Error).message}`);
@@ -204,25 +206,7 @@ async function main(): Promise<void> {
     onBlock: (height) => (state.blockHeight = height),
   });
 
-  // Stop and start are read from the state the API writes: one last receipt when a follower stops.
-  const stopping = new Set<string>();
-  const watchStops = () => {
-    for (const f of state.followers) {
-      if (!f.stopped) brain.forgetStop(f);
-      else if (!stopping.has(f.id)) {
-        stopping.add(f.id);
-        brain.stopReceipt(f).then(
-          (txHash) => txHash && console.log(`stop receipt for ${f.id}: ${txHash}`),
-          (e: Error) => {
-            console.error(`stop receipt for ${f.id} failed: ${e.message}`);
-            setTimeout(() => stopping.delete(f.id), STOP_RETRY_MS);
-          },
-        );
-      }
-    }
-  };
-
-  const timers = [setInterval(() => void refreshIndex(), INDEX_POLL_MS), setInterval(watchStops, STOP_POLL_MS)];
+  const timers = [setInterval(() => void refreshIndex(), INDEX_POLL_MS), setInterval(() => brain.watchStops(), STOP_POLL_MS)];
   const shutdown = () => {
     for (const t of timers) clearInterval(t);
     eye.close();

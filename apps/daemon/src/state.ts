@@ -118,10 +118,12 @@ export interface Pair {
   mirror: string | null;
   account?: string;
   trader: string;
+  /** Written only when true: a pair the user stopped stays stopped after a restart. */
+  stopped?: boolean;
 }
 
 /** A new pair. A wallet user may follow a trader a mirror account follows too, so its id carries the account. */
-export function newFollower(pair: Required<Pair>, level: Level, sinceHeight: bigint): Follower {
+export function newFollower(pair: Required<Omit<Pair, "stopped">>, level: Level, sinceHeight: bigint): Follower {
   return {
     id: pair.mirror ? pair.trader : `${pair.account}:${pair.trader}`,
     ...pair,
@@ -148,6 +150,7 @@ export function createState(mirrors: Mirror[], followed: (Pair & FollowPlan & { 
     followers: followed.map((f) => {
       const follower = newFollower({ mirror: f.mirror, account: address(f), trader: f.trader }, f.level, sinceHeight);
       applyPlan(follower, f);
+      follower.stopped = f.stopped === true;
       return follower;
     }),
     accountSpend: new Map(),
@@ -193,6 +196,14 @@ export function addSpend(state: DaemonState, account: string, day: number, uqor:
 
 const ADDRESS = /^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/;
 const UQOR = /^\d{1,15}$/;
+/**
+ * The smallest copy and the shortest cooldown a plan may be changed to (PATCH). Every wallet copy is
+ * one relayer transaction in one shared queue: dust copies every block would let one person slow
+ * everyone down. A plan saved before this floor is read back as it was: a user's own lower cap is
+ * never replaced by the larger default.
+ */
+export const MIN_COPY_UQOR = 100_000n;
+export const MIN_COOLDOWN_SECONDS = 30;
 
 function boundedInt(value: unknown, max: number): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
@@ -260,7 +271,7 @@ export async function readFollows(file: string, mirrors: string[] = []): Promise
       continue;
     }
     seen.add(key);
-    const plan = takePlan(e);
+    const plan = { ...takePlan(e), ...(e.stopped === true ? { stopped: true } : {}) };
     pairs.push(mirror === null ? { mirror, account: e.account, trader: e.trader!, ...plan } : { mirror, trader: e.trader!, ...plan });
   }
   return pairs;
@@ -271,6 +282,7 @@ export async function writeFollows(file: string, followers: Follower[]): Promise
   const pairs: (Pair & FollowPlan)[] = followers.map((f) => ({
     ...(f.mirror === null ? { mirror: f.mirror, account: f.account, trader: f.trader } : { mirror: f.mirror, trader: f.trader }),
     ...planToJson(f),
+    ...(f.stopped ? { stopped: true } : {}),
   }));
   await mkdir(dirname(file), { recursive: true });
   await writeFile(`${file}.tmp`, JSON.stringify(pairs));

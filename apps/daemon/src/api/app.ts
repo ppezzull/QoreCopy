@@ -7,6 +7,8 @@ import type { AmmSwap, Leader } from "@qorecopy/core";
 import type { Auth } from "../auth.ts";
 import type { GrantView } from "../delegate.ts";
 import {
+  MIN_COOLDOWN_SECONDS,
+  MIN_COPY_UQOR,
   applyPlan,
   newFollower,
   subscribe,
@@ -362,7 +364,7 @@ export function createApp(ctx: ApiContext): Hono {
   app.post("/auth/session", async (c) => {
     if (!ctx.auth) return c.json({ error: "sign-in-off" }, 503);
     const { id, address, signature } = (await c.req.json().catch(() => ({}))) as { id?: unknown; address?: unknown; signature?: unknown };
-    if (typeof id !== "string" || typeof address !== "string" || !TRADER_ADDRESS.test(address) || signature === undefined) return c.json({ error: "bad-request" }, 400);
+    if (typeof id !== "string" || id.length > 2048 || typeof address !== "string" || !TRADER_ADDRESS.test(address) || signature === undefined) return c.json({ error: "bad-request" }, 400);
     const session = await ctx.auth.open(id, address, signature);
     if (!session) return c.json({ error: "bad-signature" }, 401);
     return c.json({ token: session.token, address, expiresAt: isoOrNull(session.expiresAtSeconds) }, 201);
@@ -423,6 +425,9 @@ export function createApp(ctx: ApiContext): Hono {
         return c.json({ error: "bad-plan" }, 400);
       }
       if (BigInt(plan.copySize) > BigInt(plan.dailyCap)) return c.json({ error: "bad-plan" }, 400);
+      if (BigInt(plan.copySize) < MIN_COPY_UQOR || plan.cooldownSeconds < MIN_COOLDOWN_SECONDS) {
+        return c.json({ error: "below-floor", minCopySizeUqor: MIN_COPY_UQOR.toString(), minCooldownSeconds: MIN_COOLDOWN_SECONDS }, 400);
+      }
       const previous = {
         copySize: follower.copySize,
         dailyCap: follower.dailyCap,
@@ -450,22 +455,36 @@ export function createApp(ctx: ApiContext): Hono {
     });
   });
 
+  /** Stop and start are saved like any other change: a stopped pair stays stopped after a restart. */
+  const setStop = (find: () => Follower | undefined, stopped: boolean) =>
+    oneAtATime(async () => {
+      const follower = find();
+      if (!follower) return { status: 404 as const, body: { error: "not-found" } };
+      const before = follower.stopped;
+      // A stop takes effect at once, before the disk: no copy slips through while it saves. A start
+      // takes effect only once saved: a failed save never leaves a window where copies resume.
+      if (stopped) follower.stopped = true;
+      const saved = await save(state.followers.map((f) => (f === follower ? { ...f, stopped } : f)));
+      if (!saved) {
+        follower.stopped = before;
+        return { status: 500 as const, body: { error: "not-saved" } };
+      }
+      follower.stopped = stopped;
+      return { status: 200 as const, body: { follower: followerView(follower, state, dailyCap) } };
+    });
+
   const setMine = (stopped: boolean): MiddlewareHandler => async (c) => {
     const me = who(c);
     if (!me) return c.json({ error: "signed-out" }, 401);
-    const follower = mine(me).find((f) => f.trader === c.req.param("trader"));
-    if (!follower) return c.json({ error: "not-found" }, 404);
-    follower.stopped = stopped;
-    return c.json({ follower: followerView(follower, state, dailyCap) });
+    const r = await setStop(() => mine(me).find((f) => f.trader === c.req.param("trader")), stopped);
+    return c.json(r.body, r.status);
   };
   app.post("/me/follows/:trader/stop", setMine(true));
   app.post("/me/follows/:trader/start", setMine(false));
 
   const setStopped = (stopped: boolean): MiddlewareHandler => async (c) => {
-    const follower = state.followers.find((f) => f.id === c.req.param("id"));
-    if (!follower) return c.json({ error: "not-found" }, 404);
-    follower.stopped = stopped;
-    return c.json({ follower: followerView(follower, state, dailyCap) });
+    const r = await setStop(() => state.followers.find((f) => f.id === c.req.param("id")), stopped);
+    return c.json(r.body, r.status);
   };
 
   app.post("/followers/:id/stop", requireToken, setStopped(true));

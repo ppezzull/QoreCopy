@@ -1,8 +1,9 @@
-// The attack lab on the testnet: `house` plays the trader. Copies are paid by the wallet that
-// already allowed copying (the account in data/follows.json). The relayer submits them.
+// The attack lab on the testnet: `house` plays the trader. Copies are paid by the wallet named in
+// QORECOPY_LAB_COPIER, which must have allowed copying. The relayer submits them. The web app sets
+// it to the signed-in wallet that starts the run: nobody's wallet pays for a run they did not start.
 // Results go to evidence/lab.json, read by the attack page.
 // Attack 1 spends 1 fUSD from the house on pool 3.
-//   pnpm lab
+//   QORECOPY_LAB_COPIER=qor1... pnpm lab
 import { unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { swapsInTxs, type AmmSwap } from "../packages/core/src/index.ts";
@@ -51,11 +52,23 @@ const config = await loadConfig();
 useNetwork(config.network);
 say(only === undefined ? "lab: started" : `lab: started test ${only}`);
 const house = await loadAccount("house");
-const followsFile = process.env.QORECOPY_FOLLOWS ?? new URL("../data/follows.json", import.meta.url);
-const follows = JSON.parse(await readFile(followsFile, "utf8")) as { mirror: string | null; account?: string }[];
-const copier = follows.find((f) => f.mirror === null && typeof f.account === "string")?.account;
-if (!copier) throw new Error("no wallet in data/follows.json: sign in and follow a trader first, so the lab knows which account pays");
+const copier = process.env.QORECOPY_LAB_COPIER ?? "";
+if (!/^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/.test(copier)) {
+  say("lab: stopped: set QORECOPY_LAB_COPIER to the wallet that pays the copies (it must have allowed copying)");
+  process.exit(1);
+}
 const hand = await createRealHand([], config.journal);
+// A wallet that cannot pay or has not allowed copying would only fill the public cards with
+// failures. Checked before anything runs, and nothing is written when it fails.
+const needed = config.policy.copySize * BigInt(only === undefined ? 5 : 2);
+if (!(await hand.allowed(copier))) {
+  say("lab: stopped: the paying wallet has not allowed copying");
+  process.exit(1);
+}
+if ((await balance(copier)) < needed) {
+  say(`lab: stopped: the paying wallet needs at least ${Number(needed) / 1e6} QOR for this run`);
+  process.exit(1);
+}
 const registered = await registerPqcKey(house);
 if (registered) say(`lab: registered house key ${registered}`);
 say(`lab: copier ${copier}`);
