@@ -81,7 +81,7 @@ qc1|t:<first 10 of the trader>|p:<pool>|a:<tokenIn>:<amount>:<tokenOut>:<amount>
 
 A follower that is stopped sends one last receipt with the note `qc|stop|<trader>` and then copies nothing until started again.
 
-The live chain accepts `MsgSwapExactIn` and `MsgCrossVMCall` in one transaction. On 2026-12-02 `scripts/spike-crossvm.ts swap-receipt` landed one (`5EF3BC55542ECECE426A3B7C810A91A24C6821F00443666E239C8D75537CBFD6`) and `qday-receipts` counted a new receipt at the same height; `pnpm evidence` re-reads it. The journal is deployed at `0x56191CA3B7443999183940094893e1754da7075f`. The daemon does not use it yet: `config/testnet.json` still has `"journal": null`, so a copy made by the daemon carries its receipt as a `qc1|` note in the memo (`packages/core/src/policy.ts`), not through the journal. The `recordAndRevert` variant ran out of gas on its one attempt and is not measured.
+The live chain accepts `MsgSwapExactIn` and `MsgCrossVMCall` in one transaction. On 2026-12-02 `scripts/spike-crossvm.ts swap-receipt` landed one (`5EF3BC55542ECECE426A3B7C810A91A24C6821F00443666E239C8D75537CBFD6`) and `qday-receipts` counted a new receipt at the same height; `pnpm evidence` re-reads it. The journal is deployed at `0x56191CA3B7443999183940094893e1754da7075f`. The production daemon uses it: `QORECOPY_JOURNAL` is set on Dokploy, and `config/testnet.json` keeps `"journal": null` as the default. A copy made by the daemon (`22E59D0ADDECE6D20BD8BC38DBDB312CC8203296F040BC81D7DC0C939175AA44`, lab attack 2) carries the swap, the journal call and a `qc1|` note in the memo (`packages/core/src/policy.ts`). Before each copy the hand reads the signer's EVM window and opens a new one at the chain's maximum when it is nearly spent; a copy the chain still refuses fails and is recorded as failed. The `recordAndRevert` variant ran out of gas on its one attempt and is not measured.
 
 ## Configuration
 
@@ -101,6 +101,6 @@ The daemon runs level B: the copy limits are our code, and the chain adds only i
 | The journal contract reverts if the bridge refuses | 14 Foundry tests with a mocked bridge, `pnpm test:contracts`. A mock proves nothing about the live chain |
 | The eye sees a trader's swap within milliseconds | Measured on 10 live swaps, 2026-11-30 (step D above) |
 | A hybrid signed swap on chain | `C58DC93125E4476C…` carries `pqc_hybrid_verify status=verified` (`pnpm evidence`) |
-| Swap and receipt in one transaction | `5EF3BC55542ECECE…`, run by `scripts/spike-crossvm.ts`, not yet by the daemon (`pnpm evidence`) |
+| Swap and receipt in one transaction | `5EF3BC55542ECECE…`, run by `scripts/spike-crossvm.ts`, and `22E59D0ADDECE6D2…` by the production daemon (`pnpm evidence`) |
 | Level A limits enforced by the chain | TODO(spike A) |
 | A real copy, end to end | Four copies landed during the lab on 2026-12-02 (`evidence/lab.json`). `pnpm evidence` re-checks every claim against the chain and exits non zero while any row is unconfirmed |

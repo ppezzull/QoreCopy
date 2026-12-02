@@ -2,7 +2,7 @@
 
 How to check QoreCopy in a few minutes. Everything here is on the public testnet `qorechain-diana` (REST `https://api-testnet.qore.host`, RPC `https://rpc-testnet.qore.host`). All commands run from a clone of this repository.
 
-An honest note first: the code and its local tests are in place, and copies have been sent on the testnet. The five attacks of the lab ran on 2026-12-02 and four copies landed (hashes in `evidence/lab.json`). `QoreCopyJournal` is deployed and one swap plus receipt in the same transaction is proven on chain, but the daemon does not use it yet. The wallet flow is not proven on chain. The transaction hashes below that are still marked TODO stay unconfirmed, and `pnpm evidence` exits non zero while any row is unconfirmed. This file is updated as hashes land, before the deadline.
+An honest note first: the code and its local tests are in place, and copies have been sent on the testnet. The five attacks of the lab ran on 2026-12-02 and four copies landed (hashes in `evidence/lab.json`). `QoreCopyJournal` is deployed and one swap plus receipt in the same transaction is proven on chain, and the production daemon uses it: a lab copy paid by a signed-in wallet (`22E59D0A…`, 2026-12-02) carries a swap and a Cross-VM receipt in one transaction. The QoreX sign-in itself is not recorded as evidence. The transaction hashes below that are still marked TODO stay unconfirmed, and `pnpm evidence` exits non zero while any row is unconfirmed. This file is updated as hashes land, before the deadline.
 
 ## Three minutes without keys
 
