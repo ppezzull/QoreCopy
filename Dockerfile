@@ -8,6 +8,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps ./apps
 COPY packages ./packages
 COPY config ./config
+COPY scripts ./scripts
 RUN pnpm install --frozen-lockfile
 
 FROM base AS daemon

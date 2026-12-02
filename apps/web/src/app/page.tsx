@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 // Leaderboard row as in a trading app's table: rank, trader, figures, the follow button.
-function TraderRow({ l, rank }: { l: Leader; rank: number }) {
+function TraderRow({ l, rank, you }: { l: Leader; rank: number; you: boolean }) {
   return (
     <tr>
       <td className="num w-10 text-fog">{rank}</td>
@@ -53,7 +53,7 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
       <td className="r text-fog">{fmtMinAgo(l.lastSwapMinAgo)}</td>
       <td className="r">
         <span className="inline-flex justify-end">
-          <FollowToggle trader={l.addr} followed={l.followed} stats={{ n: l.n, swapsPerDay: l.swapsPerDay }} />
+          {you ? <span className="text-xs text-fog">You</span> : <FollowToggle trader={l.addr} followed={l.followed} stats={{ n: l.n, swapsPerDay: l.swapsPerDay }} />}
         </span>
       </td>
     </tr>
@@ -253,7 +253,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </thead>
               <tbody>
                 {listed.map(({ l, rank }) => (
-                  <TraderRow key={l.addr} l={l} rank={rank} />
+                  <TraderRow key={l.addr} l={l} rank={rank} you={me?.address === l.addr} />
                 ))}
               </tbody>
             </table>
@@ -330,8 +330,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <QuestCard followed={followed.length} copied={copied} skipped={skipped} api={browserApi()} />
           <section className="glass flex items-center justify-between gap-4 p-4">
             <div>
-              <p className="text-sm font-medium">Attack lab</p>
-              <p className="mt-0.5 text-xs text-fog">Five attack scenarios against the copy pipeline, with results once run on testnet.</p>
+              <p className="text-sm font-medium">Feature tests</p>
+              <p className="mt-0.5 text-xs text-fog">Five situations that check a limit, with the chain result once each one runs.</p>
             </div>
             <Link href="/lab" className="btn btn-ghost shrink-0">
               Open

@@ -108,7 +108,8 @@ function useFollow() {
         }
         router.refresh();
       } else if (res.status === 400) {
-        fail("Not a qor1 address you can follow.");
+        const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+        fail(error === "own-address" ? "You cannot follow your own wallet." : "Not a qor1 address you can follow.");
       } else if (res.status === 401) {
         // Signed out: open the QoreX sign-in from the header, then finish this follow once it lands.
         // A second 401 right after a sign-in stops here instead of asking again.

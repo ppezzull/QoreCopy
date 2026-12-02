@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { EditFollow } from "@/components/follow";
-import { CopiesFeed } from "@/components/copies-feed";
+import { LiveCopies } from "@/components/copies-feed";
 import { Down } from "@/components/down";
 import { Pill } from "@/components/fomo";
 import { IsoCopy } from "@/components/iso";
 import { PageHero } from "@/components/page-hero";
-import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
+import { Panel } from "@/components/panels";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import "@/app/scroll.css";
@@ -25,7 +25,6 @@ export default async function CopiesPage() {
   const copies = (copiesRes?.copies ?? []).filter((c) => mineIds.has(c.followerId));
   const traders: Record<string, string> = {};
   for (const f of followers) traders[f.id] = f.trader;
-  const count = (status: Copy["status"]) => copies.filter((c) => c.status === status).length;
   const pickTrader = (
     <Link href="/#traders" className="font-semibold text-lilac hover:underline">
       Pick a trader
@@ -53,45 +52,13 @@ export default async function CopiesPage() {
       ) : copiesRes === null ? (
         <Down what="The copy feed" />
       ) : (
-        <div className="space-y-4">
-          <section aria-label="Totals" className="sv-card grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatTile label="Followed swaps seen" value={copies.length} />
-            <StatTile label="Copied" value={count("copied")} />
-            <StatTile label="Skipped" value={count("skipped")} tone={count("skipped") ? "text-rust" : "text-chalk"} />
-            <StatTile label="Failed" value={count("failed")} tone={count("failed") ? "text-blood" : "text-chalk"} />
-          </section>
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <section className="rise glass min-w-0">
-            <div className="phead">
-              <h2>Copy feed</h2>
-              <span className="text-xs text-fog">newest first</span>
-            </div>
-            <div className="px-2 pb-2">
-              <CopiesFeed
-                key={me.address}
-                initial={copies}
-                traders={traders}
-                api={browserApi()}
-                filters
-                empty={
-                  followers.length === 0 ? (
-                    <>You follow no trader yet. {pickTrader}, and its next swaps show up here with what we did.</>
-                  ) : undefined
-                }
-              />
-            </div>
-          </section>
-
-          <aside aria-label="Summary" className="space-y-4 lg:sticky lg:top-20">
-
-            <Panel title="Rules at work" note={`What stopped a copy, out of ${copies.length} followed swaps seen.`}>
-              {count("skipped") > 0 ? (
-                <Bars rows={ruleRows(copies)} />
-              ) : (
-                <p className="text-sm text-fog">No rule has stopped a copy yet.</p>
-              )}
-            </Panel>
-
+        <LiveCopies
+          key={me.address}
+          initial={copies}
+          traders={traders}
+          api={browserApi()}
+          empty={followers.length === 0 ? <>You follow no trader yet. {pickTrader}, and its next swaps show up here with what we did.</> : undefined}
+          budgets={
             <Panel title="Your budgets today" note="Each followed trader has its own daily cap.">
               {followers.length === 0 && <p className="text-sm text-fog">No budget yet. {pickTrader} to set one.</p>}
               <ul className="space-y-4">
@@ -124,9 +91,8 @@ export default async function CopiesPage() {
                 })}
               </ul>
             </Panel>
-          </aside>
-        </div>
-        </div>
+          }
+        />
       )}
     </div>
   );

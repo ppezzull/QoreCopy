@@ -59,6 +59,8 @@ export function createBrain(opts: {
   journal: string | null;
   hand: Hand;
   nowSeconds?: () => number;
+  /** A blocked or failed copy. Successful copies are left to the chain. */
+  onBlocked?: (record: CopyRecord) => void;
 }) {
   const { state, policy, hand } = opts;
   const now = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
@@ -100,6 +102,7 @@ export function createBrain(opts: {
       follower[record.status === "copied" ? "copies" : "skipped"] += 1;
       state.copies.unshift(record);
       if (state.copies.length > MAX_RECORDS) state.copies.length = MAX_RECORDS;
+      if (record.status !== "copied") opts.onBlocked?.(record);
       emit(state, type, record);
     };
     const skip = (rule: number, reason: string) => {

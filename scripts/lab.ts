@@ -27,7 +27,7 @@ const log = console.log.bind(console);
 console.log = (...args: unknown[]) => {
   const line = args.map((part) => String(part)).join(" ");
   // runLab prints one line per finished attack. Keep that line where the page can read it.
-  if (line.startsWith("attack-")) writeFileSync(STATUS_FILE, `lab: ${line.slice(0, 240)}\n`);
+  if (line.startsWith("attack-")) writeFileSync(STATUS_FILE, `lab: ${line.replace(/^attack-(\d+)/, "test $1").slice(0, 240)}\n`);
   log(...args);
 };
 
@@ -49,9 +49,10 @@ if (asked !== undefined) {
 
 const config = await loadConfig();
 useNetwork(config.network);
-say(only === undefined ? "lab: started" : `lab: started attack-${only}`);
+say(only === undefined ? "lab: started" : `lab: started test ${only}`);
 const house = await loadAccount("house");
-const follows = JSON.parse(await readFile(new URL("../data/follows.json", import.meta.url), "utf8")) as { mirror: string | null; account?: string }[];
+const followsFile = process.env.QORECOPY_FOLLOWS ?? new URL("../data/follows.json", import.meta.url);
+const follows = JSON.parse(await readFile(followsFile, "utf8")) as { mirror: string | null; account?: string }[];
 const copier = follows.find((f) => f.mirror === null && typeof f.account === "string")?.account;
 if (!copier) throw new Error("no wallet in data/follows.json: sign in and follow a trader first, so the lab knows which account pays");
 const hand = await createRealHand([], config.journal);
@@ -112,7 +113,7 @@ try {
     onAttack: (finished) => writeRuns(finished),
   });
   await writeRuns(runs);
-  say(only === undefined ? `lab: finished, ${runs.filter((r) => r.outcome === "as-expected").length} of 5 as expected` : `lab: finished attack-${only}, ${runs[0]?.outcome ?? "unexpected"}`);
+  say(only === undefined ? `lab: finished, ${runs.filter((r) => r.outcome === "as-expected").length} of 5 passed` : `lab: finished test ${only}, ${runs[0]?.outcome === "as-expected" ? "passed" : "did not hold"}`);
   if (runs.some((r) => r.outcome !== "as-expected")) process.exitCode = 1;
 } catch (e) {
   const raw = (e as Error).message ?? "";

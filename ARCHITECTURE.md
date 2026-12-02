@@ -51,7 +51,7 @@ A copy paid by a wallet user is different: the daemon holds no key of theirs. Th
 
 ### The index and the API (`apps/daemon/src/main.ts`, `api/`)
 
-At startup the index downloads the AMM history with `tx_search` and rebuilds the leaderboard in memory: swaps, QOR volume, buys and sells, last swap per trader. After that it refreshes from the latest page every 10 seconds. There is no database: a restart rebuilds from the chain.
+At startup the index downloads the AMM history with `tx_search` and rebuilds the leaderboard in memory: swaps, QOR volume, buys and sells, last swap per trader. After that it refreshes from the latest page every 10 seconds. There is no database. A restart rebuilds successful copies from the chain. A copy that was blocked or failed is one line in `blocked.jsonl`, next to the follows file, and is read back on startup.
 
 The API is Hono on `127.0.0.1:8787`. Reads, open: `GET /health`, `/leaders`, `/leaders/:address/swaps`, `/followers` (the mirror pairs only), `/copies`, `/copies/stream` (SSE), `/lab/runs/:id`, and `GET /auth/config` (chain id, whether sign-in is on, the relayer, the per-user limit). Operator writes, behind a token in `X-QoreCopy-Token`, refusing everyone when no token is configured: `POST /follows {trader}`, `DELETE /follows/:id`, `POST /followers/:id/stop` and `/start`. Wallet user writes, behind a session token from sign-in: `POST /auth/challenge`, `POST /auth/session`, `DELETE /auth/session`, `GET /me`, `POST /me/follows {trader}`, `DELETE /me/follows/:trader`, `POST /me/follows/:trader/stop` and `/start`. The wallet endpoints answer 503 when no relayer is configured (`apps/daemon/src/api/app.ts`).
 
@@ -87,7 +87,7 @@ TODO(spike C): whether the live chain accepts `MsgSwapExactIn` and `MsgCrossVMCa
 
 Everything variable lives in `config/testnet.json`: chain id and endpoints, the receipts contract, the journal address (null until deployed), the policy values of the eight rules, the token names and decimals, the mirror account names (`mirrors`), the example pairs seeded on a first run (`examples`), the optional per-user trader limit (`tradersPerUser`, default 2) and the API port. Money values are decimal strings because JSON cannot hold big integers. `QORECOPY_CONFIG` selects a different file; `QORECOPY_JOURNAL` overrides the journal address; `QORECOPY_FOLLOWS` selects a different follows file. No `if` on the network anywhere in the code.
 
-Secrets stay in the daemon environment. Locally that is `.env.local`. On Dokploy, set `RELAYER_MNEMONIC` in the compose app environment. The web service does not receive it. The names are in `.env.example`. The one the daemon reads is `RELAYER_MNEMONIC`. Nothing else is stored anywhere. For local development without a wallet, `QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature; the daemon refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`).
+Secrets stay in the environment. Locally that is `.env.local`. On Dokploy, set `RELAYER_MNEMONIC` and `HOUSE_MNEMONIC` on the compose app. The daemon copies with the relayer key. The lab process also needs the house key, because the house account is the trader in an attack. The names are in `.env.example`. Nothing else is stored anywhere. For local development without a wallet, `QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature; the daemon refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`).
 
 ## Level A or level B, and why
 

@@ -16,6 +16,17 @@ function repoRoot(): string {
   return path.resolve(process.cwd(), "../..");
 }
 
+/** The two account keys, from the environment first and from .env.local when that is how the machine is set up. Nothing is printed. */
+function accountKeys(root: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of ["HOUSE_MNEMONIC", "RELAYER_MNEMONIC"]) {
+    const value = process.env[key];
+    if (value) out[key] = value;
+  }
+  if (out.HOUSE_MNEMONIC && out.RELAYER_MNEMONIC) return out;
+  return { ...readAccountKeys(path.join(root, ".env.local")), ...out };
+}
+
 /** Pulls the two account keys the lab needs. A broken line in the file is skipped, and nothing is printed. */
 function readAccountKeys(file: string): Record<string, string> {
   const want = new Set(["HOUSE_MNEMONIC", "RELAYER_MNEMONIC"]);
@@ -90,12 +101,12 @@ export async function POST(req: Request) {
   }
 
   const root = repoRoot();
-  const keys = readAccountKeys(path.join(root, ".env.local"));
+  const keys = accountKeys(root);
   if (!keys.HOUSE_MNEMONIC || !keys.RELAYER_MNEMONIC) {
-    return Response.json({ error: "HOUSE_MNEMONIC and RELAYER_MNEMONIC must both be in .env.local" }, { status: 400 });
+    return Response.json({ error: "Set HOUSE_MNEMONIC and RELAYER_MNEMONIC in the environment." }, { status: 400 });
   }
   mkdirSync(path.dirname(LOG_FILE), { recursive: true });
-  writeFileSync("/tmp/qorecopy-lab.status", only === undefined ? "lab: starting\n" : `lab: starting attack-${only}\n`);
+  writeFileSync("/tmp/qorecopy-lab.status", only === undefined ? "lab: starting\n" : `lab: starting test ${only}\n`);
   writeFileSync(LOG_FILE, "");
   child = spawn(process.execPath, only === undefined ? ["scripts/lab.ts"] : ["scripts/lab.ts", only], {
     cwd: root,
