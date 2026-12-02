@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
 import { streamSSE } from "hono/streaming";
+import { bodyLimit } from "hono/body-limit";
 import { readFile } from "node:fs/promises";
 import type { AmmSwap, Leader } from "@qorecopy/core";
 import type { Auth } from "../auth.ts";
@@ -248,10 +249,15 @@ export const labRunView = (r: LabRun): LabRunView => ({
 // Browsers on either loopback host may call the GET endpoints cross-origin; nothing else.
 const localOrigin = (origin: string) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
+/** Open live streams the daemon serves at once. Each one is written on every event. */
+const MAX_STREAMS = 200;
+
 export function createApp(ctx: ApiContext): Hono {
   const { state, token, tokenName, dailyCap } = ctx;
   const limit = ctx.tradersPerUser ?? 2;
   const app = new Hono();
+  // Every body the daemon takes is a few hundred bytes: anything larger is refused before it is parsed.
+  app.use("*", bodyLimit({ maxSize: 8 * 1024, onError: (c) => c.json({ error: "too-large" }, 413) }));
 
   /** The signed-in wallet behind this request, or null. */
   const who = (c: Context): string | null => ctx.auth?.who(c.req.header("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]) ?? null;
@@ -536,8 +542,9 @@ export function createApp(ctx: ApiContext): Hono {
 
   app.get("/copies", (c) => c.json({ copies: state.copies.map((r) => copyView(r, tokenName)) }));
 
+  // shortcut: one global cap, not per client; a per-IP limit belongs to the proxy in front.
   app.get("/copies/stream", (c) =>
-    streamSSE(c, async (stream) => {
+    state.listeners.size >= MAX_STREAMS ? c.json({ error: "busy" }, 503) : streamSSE(c, async (stream) => {
       let unsubscribe: (() => void) | undefined;
       const send = async (event: string, data: unknown) => {
         await stream.writeSSE({ event, data: JSON.stringify(data) });

@@ -13,6 +13,9 @@ import {
 } from "@qorechain/sdk";
 import { encodeFunctionData, hexToBytes, parseAbi } from "viem";
 
+/** Every copy waits in one shared queue: a chain read that hangs must fail, not stall everyone. */
+const timeout = () => AbortSignal.timeout(10_000);
+
 export { closeEvmWindowMsg, openEvmWindowMsg } from "@qorechain/sdk";
 /** The network the hand talks to: testnet by default, the daemon sets it from its config. */
 export const net = { chainId: "qorechain-diana", rest: "https://api-testnet.qore.host", rpc: "https://rpc-testnet.qore.host" };
@@ -27,7 +30,7 @@ export const GAS_FALLBACK = 800_000;
 export const MAX_FEE_UQOR = BigInt(Math.ceil(GAS_FALLBACK * GAS_PRICE));
 
 export async function balance(address: string, denom = "uqor"): Promise<bigint> {
-  const r = await fetch(`${net.rest}/cosmos/bank/v1beta1/balances/${address}`);
+  const r = await fetch(`${net.rest}/cosmos/bank/v1beta1/balances/${address}`, { signal: timeout() });
   if (!r.ok) return 0n;
   const b = ((await r.json()).balances as { denom: string; amount: string }[]).find((x) => x.denom === denom);
   return BigInt(b?.amount ?? 0);
@@ -42,7 +45,7 @@ export async function loadAccount(name: string): Promise<UnifiedAccount> {
 
 /** account number and sequence over net.rest; zero for an account the chain has not seen yet. */
 export async function sequence(address: string): Promise<{ accountNumber: bigint; sequence: bigint }> {
-  const r = await fetch(`${net.rest}/cosmos/auth/v1beta1/accounts/${address}`);
+  const r = await fetch(`${net.rest}/cosmos/auth/v1beta1/accounts/${address}`, { signal: timeout() });
   if (!r.ok) return { accountNumber: 0n, sequence: 0n };
   const a = (await r.json()).account;
   const base = a?.base_account ?? a ?? {};
@@ -68,6 +71,7 @@ export async function broadcast(acc: UnifiedAccount, messages: EncodeObject[], m
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ tx_bytes: Buffer.from(probe.txRawBytes).toString("base64") }),
+        signal: timeout(),
       });
       const used = (await sim.json())?.gas_info?.gas_used;
       if (sim.ok && used) gasLimit = Math.ceil(Number(used) * 1.3);
@@ -98,7 +102,7 @@ export interface TxRecord {
 
 /** The chain's own record of a transaction: code, gas, events. Null until it is in a block. */
 export async function txEvents(hash: string): Promise<TxRecord | null> {
-  const r = await fetch(`${net.rest}/cosmos/tx/v1beta1/txs/${hash}`);
+  const r = await fetch(`${net.rest}/cosmos/tx/v1beta1/txs/${hash}`, { signal: timeout() });
   if (!r.ok) return null;
   const t = (await r.json()).tx_response;
   const events: { type: string; attributes: { key: string; value: string }[] }[] = t.events ?? [];
@@ -114,7 +118,7 @@ export async function txEvents(hash: string): Promise<TxRecord | null> {
 export async function waitForTx(hash: string, timeoutMs = 60_000): Promise<TxRecord> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const tx = await txEvents(hash);
+    const tx = await txEvents(hash).catch(() => null); // a read that timed out is a retry, not a failed copy
     if (tx) return tx;
     await new Promise((r) => setTimeout(r, 1500));
   }
@@ -167,7 +171,7 @@ export interface Quote {
 
 export async function quote(poolId: number, denomIn: string, amountIn: bigint): Promise<Quote> {
   const q = new URLSearchParams({ pool_id: String(poolId), denom_in: denomIn, amount_in: String(amountIn) });
-  const r = await fetch(`${net.rest}/qorechain/amm/v1/quote/exact_in?${q}`);
+  const r = await fetch(`${net.rest}/qorechain/amm/v1/quote/exact_in?${q}`, { signal: timeout() });
   if (!r.ok) throw new Error(`quote failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
   const j = await r.json();
   return { amountOut: BigInt(j.amount_out), fee: BigInt(j.fee), impactBps: j.impact_bps };
@@ -175,7 +179,7 @@ export async function quote(poolId: number, denomIn: string, amountIn: bigint): 
 
 /** Reserves of a pool, by denom. */
 export async function poolReserves(poolId: number): Promise<Record<string, bigint>> {
-  const r = await fetch(`${net.rest}/qorechain/amm/v1/pools/${poolId}`);
+  const r = await fetch(`${net.rest}/qorechain/amm/v1/pools/${poolId}`, { signal: timeout() });
   if (!r.ok) throw new Error(`pool ${poolId} failed: HTTP ${r.status}`);
   // The chain wraps the pool as {"pool": {...}}; an unwrapped answer is accepted too.
   const j = await r.json();

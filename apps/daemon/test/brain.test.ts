@@ -87,6 +87,16 @@ describe("the brain", () => {
     expect(state.copies.filter((c) => c.status === "skipped").every((c) => c.rule === 3)).toBe(true);
   });
 
+  it("never copies a copy: a swap sent through authz is indexed but not copied", async () => {
+    const f = fakeHand();
+    const { state, brain } = setup(f.hand);
+    brain.onSwap(swap({ viaAuthz: true }));
+    await brain.idle();
+    expect(f.sent).toHaveLength(0);
+    expect(state.copies).toHaveLength(0);
+    expect([...state.swapsByTrader.values()].flat()).toHaveLength(1);
+  });
+
   it("never copies for a stopped follower", async () => {
     const f = fakeHand();
     const { state, brain } = setup(f.hand);

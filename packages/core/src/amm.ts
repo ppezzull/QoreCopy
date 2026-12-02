@@ -13,6 +13,8 @@ export interface AmmSwap {
   amountIn: bigint;
   amountOut: bigint;
   feeBps: number;
+  /** Sent through authz (MsgExec): how every copy is sent, ours or another copier's. */
+  viaAuthz?: boolean;
 }
 
 /** Shape of one entry of the `txs` array returned by CometBFT `tx_search`. */
@@ -47,6 +49,7 @@ export function parseAmmSwap(txHash: string, height: bigint, event: RpcEvent): A
     amountIn: BigInt(a.amount_in),
     amountOut: BigInt(a.amount_out),
     feeBps: Number(a.fee_bps),
+    ...(a.authz_msg_index !== undefined ? { viaAuthz: true } : {}),
   };
 }
 

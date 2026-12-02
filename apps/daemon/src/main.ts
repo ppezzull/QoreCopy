@@ -32,10 +32,11 @@ const PERMISSION_DAYS = 30;
 const TESTNETS = ["qorechain-diana"];
 
 async function getJson(url: string, body?: unknown): Promise<unknown> {
-  const r = await fetch(url, body === undefined ? undefined : {
+  const r = await fetch(url, body === undefined ? { signal: AbortSignal.timeout(10_000) } : {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!r.ok) throw new Error(`${url.split("/").pop()}: HTTP ${r.status}`);
   return r.json();

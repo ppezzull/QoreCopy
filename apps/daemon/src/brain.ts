@@ -223,6 +223,9 @@ export function createBrain(opts: {
     /** Records the swap in the index and, for every account that copies that trader, acts on it. */
     onSwap(swap: AmmSwap): void {
       rememberSwap(state, swap);
+      // A swap sent through authz is a copy. Copying copies would let two wallets that follow each other
+      // trade back and forth until their budgets run out, so only a trader's own swaps are copied.
+      if (swap.viaAuthz) return;
       for (const follower of state.followers) {
         // Only what the trader does after the follow counts. The eye replays the latest page of
         // swaps when it starts and when it falls back to polling: those are history, not signals.
@@ -230,6 +233,8 @@ export function createBrain(opts: {
         const key = `${follower.id}:${swap.txHash}:${swap.msgIndex}`;
         if (decided.has(key)) continue;
         decided.add(key);
+        // The eye and the index only replay recent swaps, so the oldest keys can go.
+        if (decided.size > 20_000) decided.delete(decided.values().next().value!);
         const queue = follower.mirror ?? RELAYER_QUEUE;
         queues.set(
           queue,

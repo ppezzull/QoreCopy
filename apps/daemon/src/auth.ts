@@ -90,10 +90,11 @@ export function createAuth(opts: {
       }
       const challenge = read(id);
       if (!challenge || challenge.address !== address || challenge.expires < now() || used.has(challenge.message)) return null;
-      const ok = await opts.verify({ address, message: challenge.message, signature }).catch(() => false);
-      // Checked again after the wait: two requests racing with one signature get one session.
-      if (!ok || used.has(challenge.message)) return null;
+      // One attempt per challenge, good signature or not: a replayed challenge never makes the daemon ask the
+      // chain again, and two requests racing with one signature get one session.
       used.set(challenge.message, challenge.expires);
+      const ok = await opts.verify({ address, message: challenge.message, signature }).catch(() => false);
+      if (!ok) return null;
       const token = randomBytes(32).toString("hex");
       const expiresAtSeconds = now() + SESSION_SECONDS;
       sessions.set(hashOf(token), { address, expires: expiresAtSeconds });

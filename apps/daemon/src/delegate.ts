@@ -45,7 +45,7 @@ export interface GrantView {
 
 /** The grants `granter` gave `grantee`, as the chain holds them now. */
 export async function grantsTo(rest: string, granter: string, grantee: string): Promise<GrantView[]> {
-  const r = await fetch(`${rest}/cosmos/authz/v1beta1/grants?granter=${granter}&grantee=${grantee}`);
+  const r = await fetch(`${rest}/cosmos/authz/v1beta1/grants?granter=${granter}&grantee=${grantee}`, { signal: AbortSignal.timeout(10_000) });
   if (!r.ok) return [];
   const grants = ((await r.json()).grants ?? []) as { authorization?: { msg?: string }; expiration?: string | null }[];
   return grants.map((g) => ({ msg: g.authorization?.msg ?? "", expiration: g.expiration ?? null }));
