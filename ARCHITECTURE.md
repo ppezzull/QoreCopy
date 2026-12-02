@@ -102,5 +102,5 @@ The daemon runs level B: the copy limits are our code, and the chain adds only i
 | The eye sees a trader's swap within milliseconds | Measured on 10 live swaps, 2026-11-30 (step D above) |
 | A hybrid signed swap on chain | `C58DC93125E4476C…` carries `pqc_hybrid_verify status=verified` (`pnpm evidence`) |
 | Swap and receipt in one transaction | `5EF3BC55542ECECE…`, run by `scripts/spike-crossvm.ts`, and `22E59D0ADDECE6D2…` by the production daemon (`pnpm evidence`) |
-| Level A limits enforced by the chain | TODO(spike A) |
+| Level A limits enforced by the chain | Not built |
 | A real copy, end to end | Four copies landed during the lab on 2026-12-02 (`evidence/lab.json`). `pnpm evidence` re-checks every claim against the chain and exits non zero while any row is unconfirmed |

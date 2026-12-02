@@ -19,3 +19,6 @@ packages/contracts/lib/
 
 # Foundry deploy output (transaction logs)
 packages/contracts/broadcast/
+
+# Cursor editor settings, local only
+.cursor/

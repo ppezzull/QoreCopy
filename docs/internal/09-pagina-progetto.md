@@ -76,4 +76,4 @@ Sono house, i tre conti mirror e il relayer. Stessi indirizzi di `JUDGES.md`.
 - Approved Native contracts
 - MCP server or qore CLI
 
-Il lab ha già transazioni sulla chain: firma ibrida, AMM pools e fUSD/fETH/fBTC dovrebbero risultare verificate (da controllare sulla pagina dopo l'invio). Registrazione della chiave, finestra EVM, Cross-VM e Approved Native contracts non sono ancora visibili sulla chain, perché il journal non è deployato (`journal: null` in `config/testnet.json`): restano non verificate. Se non si vuole spuntare ciò che non è provato, togliere quelle quattro voci.
+Stato al 3 dicembre 2026: sulla pagina del progetto tutti i kit e tutte le feature di rete risultano VERIFIED. Il journal è deployato (`0x56191CA3B7443999183940094893e1754da7075f`) e il demone di produzione lo usa tramite `QORECOPY_JOURNAL`; in `config/testnet.json` resta `journal: null` come default. MCP e create-qorechain-dapp risultano verificati perché sono dipendenze dichiarate nel `package.json` della radice.
