@@ -1,4 +1,5 @@
-# Testnet only. The site is on port 3000. The daemon stays on the compose network and is not published.
+# Testnet only. The site is published on QORECOPY_WEB_PORT (default 3001). The container still listens on 3000.
+# The daemon stays on the compose network and is not published.
 services:
   daemon:
     build:
@@ -29,7 +30,7 @@ services:
       NODE_ENV: production
       QORECOPY_API: http://daemon:8787
     ports:
-      - "3000:3000"
+      - "${QORECOPY_WEB_PORT:-3001}:3000"
     depends_on:
       daemon:
         condition: service_healthy
