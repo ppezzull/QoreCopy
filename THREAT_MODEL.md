@@ -50,7 +50,7 @@ The rules run in order, the first that trips skips the copy (`packages/core/src/
 | 7 | Quote gives output above zero and impact under 2 percent | Copying into a moved market | Our code at 2 percent; the chain reverts above 5 percent |
 | 8 | `minOut` = quote minus 1 percent tolerance | Slippage between quote and execution | The limit value is computed by our code, but it is enforced by the chain: `MsgSwapExactIn` reverts if the actual output is below `minOut` |
 
-The fee side of rule 6 counts the maximum possible fee, not the measured one: `GAS_FALLBACK` of 800,000 gas at a gas price of 0.15 uqor, that is 0.12 QOR per copy (`apps/daemon/src/hand.ts`, `MAX_FEE_UQOR`). A measured AMM transaction on this chain cost 47,259 uqor, about 0.047 QOR (`docs/internal/07-riferimenti.md`). The budget is therefore conservative per copy.
+The fee side of rule 6 counts a fixed fee, not the measured one: `GAS_FALLBACK` of 800,000 gas at a gas price of 0.15 uqor, that is 0.12 QOR per copy (`apps/daemon/src/hand.ts`, `MAX_FEE_UQOR`). A measured AMM transaction on this chain cost 47,259 uqor, about 0.047 QOR (`docs/internal/07-riferimenti.md`), but a copy with its journal receipt paid 0.2497 QOR (`54573080…`, 2026-12-02), so with the journal on the budget undercounts the real fee, which the relayer pays, not the user.
 
 ## Post-quantum signing
 
