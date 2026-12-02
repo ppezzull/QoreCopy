@@ -4,7 +4,7 @@ import { buildLeaders, swapsInTxs, type RpcTransaction } from "@qorecopy/core";
 import { verifyMessageWithChain } from "@qorechain/qoresign/network";
 import { createApp } from "./api/app.ts";
 import { serveApi } from "./api/server.ts";
-import { createAuth } from "./auth.ts";
+import { createAuth, readSessions, writeSessions } from "./auth.ts";
 import { appendBlocked, blockedFile, mergeBlocked, readBlocked } from "./blocked.ts";
 import { createBrain } from "./brain.ts";
 import { loadConfig } from "./config.ts";
@@ -21,6 +21,7 @@ const LAB_FILE = fileURLToPath(new URL("../../../evidence/lab.json", import.meta
 const FOLLOWS_FILE = process.env.QORECOPY_FOLLOWS ?? fileURLToPath(new URL("../../../data/follows.json", import.meta.url));
 const BLOCKED_FILE = blockedFile(FOLLOWS_FILE);
 const PROFILES_FILE = join(dirname(FOLLOWS_FILE), "profiles.json");
+const SESSIONS_FILE = join(dirname(FOLLOWS_FILE), "sessions.json");
 
 const INDEX_POLL_MS = 10_000;
 const STOP_POLL_MS = 1_000;
@@ -91,6 +92,10 @@ async function main(): Promise<void> {
       await verifyMessageWithChain({ rest: net.rest, chainId: config.network.chainId, signer: address, data: message, signature: signature as never });
       return true;
     },
+    // A redeploy keeps everyone signed in: the sessions are on the data volume, as token hashes.
+    // Sessions opened with the any-signature dev flag are never kept: they must not outlive it.
+    saved: insecure ? [] : await readSessions(SESSIONS_FILE),
+    save: insecure ? undefined : (sessions) => writeSessions(SESSIONS_FILE, sessions),
   });
   const rates = { copySize: config.policy.copySize, fee: MAX_FEE_UQOR };
   const relayer = await hand.relayer();

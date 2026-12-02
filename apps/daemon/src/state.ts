@@ -161,10 +161,11 @@ export function createState(mirrors: Mirror[], followed: (Pair & FollowPlan & { 
   };
 }
 
-const HISTORY_PER_TRADER = 50;
+/** Swaps kept per trader: the whole testnet history fits (a few thousand swaps in all), for the account journey. */
+export const HISTORY_PER_TRADER = 2000;
 
 /**
- * Adds a swap to its trader's history: oldest first, at most 50, no duplicates. Both the eye (live
+ * Adds a swap to its trader's history: oldest first, at most HISTORY_PER_TRADER, no duplicates. Both the eye (live
  * swaps of followed traders) and the index (history of everyone) write here, in any order.
  */
 export function rememberSwap(state: DaemonState, swap: AmmSwap): void {
