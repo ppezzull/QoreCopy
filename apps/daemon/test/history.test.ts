@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AmmSwap } from "@qorecopy/core";
 import { poolReserves } from "../src/hand.ts";
-import { createState, rememberSwap } from "../src/state.ts";
+import { HISTORY_PER_TRADER, createState, rememberSwap } from "../src/state.ts";
 
 const swap = (height: bigint, msgIndex = 0, txHash = "H" + height): AmmSwap => ({
   txHash,
@@ -31,13 +31,14 @@ describe("rememberSwap", () => {
     expect(state.swapsByTrader.get("qor1trader")).toHaveLength(2);
   });
 
-  it("keeps the latest 50", () => {
+  it("keeps the latest HISTORY_PER_TRADER", () => {
     const state = createState([]);
-    for (let h = 1n; h <= 60n; h++) rememberSwap(state, swap(h));
+    const n = BigInt(HISTORY_PER_TRADER);
+    for (let h = 1n; h <= n + 10n; h++) rememberSwap(state, swap(h));
     const kept = state.swapsByTrader.get("qor1trader")!;
-    expect(kept).toHaveLength(50);
+    expect(kept).toHaveLength(HISTORY_PER_TRADER);
     expect(kept[0].height).toBe(11n);
-    expect(kept[49].height).toBe(60n);
+    expect(kept[HISTORY_PER_TRADER - 1].height).toBe(n + 10n);
   });
 });
 

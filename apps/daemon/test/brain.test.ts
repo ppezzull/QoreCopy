@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultPolicyConfig, lagBps, swapsInTxs, type AmmSwap, type RpcTransaction } from "@qorecopy/core";
 import { createBrain, type Hand, type CopyRequest } from "../src/brain.ts";
-import { createState, type DaemonState } from "../src/state.ts";
+import { HISTORY_PER_TRADER, createState, type DaemonState } from "../src/state.ts";
 
 const TRADER = "qor1q8xqrzhty03vh3nwspt9g0m42s942mnd8wx48k";
 const FUSD = "erc20:0x97143B771D34ddb9130b807b135Ae675A5a963CA";
@@ -268,13 +268,13 @@ describe("the brain", () => {
     expect(calls).toBe(2);
   });
 
-  it("keeps the last 50 swaps of a trader, also when nobody copies them", async () => {
+  it("keeps the last HISTORY_PER_TRADER swaps of a trader, also when nobody copies them", async () => {
     const f = fakeHand();
     const { state, brain } = setup(f.hand);
-    for (let i = 0; i < 55; i++) brain.onSwap(swap({ sender: "qor1someoneelse", txHash: `H${i}` }));
+    for (let i = 0; i < HISTORY_PER_TRADER + 5; i++) brain.onSwap(swap({ sender: "qor1someoneelse", txHash: `H${i}` }));
     await brain.idle();
     const list = state.swapsByTrader.get("qor1someoneelse")!;
-    expect(list).toHaveLength(50);
+    expect(list).toHaveLength(HISTORY_PER_TRADER);
     expect(list[0].txHash).toBe("H5");
     expect(state.copies).toHaveLength(0);
   });

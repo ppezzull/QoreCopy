@@ -181,6 +181,9 @@ describe("GET /leaders/:address/swaps", () => {
     expect(swaps).toHaveLength(50);
     expect(swaps[0].txHash).toBe("TX59");
     expect(swaps[49].txHash).toBe("TX10");
+    // The account journey asks for more; junk falls back to 50.
+    expect((await (await app.request(`/leaders/${TRADER}/swaps?limit=55`)).json()).swaps).toHaveLength(55);
+    expect((await (await app.request(`/leaders/${TRADER}/swaps?limit=abc`)).json()).swaps).toHaveLength(50);
   });
 
   it("returns an empty list for an unknown address", async () => {
