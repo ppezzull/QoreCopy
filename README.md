@@ -2,7 +2,7 @@
 
 > **Copy trading on QoreChain's native AMM. Every copied swap leaves a receipt on a second ledger, in the same transaction.**
 
-[![Built on QoreChain](https://build.qorechain.io/badge/qorecopy.svg)](https://build.qorechain.io/p/qorecopy) ![Network](https://img.shields.io/badge/Network-qorechain--diana_(testnet)-1f6feb) ![Hybrid](https://img.shields.io/badge/Signature-ML--DSA--87_hybrid-7c3aed) ![Cross-VM](https://img.shields.io/badge/Cross--VM-EVM_to_Native-0ea5e9) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6) ![Foundry](https://img.shields.io/badge/Foundry-1.7.1-5c4ee5) ![Tests](https://img.shields.io/badge/tests-200_%2B_14-16a34a) ![License](https://img.shields.io/badge/License-MIT-lightgrey)
+[![Built on QoreChain](https://build.qorechain.io/badge/qorecopy.svg)](https://build.qorechain.io/p/qorecopy) ![Network](https://img.shields.io/badge/Network-qorechain--diana_(testnet)-1f6feb) ![Hybrid](https://img.shields.io/badge/Signature-ML--DSA--87_hybrid-7c3aed) ![Cross-VM](https://img.shields.io/badge/Cross--VM-EVM_to_Native-0ea5e9) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6) ![Foundry](https://img.shields.io/badge/Foundry-1.7.1-5c4ee5) ![Tests](https://img.shields.io/badge/tests-204_%2B_14-16a34a) ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
 ![QoreCopy](docs/brand/cover.png)
 
