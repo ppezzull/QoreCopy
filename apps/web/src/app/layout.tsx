@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Figtree, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Account } from "@/components/account";
@@ -12,9 +12,9 @@ import type { Picks } from "@/lib/traits";
 import "./globals.css";
 
 // Both are SIL OFL 1.1 and self-hosted by next/font: no request to Google at runtime.
-// Geist for headlines and text (one family, two roles), Geist Mono for numbers, hashes and labels.
-const heading = Geist({ subsets: ["latin"], variable: "--font-heading" });
-const body = Geist({ subsets: ["latin"], variable: "--font-body" });
+// Figtree for headlines and text, the free font closest to FOMO's Aeonik; Geist Mono for hashes and labels.
+const heading = Figtree({ subsets: ["latin"], variable: "--font-heading" });
+const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
 const code = Geist_Mono({ subsets: ["latin"], variable: "--font-code" });
 
 // Applies a saved "motion off" choice before the first paint, on every page.

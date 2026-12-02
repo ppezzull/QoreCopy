@@ -171,13 +171,32 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
       ctx.ellipse(0, 0, R * 1.12, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+      // The satellite: a small shaded planet with a ring of its own. On the far half of the orbit it is a
+      // little smaller and dimmer where the sphere stands in front of it.
       const run = t * 0.5;
-      ctx.fillStyle = "#8db4ff";
+      const px = Math.cos(run) * R * 1.12;
+      const py = Math.sin(run) * ry;
+      const near = (Math.sin(run) + 1) / 2; // 0 far, 1 near
+      const pr = Math.max(5, R * 0.075) * (0.82 + 0.28 * near);
+      const behind = Math.sin(run) < 0 && Math.hypot(px, py) < R;
+      ctx.globalAlpha = behind ? 0.45 : 1;
+      const body = ctx.createRadialGradient(px - pr * 0.35, py - pr * 0.4, pr * 0.1, px, py, pr);
+      body.addColorStop(0, "#dbe8ff");
+      body.addColorStop(0.45, "#5c97ff");
+      body.addColorStop(1, "#14306e");
       ctx.shadowColor = "#5c97ff";
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = pr * 2;
+      ctx.fillStyle = body;
       ctx.beginPath();
-      ctx.arc(Math.cos(run) * R * 1.12, Math.sin(run) * ry, 2.5, 0, Math.PI * 2);
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(219,232,255,0.7)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(px, py, pr * 1.7, pr * 0.45, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
       ctx.restore();
 
     };

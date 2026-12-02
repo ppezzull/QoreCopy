@@ -37,7 +37,7 @@
   --radius-3xl: 4px;
 }
 
-/* Fonts (SIL OFL 1.1, self-hosted by next/font): Geist for headlines and text, Geist Mono for numbers,
+/* Fonts (SIL OFL 1.1, self-hosted by next/font): Figtree for headlines and text, Geist Mono for numbers,
    hashes and small labels. */
 @theme inline {
   --font-sans: var(--font-body), system-ui, sans-serif;
@@ -54,6 +54,7 @@ body {
   color: var(--color-chalk);
   font-family: var(--font-sans);
   font-size: 15px;
+  font-weight: 500; /* FOMO's body weight: Figtree reads solid at 500 on black */
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip; /* full-bleed sections are 100vw wide */
