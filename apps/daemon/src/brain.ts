@@ -51,6 +51,9 @@ export interface CopyRequest {
 }
 
 const MAX_RECORDS = 500;
+/** The relayer pays for stop receipts: at most one per pair in this time, however often stop is pressed. */
+export const STOP_RECEIPT_GAP_MS = 10 * 60_000;
+const STOP_RETRY_MS = 60_000;
 
 export function createBrain(opts: {
   state: DaemonState;
@@ -68,6 +71,12 @@ export function createBrain(opts: {
   const decided = new Set<string>(); // one decision per follower and swap, even if the eye and the index both see it
   let nextId = (state.copies[0]?.id ?? 0) + 1;
   const stopReceipts = new Map<string, string>();
+  // Stopped pairs whose current stop has its receipt (sent or on its way). A pair stopped before a
+  // restart had its receipt then. A start clears it: the next stop owes a new one.
+  const covered = new Set(state.followers.filter((f) => f.stopped).map((f) => f.id));
+  // The earliest time, in ms, the next stop receipt of a pair may go: ten minutes after the last one,
+  // a minute after a failed one. A stop that comes sooner waits for it; it is never dropped.
+  const nextReceiptAt = new Map<string, number>();
   const name = (denom: string) => policy.tokens[denom]?.name ?? "T:" + denom.slice(-6);
   const tokenName = (denom: string) => name(denom);
 
@@ -199,6 +208,17 @@ export function createBrain(opts: {
     finish(record.status === "copied" ? "copy" : "failed");
   }
 
+  async function stopReceipt(follower: Follower): Promise<string | null> {
+    if (!opts.journal || stopReceipts.has(follower.id)) return null;
+    // Through the same queue as the copies: one account never signs two transactions at once.
+    const queue = follower.mirror ?? RELAYER_QUEUE;
+    const sent = (queues.get(queue) ?? Promise.resolve()).then(() => hand.receipt(payerOf(follower), `qc|stop|${follower.trader}`));
+    queues.set(queue, sent.then(() => undefined, () => undefined));
+    const txHash = await sent;
+    stopReceipts.set(follower.id, txHash);
+    return txHash;
+  }
+
   return {
     /** Records the swap in the index and, for every account that copies that trader, acts on it. */
     onSwap(swap: AmmSwap): void {
@@ -225,18 +245,32 @@ export function createBrain(opts: {
       await Promise.all(queues.values());
     },
     /** One last receipt when the follower is stopped; nothing until it is started again. */
-    async stopReceipt(follower: Follower): Promise<string | null> {
-      if (!opts.journal || stopReceipts.has(follower.id)) return null;
-      // Through the same queue as the copies: one account never signs two transactions at once.
-      const queue = follower.mirror ?? RELAYER_QUEUE;
-      const sent = (queues.get(queue) ?? Promise.resolve()).then(() => hand.receipt(payerOf(follower), `qc|stop|${follower.trader}`));
-      queues.set(queue, sent.then(() => undefined, () => undefined));
-      const txHash = await sent;
-      stopReceipts.set(follower.id, txHash);
-      return txHash;
-    },
-    forgetStop(follower: Follower): void {
-      stopReceipts.delete(follower.id);
+    stopReceipt,
+    /**
+     * Run every second: reads the stop flags the API writes. A pair that is stopped when its turn
+     * comes gets one receipt per stop, at most one every ten minutes; a failed receipt is tried
+     * again after a minute.
+     */
+    watchStops(): void {
+      const t = now() * 1000;
+      for (const f of state.followers) {
+        if (!f.stopped) {
+          covered.delete(f.id);
+          stopReceipts.delete(f.id);
+          continue;
+        }
+        if (covered.has(f.id) || t < (nextReceiptAt.get(f.id) ?? 0)) continue;
+        covered.add(f.id);
+        nextReceiptAt.set(f.id, t + STOP_RECEIPT_GAP_MS);
+        stopReceipt(f).then(
+          (txHash) => txHash && console.log(`stop receipt for ${f.id}: ${txHash}`),
+          (e: Error) => {
+            console.error(`stop receipt for ${f.id} failed: ${e.message}`);
+            covered.delete(f.id);
+            nextReceiptAt.set(f.id, now() * 1000 + STOP_RETRY_MS);
+          },
+        );
+      }
     },
     tokenName,
   };

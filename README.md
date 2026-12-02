@@ -128,7 +128,7 @@ Short list, full detail in [`THREAT_MODEL.md`](THREAT_MODEL.md):
 
 - All limits except `minOut` and the chain's 5 percent impact cap are code, not chain guarantees. The 30 QOR daily cap, per followed trader, binds our brain only, not anyone holding the keys.
 - A wallet user's authz grant names one message type and an end date (30 days) but has no amount limit: whoever holds the relayer key can swap any amount of that user's tokens, in any pool, though not send them anywhere.
-- State is memory only: a daemon restart resets the daily budgets, the cooldown and the stopped flags. What is followed stays in `data/follows.json`.
+- State is memory only. A restart rebuilds today's budgets from the chain and `blocked.jsonl`, and the last copy times from the chain; what is followed, its limits and its stopped flag stay in `data/follows.json`.
 - Without the deployed journal, a copy is a bare swap and leaves no receipt.
 - Copying costs lag: our price is the trader's price plus whatever the pool moved in between. The dashboard shows this cost per copy.
 - Everything above concerns a public testnet with faucet funds. No mainnet claim.

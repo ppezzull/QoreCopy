@@ -1,11 +1,26 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { sessionToken } from "@/lib/session";
+import { fromThisSite } from "@/lib/same-origin";
+import { getMe } from "@/lib/session";
 
 // One lab at a time. The pid file survives a reload of this route, so a second click cannot start another run.
 const PID_FILE = "/tmp/qorecopy-lab.pid";
 const LOG_FILE = "/tmp/qorecopy-lab.log";
+// The house account pays every trader swap of a run. A few runs an hour are enough to show the lab,
+// and the house keeps enough to show it again later.
+const STARTS_FILE = "/tmp/qorecopy-lab.starts";
+const MAX_STARTS_PER_HOUR = 10;
+
+/** Run starts in the last hour, oldest first. */
+function recentStarts(nowMs: number): number[] {
+  try {
+    const raw = JSON.parse(readFileSync(STARTS_FILE, "utf8")) as unknown;
+    return Array.isArray(raw) ? raw.filter((t): t is number => typeof t === "number" && nowMs - t < 3_600_000) : [];
+  } catch {
+    return [];
+  }
+}
 
 function repoRoot(): string {
   let dir = process.cwd();
@@ -63,6 +78,8 @@ function livePid(): number | null {
 }
 
 let child: ChildProcess | null = null;
+// Set before the first await and cleared once the PID file is written: two clicks at once start one run.
+let starting = false;
 
 function statusLine(): string | null {
   try {
@@ -79,8 +96,26 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await sessionToken())) return Response.json({ error: "sign-in" }, { status: 401 });
-  if (livePid() !== null) return Response.json({ running: true }, { status: 409 });
+  if (!fromThisSite(req.headers)) return Response.json({ error: "forbidden" }, { status: 403 });
+  if (starting || livePid() !== null) return Response.json({ running: true }, { status: 409 });
+  starting = true;
+  try {
+    return await start(req);
+  } finally {
+    starting = false;
+  }
+}
+
+async function start(req: Request): Promise<Response> {
+  // The daemon says who this is: a cookie that only looks like a session is not one.
+  const me = await getMe();
+  if (!me) return Response.json({ error: "sign-in" }, { status: 401 });
+  // The copies that land are paid from the wallet that starts the run, never from anyone else's.
+  if (!me.permission) return Response.json({ error: "Allow copying first: the copies that land are paid from your wallet." }, { status: 403 });
+  const starts = recentStarts(Date.now());
+  if (starts.length >= MAX_STARTS_PER_HOUR) {
+    return Response.json({ error: `The lab already ran ${MAX_STARTS_PER_HOUR} times in the last hour. Try again later.` }, { status: 429 });
+  }
 
   // No body: all five. { attack: 1..5 }: that card only.
   let only: string | undefined;
@@ -111,7 +146,7 @@ export async function POST(req: Request) {
   child = spawn(process.execPath, only === undefined ? ["scripts/lab.ts"] : ["scripts/lab.ts", only], {
     cwd: root,
     stdio: ["inherit", "pipe", "pipe"],
-    env: { ...process.env, ...keys },
+    env: { ...process.env, ...keys, QORECOPY_LAB_COPIER: me.address },
   });
   const relay = (data: Buffer, error: boolean) => {
     appendFileSync(LOG_FILE, data);
@@ -124,6 +159,7 @@ export async function POST(req: Request) {
   child.stderr?.on("data", (data: Buffer) => relay(data, true));
   if (child.pid === undefined) return Response.json({ error: "the lab did not start" }, { status: 500 });
   writeFileSync(PID_FILE, String(child.pid));
+  writeFileSync(STARTS_FILE, JSON.stringify([...starts, Date.now()]));
   child.on("exit", () => {
     child = null;
     try {

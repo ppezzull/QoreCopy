@@ -125,26 +125,48 @@ export function restoredCopies(txs: readonly ExecTx[], relayer: string, follower
   return rows;
 }
 
+/** What one copy costs against the budget: the daemon's default copy size, and the most a transaction can cost. */
+export interface CopyRates {
+  copySize: bigint;
+  fee: bigint;
+}
+
 /**
- * Puts the chain rows into an empty feed and rebuilds today's spend and the last copy time.
- * `cost` is what the brain counts against the budget for one copy: copy size plus the max fee.
- * Does not move `sinceHeight`: swaps at or before the start height are still not copied again.
+ * Puts the chain rows into an empty feed, rebuilds each pair's copy count and last copy time,
+ * then today's spend (rebuildSpend). Does not move `sinceHeight`: swaps at or before the start
+ * height are still not copied again.
  */
-export function applyChainCopies(state: DaemonState, records: readonly CopyRecord[], cost: bigint, nowSeconds: number): void {
+export function applyChainCopies(state: DaemonState, records: readonly CopyRecord[], rates: CopyRates, nowSeconds: number): void {
   state.copies = [...records];
-  const today = Math.floor(nowSeconds / 86_400);
-  for (const record of records) {
-    if (Math.floor(record.atSeconds / 86_400) !== today) continue;
-    addSpend(state, record.account, today, cost);
-  }
   for (const follower of state.followers) {
     const mine = records.filter((r) => r.followerId === follower.id);
     if (!mine.length) continue;
     follower.copies = mine.length;
     follower.lastCopyAtSeconds = Math.max(...mine.map((r) => r.atSeconds));
-    const spent = mine.filter((r) => Math.floor(r.atSeconds / 86_400) === today).length;
-    follower.spentTodayUqor = cost * BigInt(spent);
-    follower.budgetDay = spent > 0 ? today : follower.budgetDay;
+  }
+  rebuildSpend(state, rates, nowSeconds);
+}
+
+/**
+ * Today's spend, from scratch, from the feed: what the brain counted, copy by copy. A copy or a
+ * failed copy counts (the brain charges before it sends); a skip does not. The size is what the
+ * copy really spent when it paid in QOR, otherwise the pair's own plan, otherwise the default.
+ * Safe to call again after more rows join the feed (blocked.jsonl): it never counts twice.
+ */
+export function rebuildSpend(state: DaemonState, rates: CopyRates, nowSeconds: number): void {
+  const today = Math.floor(nowSeconds / 86_400);
+  state.accountSpend = new Map();
+  for (const follower of state.followers) {
+    follower.spentTodayUqor = 0n;
+    follower.budgetDay = today;
+  }
+  for (const record of state.copies) {
+    if (record.status === "skipped" || Math.floor(record.atSeconds / 86_400) !== today) continue;
+    const follower = state.followers.find((f) => f.id === record.followerId);
+    const size = record.denomIn === "uqor" && record.copyAmountIn !== null ? record.copyAmountIn : (follower?.copySize ?? rates.copySize);
+    const cost = size + rates.fee;
+    addSpend(state, record.account, today, cost);
+    if (follower) follower.spentTodayUqor += cost;
   }
 }
 

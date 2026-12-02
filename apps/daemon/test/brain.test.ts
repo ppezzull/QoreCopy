@@ -171,15 +171,101 @@ describe("the brain", () => {
     expect(state.followers[0].spentTodayUqor).toBe(620_000n);
   });
 
-  it("writes one stop receipt per stop, and again after a restart", async () => {
+  it("writes one stop receipt per stop, at most one per pair every ten minutes", async () => {
     const f = fakeHand();
-    const { state, brain } = setup(f.hand);
+    let now = 1_000_000;
+    const state = createState([{ id: "follower-1", account: "qor1mirror" }], [{ mirror: "follower-1", trader: TRADER, level: "B" }]);
+    const brain = createBrain({ state, policy: defaultPolicyConfig, journal: "0x1111111111111111111111111111111111111111", hand: f.hand, nowSeconds: () => now });
     const follower = state.followers[0];
-    expect(await brain.stopReceipt(follower)).toBe("STOP");
-    expect(await brain.stopReceipt(follower)).toBeNull();
-    brain.forgetStop(follower);
-    expect(await brain.stopReceipt(follower)).toBe("STOP");
+    const tick = async () => {
+      brain.watchStops();
+      await brain.idle();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    follower.stopped = true;
+    await tick();
+    await tick(); // still stopped: no second receipt
+    expect(f.receipts).toHaveLength(1);
+    // Stop and start in a loop: the relayer would pay for each receipt, so they wait ten minutes.
+    for (let i = 0; i < 5; i++) {
+      follower.stopped = false;
+      now += 1;
+      await tick();
+      follower.stopped = true;
+      now += 1;
+      await tick();
+    }
+    expect(f.receipts).toHaveLength(1);
+    // Started for ten minutes, then stopped again: this stop gets its own receipt.
+    follower.stopped = false;
+    now += 10 * 60;
+    await tick();
+    follower.stopped = true;
+    await tick();
     expect(f.receipts.map((r) => r.note)).toEqual([`qc|stop|${TRADER}`, `qc|stop|${TRADER}`]);
+  });
+
+  it("defers, never drops, the receipt of a stop that comes within ten minutes of the last one", async () => {
+    const f = fakeHand();
+    let now = 1_000_000;
+    const state = createState([{ id: "follower-1", account: "qor1mirror" }], [{ mirror: "follower-1", trader: TRADER, level: "B" }]);
+    const brain = createBrain({ state, policy: defaultPolicyConfig, journal: "0x1111111111111111111111111111111111111111", hand: f.hand, nowSeconds: () => now });
+    const follower = state.followers[0];
+    const tick = async () => {
+      brain.watchStops();
+      await brain.idle();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    follower.stopped = true;
+    await tick();
+    follower.stopped = false;
+    now += 30;
+    await tick();
+    follower.stopped = true;
+    now += 30;
+    await tick();
+    expect(f.receipts).toHaveLength(1); // too soon: it waits
+    now += 10 * 60;
+    await tick();
+    expect(f.receipts).toHaveLength(2); // still stopped when its turn came: it gets its receipt
+  });
+
+  it("does not write a stop receipt again for a pair already stopped before a restart", async () => {
+    const f = fakeHand();
+    const state = createState([{ id: "follower-1", account: "qor1mirror" }], [{ mirror: "follower-1", trader: TRADER, level: "B", stopped: true }]);
+    const brain = createBrain({ state, policy: defaultPolicyConfig, journal: "0x1111111111111111111111111111111111111111", hand: f.hand, nowSeconds: () => 1_000_000 });
+    brain.watchStops();
+    await brain.idle();
+    expect(state.followers[0].stopped).toBe(true);
+    expect(f.receipts).toHaveLength(0);
+  });
+
+  it("tries a failed stop receipt again after a minute", async () => {
+    let fail = true;
+    const f = fakeHand({
+      receipt: async () => {
+        if (fail) throw new Error("chain down");
+        return "STOP";
+      },
+    });
+    let now = 1_000_000;
+    const state = createState([{ id: "follower-1", account: "qor1mirror" }], [{ mirror: "follower-1", trader: TRADER, level: "B" }]);
+    let calls = 0;
+    const counting: Hand = { ...f.hand, receipt: async (p, n) => (calls++, f.hand.receipt(p, n)) };
+    const brain = createBrain({ state, policy: defaultPolicyConfig, journal: "0x1111111111111111111111111111111111111111", hand: counting, nowSeconds: () => now });
+    state.followers[0].stopped = true;
+    const tick = async () => {
+      brain.watchStops();
+      await brain.idle();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    await tick();
+    await tick();
+    expect(calls).toBe(1);
+    fail = false;
+    now += 61;
+    await tick();
+    expect(calls).toBe(2);
   });
 
   it("keeps the last 50 swaps of a trader, also when nobody copies them", async () => {
