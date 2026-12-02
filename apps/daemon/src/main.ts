@@ -5,6 +5,7 @@ import { verifyMessageWithChain } from "@qorechain/qoresign/network";
 import { createApp } from "./api/app.ts";
 import { serveApi } from "./api/server.ts";
 import { createAuth } from "./auth.ts";
+import { appendBlocked, blockedFile, mergeBlocked, readBlocked } from "./blocked.ts";
 import { createBrain } from "./brain.ts";
 import { loadConfig } from "./config.ts";
 import { SWAP_TYPE_URL, forWallet, grantMsg, grantsTo, revokeMsg } from "./delegate.ts";
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const LAB_FILE = fileURLToPath(new URL("../../../evidence/lab.json", import.meta.url));
 const FOLLOWS_FILE = process.env.QORECOPY_FOLLOWS ?? fileURLToPath(new URL("../../../data/follows.json", import.meta.url));
+const BLOCKED_FILE = blockedFile(FOLLOWS_FILE);
 
 const INDEX_POLL_MS = 10_000;
 const STOP_POLL_MS = 1_000;
@@ -102,6 +104,13 @@ async function main(): Promise<void> {
       console.error(`copy history failed: ${(e as Error).message}`);
     }
   }
+  try {
+    const blocked = await readBlocked(BLOCKED_FILE);
+    mergeBlocked(state, blocked);
+    if (blocked.length) console.log(`loaded ${blocked.length} blocked copies`);
+  } catch (e) {
+    console.error(`blocked copies failed: ${(e as Error).message}`);
+  }
   const bind = process.env.QORECOPY_BIND || "127.0.0.1";
   serveApi(
     createApp({
@@ -137,7 +146,15 @@ async function main(): Promise<void> {
     bind,
   );
   for (const line of await hand.registerKeys()) console.log(`registered ML-DSA-87 key: ${line}`);
-  const brain = createBrain({ state, policy: config.policy, journal: config.journal, hand });
+  const brain = createBrain({
+    state,
+    policy: config.policy,
+    journal: config.journal,
+    hand,
+    onBlocked: (record) => {
+      void appendBlocked(BLOCKED_FILE, record).catch((e: Error) => console.error(`blocked copy was not saved: ${e.message}`));
+    },
+  });
 
   // The index: the AMM history at startup, then the latest page every ten seconds. A rebuild costs a few ms.
   const history: RpcTransaction[] = [];

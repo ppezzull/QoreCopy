@@ -106,7 +106,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Set HOUSE_MNEMONIC and RELAYER_MNEMONIC in the environment." }, { status: 400 });
   }
   mkdirSync(path.dirname(LOG_FILE), { recursive: true });
-  writeFileSync("/tmp/qorecopy-lab.status", only === undefined ? "lab: starting\n" : `lab: starting attack-${only}\n`);
+  writeFileSync("/tmp/qorecopy-lab.status", only === undefined ? "lab: starting\n" : `lab: starting test ${only}\n`);
   writeFileSync(LOG_FILE, "");
   child = spawn(process.execPath, only === undefined ? ["scripts/lab.ts"] : ["scripts/lab.ts", only], {
     cwd: root,

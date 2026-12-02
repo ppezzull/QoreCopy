@@ -51,7 +51,7 @@ A copy paid by a wallet user is different: the daemon holds no key of theirs. Th
 
 ### The index and the API (`apps/daemon/src/main.ts`, `api/`)
 
-At startup the index downloads the AMM history with `tx_search` and rebuilds the leaderboard in memory: swaps, QOR volume, buys and sells, last swap per trader. After that it refreshes from the latest page every 10 seconds. There is no database: a restart rebuilds from the chain.
+At startup the index downloads the AMM history with `tx_search` and rebuilds the leaderboard in memory: swaps, QOR volume, buys and sells, last swap per trader. After that it refreshes from the latest page every 10 seconds. There is no database. A restart rebuilds successful copies from the chain. A copy that was blocked or failed is one line in `blocked.jsonl`, next to the follows file, and is read back on startup.
 
 The API is Hono on `127.0.0.1:8787`. Reads, open: `GET /health`, `/leaders`, `/leaders/:address/swaps`, `/followers` (the mirror pairs only), `/copies`, `/copies/stream` (SSE), `/lab/runs/:id`, and `GET /auth/config` (chain id, whether sign-in is on, the relayer, the per-user limit). Operator writes, behind a token in `X-QoreCopy-Token`, refusing everyone when no token is configured: `POST /follows {trader}`, `DELETE /follows/:id`, `POST /followers/:id/stop` and `/start`. Wallet user writes, behind a session token from sign-in: `POST /auth/challenge`, `POST /auth/session`, `DELETE /auth/session`, `GET /me`, `POST /me/follows {trader}`, `DELETE /me/follows/:trader`, `POST /me/follows/:trader/stop` and `/start`. The wallet endpoints answer 503 when no relayer is configured (`apps/daemon/src/api/app.ts`).
 

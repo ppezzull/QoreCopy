@@ -272,8 +272,8 @@ export default async function HomePage() {
           <QuestCard followed={followed.length} copied={copied} skipped={skipped} api={browserApi()} />
           <section className="glass flex items-center justify-between gap-4 p-4">
             <div>
-              <p className="text-sm font-medium">Attack lab</p>
-              <p className="mt-0.5 text-xs text-fog">Five attack scenarios against the copy pipeline, with results once run on testnet.</p>
+              <p className="text-sm font-medium">Feature tests</p>
+              <p className="mt-0.5 text-xs text-fog">Five situations that check a limit, with the chain result once each one runs.</p>
             </div>
             <Link href="/lab" className="btn btn-ghost shrink-0">
               Open

@@ -37,7 +37,7 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
 
   async function run() {
     const ok = window.confirm(
-      "Run the five attacks on testnet? The house account is the attacker. Copies that are supposed to land are paid from your wallet. This takes a few minutes.",
+      "Test all five on testnet? The house account makes the swap. Copies that are supposed to land are paid from your wallet. This takes a few minutes.",
     );
     if (!ok) return;
     setError(null);
@@ -57,7 +57,7 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="glass flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
       <button type="button" className="btn btn-blue" disabled={!signedIn || running} onClick={() => void run()}>
-        {running ? "Running on testnet…" : "Run the five attacks"}
+        {running ? "Running on testnet…" : "Test all five"}
       </button>
       <p className="max-w-xl text-xs text-fog">
         {signedIn
@@ -90,7 +90,7 @@ export function RunAttack({ attack, title, signedIn }: { attack: number; title: 
 
   async function run() {
     const ok = window.confirm(
-      `Run attack ${attack}, ${title}, on testnet? The house account is the attacker. A copy that is supposed to land is paid from your wallet.${NOTE[attack] ?? ""} The other cards stay as they are.`,
+      `Test ${title} on testnet? The house account makes the swap. A copy that is supposed to land is paid from your wallet.${NOTE[attack] ?? ""} The other cards stay as they are.`,
     );
     if (!ok) return;
     setError(null);
@@ -117,7 +117,7 @@ export function RunAttack({ attack, title, signedIn }: { attack: number; title: 
   return (
     <span className="inline-flex shrink-0 flex-col">
       <button type="button" className="btn btn-blue" disabled={!signedIn || running || busy} onClick={() => void run()}>
-        {running ? "Running on testnet…" : "Run this attack"}
+        {running ? "Running on testnet…" : "Test this feature"}
       </button>
       {error ? <span className="mt-1 text-xs text-blood">{error}</span> : null}
     </span>

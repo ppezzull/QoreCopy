@@ -23,8 +23,8 @@ function labStatus(): string | null {
 
 const OUTCOME: Record<string, { label: string; tone: string }> = {
   pending: { label: "running", tone: "text-brand" },
-  "as-expected": { label: "as expected", tone: "text-mint" },
-  unexpected: { label: "unexpected", tone: "text-blood" },
+  "as-expected": { label: "passed", tone: "text-mint" },
+  unexpected: { label: "did not hold", tone: "text-blood" },
 };
 
 export default async function LabPage() {
@@ -38,10 +38,10 @@ export default async function LabPage() {
 
   return (
     <div className="space-y-5">
-      <PageHero label="five attacks, one brain" title="Attack lab" art={<IsoShield />}>
+      <PageHero label="five limits, checked on testnet" title="Feature tests" art={<IsoShield />}>
         <p>
-          Five attacks against the copy pipeline, each launched on the real testnet with its outcome read
-          back from the chain.
+          Five situations a trader can create. Each card says what we try, what should happen, and which
+          limit blocks the copy. The result is read from the chain.
         </p>
       </PageHero>
 
@@ -56,7 +56,7 @@ export default async function LabPage() {
         <div className="panel p-6 text-center">
           <p className="font-display text-lg text-rust">Daemon not connected</p>
           <p className="text-fog mt-1 max-w-prose">
-            Attack results could not be read. Start the daemon and reload this page.
+            Test results could not be read. Start the daemon and reload this page.
           </p>
         </div>
       )}
@@ -65,22 +65,22 @@ export default async function LabPage() {
         <>
           <section aria-label="Scoreboard" className="grid grid-cols-3 gap-3">
             <div className="glass stat">
-              <p className="label">Attacks run</p>
+              <p className="label">Tests run</p>
               <p className="stat-value">
                 {ran}
                 <span className="text-base text-fog"> / {ATTACKS.length}</span>
               </p>
             </div>
             <div className="glass stat">
-              <p className="label">As expected</p>
+              <p className="label">Passed</p>
               <p className="stat-value">{asExpected}</p>
             </div>
             <div className="glass stat">
-              <p className="label">Unexpected</p>
+              <p className="label">Did not hold</p>
               <p className={`stat-value ${ran - asExpected > 0 ? "text-blood" : ""}`}>{runs.filter((r) => r?.run?.outcome === "unexpected").length}</p>
             </div>
           </section>
-          {ran === 0 && <p className="text-xs text-fog">No attack has been launched yet. Each card fills in with the real outcome and its transactions once it runs.</p>}
+          {ran === 0 && <p className="text-xs text-fog">No test has been run yet. Each card fills in with what the chain showed once it runs.</p>}
 
           <ol className="stagger grid list-none gap-4 p-0 lg:grid-cols-2">
             {ATTACKS.map((attack, i) => {
@@ -93,25 +93,25 @@ export default async function LabPage() {
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <h2 className="min-w-0 truncate">{attack.title}</h2>
-                    <span className={`ml-auto badge shrink-0 ${outcome ? outcome.tone : "text-fog"}`}>{run ? outcome?.label ?? run.outcome : "not run yet"}</span>
+                    <span className={`ml-auto badge shrink-0 ${outcome ? outcome.tone : "text-fog"}`}>{run ? outcome?.label ?? run.outcome : "not tested"}</span>
                     <RunAttack attack={i + 1} title={attack.title} signedIn={me !== null} />
                   </div>
-                  <dl className="grid gap-x-6 gap-y-2 p-4 text-sm md:grid-cols-[8.5rem_1fr] min-w-0">
-                    <dt className="text-xs text-fog md:text-sm">The attack</dt>
+                  <dl className="grid gap-x-6 gap-y-2 p-4 text-sm md:grid-cols-[11.5rem_1fr] min-w-0">
+                    <dt className="text-xs text-fog md:text-sm">What we try</dt>
                     <dd className="min-w-0">{attack.what}</dd>
-                    <dt className="text-xs text-fog md:text-sm">Expected</dt>
+                    <dt className="text-xs text-fog md:text-sm">What should happen</dt>
                     <dd className="min-w-0">{attack.expected}</dd>
-                    <dt className="text-xs text-fog md:text-sm">Who stops it</dt>
+                    <dt className="text-xs text-fog md:text-sm">What blocks it</dt>
                     <dd className="min-w-0">{attack.stoppedBy}</dd>
-                    <dt className="text-xs text-fog md:text-sm">Real outcome</dt>
+                    <dt className="text-xs text-fog md:text-sm">What the chain showed</dt>
                     <dd className="min-w-0 [overflow-wrap:break-word]">
                       {run ? (
                         <>
-                          <span className={outcome?.tone}>{run.outcome.replace("-", " ")}</span>
+                          <span className={outcome?.tone}>{outcome?.label ?? run.outcome}</span>
                           {run.evidence ? <span className="text-fog">. {run.evidence}</span> : null}
                         </>
                       ) : (
-                        <span className="text-fog">not measured yet, no chain data to show</span>
+                        <span className="text-fog">Not tested yet.</span>
                       )}
                     </dd>
                     {run && run.txHashes.length > 0 && (
