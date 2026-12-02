@@ -187,8 +187,10 @@ async function main(): Promise<void> {
         // trader's new swap is decided here too, once. Older history above is display only.
         for (const s of swapsInTxs(fresh)) brain.onSwap(s);
       }
-      const block = (await getJson(`${net.rest}/cosmos/base/tendermint/v1beta1/blocks/latest`)) as { block?: { header?: { height: number } } };
-      state.blockHeight = block.block?.header?.height ?? state.blockHeight;
+      // The REST answer carries the height as a decimal string. Kept as a number, or the last one known.
+      const block = (await getJson(`${net.rest}/cosmos/base/tendermint/v1beta1/blocks/latest`)) as { block?: { header?: { height?: string } } };
+      const height = Number(block.block?.header?.height);
+      if (Number.isSafeInteger(height) && height > 0) state.blockHeight = height;
       state.leaders = buildLeaders(history, state.blockHeight);
       emit(state, "health", null);
     } catch (e) {
