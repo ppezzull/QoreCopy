@@ -14,8 +14,8 @@
       ]
     },
     "qorechain": {
-      "command": "npx",
-      "args": ["-y", "@qorechain/mcp"]
+      "command": "pnpm",
+      "args": ["mcp"]
     },
     "edits": {
       "type": "http",

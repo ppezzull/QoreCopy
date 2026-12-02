@@ -9,9 +9,11 @@
     "forge-std": "cd packages/contracts && forge install foundry-rs/forge-std --no-git",
     "dev": "pnpm -r --parallel dev",
     "evidence": "node scripts/evidence.mjs",
-    "lab": "node --env-file=.env.local scripts/lab.ts"
+    "lab": "node --env-file=.env.local scripts/lab.ts",
+    "mcp": "qorechain-mcp"
   },
   "devDependencies": {
+    "@qorechain/mcp": "0.1.1",
     "@types/node": "^26.6.11",
     "typescript": "^5.9.0",
     "vitest": "^4.0.0"

@@ -49,7 +49,7 @@ Il pacchetto espone solo strumenti: non serve per il video. Le riprese si fanno 
 Server ufficiale, **sola lettura**: "They never sign or broadcast". Quattordici strumenti: blocchi, transazioni, conti, validatori, stato della firma ibrida, simulazione. Rete di default testnet.
 
 ```json
-{ "command": "npx", "args": ["-y", "@qorechain/mcp"] }
+{ "command": "pnpm", "args": ["mcp"] }
 ```
 
 Uso tipico: "does transaction X carry a valid ML-DSA-87 layer?", "what is the latest block on testnet?". Non si usa mai per firmare.
