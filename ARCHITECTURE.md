@@ -97,7 +97,7 @@ The daemon runs level B: the copy limits are our code, and the chain adds only i
 
 | Claim | Proof |
 |---|---|
-| The eight rules hold on 1,466 real swaps of 2026-11-29 | 158 Vitest tests in 16 files, `pnpm test` |
+| The eight rules hold on 1,466 real swaps of 2026-11-29 | 200 Vitest tests in 20 files, `pnpm test` |
 | The journal contract reverts if the bridge refuses | 14 Foundry tests with a mocked bridge, `pnpm test:contracts`. A mock proves nothing about the live chain |
 | The eye sees a trader's swap within milliseconds | Measured on 10 live swaps, 2026-11-30 (step D above) |
 | A hybrid signed swap on chain | `C58DC93125E4476C…` carries `pqc_hybrid_verify status=verified` (`pnpm evidence`) |

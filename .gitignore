@@ -13,3 +13,9 @@ out/
 
 # Foundry: forge-std is installed with `forge install foundry-rs/forge-std --no-git`
 packages/contracts/lib/
+
+# local MCP config (contains a token); copy from .mcp.json.example
+.mcp.json
+
+# Foundry deploy output (transaction logs)
+packages/contracts/broadcast/

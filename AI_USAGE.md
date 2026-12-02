@@ -1,6 +1,6 @@
 # AI_USAGE
 
-Last updated: 2026-12-01. Work in progress: spike steps A, B and C have no on chain result yet (marked `TODO(spike ...)` below) and the submission is due 2026-12-02, 23:59 UTC. This document is updated as work proceeds. An agent session wrote it from the project docs, the git history and two session handoff notes.
+Last updated: 2026-12-02. Spike steps B (hybrid signature) and C (journal through Cross-VM) now have on chain results (see `JUDGES.md`); step A (level A) was not built, and some `TODO(spike ...)` marks below predate those results and the submission is due 2026-12-02, 23:59 UTC. This document is updated as work proceeds. An agent session wrote it from the project docs, the git history and two session handoff notes.
 
 ## Setup
 
@@ -46,7 +46,7 @@ All code up to 2026-11-30 by the `qorecopy` session, one area per commit; the ta
 
 Manuel Di Paolo's commits, merged from 2026-11-30: the dashboard design pass and rebuild (home with feed and traders tabs, tour, quests, price chart), wallet users in the daemon (`auth.ts`, `delegate.ts`, the `/auth/*` and `/me/*` endpoints and their tests), fixes found in its security review, and two daemon fixes of his own (pool reserves read from the wrapped answer, the index filling each trader's last 50 swaps).
 
-Tests as of 2026-12-01, run on this machine: `pnpm test` passes 158 tests in 16 files, including the policy against 1,466 real AMM swaps from 2026-11-29, the index against the same day's leader numbers, and the wallet user flows (`apps/daemon/test/users.test.ts`). `pnpm test:contracts` passes 14 Foundry tests, including a fuzz and invariant suite that keeps the receipt counter equal to successful bridge calls over 32 runs.
+Tests as of 2026-12-02, run on this machine: `pnpm test` passes 200 tests in 20 files, including the policy against 1,466 real AMM swaps from 2026-11-29, the index against the same day's leader numbers, and the wallet user flows (`apps/daemon/test/users.test.ts`). `pnpm test:contracts` passes 14 Foundry tests, including a fuzz and invariant suite that keeps the receipt counter equal to successful bridge calls over 32 runs.
 
 ## What the human decided and verified
 
@@ -86,7 +86,7 @@ Only what the sources support.
 
 ## How to check this
 
-- `pnpm test`: 158 tests, 16 files. `pnpm test:contracts`: 14 tests. Both green on 2026-12-01.
+- `pnpm test`: 200 tests, 20 files. `pnpm test:contracts`: 14 tests. Both green on 2026-12-02.
 - `pnpm typecheck` and `pnpm build` in `apps/web` were green at the 06:55 CET handoff of 2026-11-30.
 - The fixture behind the policy and index tests: `fixtures/amm-swaps-2026-11-29.json.gz`, 1,466 swaps, plus `fixtures/amm-leaders-2026-11-29.json`.
 - `git log --format='%h %an %ad %s' --date=short`: the commits in the table above, by the `qorecopy` session, followed by Manuel Di Paolo's and the owner's agent sessions, as described under "What the agents generated".
