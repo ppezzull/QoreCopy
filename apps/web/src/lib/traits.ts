@@ -4,7 +4,6 @@
 // social proof: no followers, no bio, no join date the chain does not show.
 import type { CSSProperties } from "react";
 import type { Leader } from "./types";
-import { mark, SHADE_RGB } from "../components/avatar";
 
 function hash(s: string, salt: number): number {
   let h = (0x811c9dc5 ^ salt) >>> 0;
@@ -32,21 +31,34 @@ export function nickname(addr: string): string {
 }
 
 /**
- * The profile banner: black, a blue glow from one side, and the page heads' turning sphere of dashes,
- * started at its own angle and tinted in the trader's own shade (the same shade as their mark).
- * The glow side and strength, the angle and the tint are placed by the address.
+ * The profile banner: black, a blue glow from one side, and the home page's field of vertical dashes.
+ * The glow side and strength, the dash spacing, length and shade are placed by the address.
  */
-export function banner(addr: string): { base: CSSProperties; seed: number; tint: string } {
+export function banner(addr: string): { base: CSSProperties; pattern: CSSProperties; orbLeft: boolean } {
   const h = hash(addr, 3);
-  const left = ((h >>> 27) & 1) === 1;
+  const orbLeft = ((h >>> 27) & 1) === 1;
   const glow = 0.35 + ((h >>> 2) % 30) / 100; // 0.35 to 0.64
+  const gap = 10 + ((h >>> 6) % 15); // px between dash columns
+  const dash = 8 + ((h >>> 11) % 21); // px of each dash
+  const space = 6 + ((h >>> 16) % 15); // px between dashes in a column
+  const shade = ["141,180,255", "92,151,255", "255,255,255"][(h >>> 21) % 3];
+  const alpha = shade === "255,255,255" ? 0.12 : 0.28;
+  const shift = (h >>> 23) % gap;
   return {
     base: {
       backgroundColor: "#000",
-      backgroundImage: `radial-gradient(90% 150% at ${left ? 12 : 88}% 0%, rgba(30,110,243,${glow}), rgba(30,110,243,0.08) 55%, transparent 75%)`,
+      backgroundImage: `radial-gradient(90% 150% at ${orbLeft ? 12 : 88}% 0%, rgba(30,110,243,${glow}), rgba(30,110,243,0.08) 55%, transparent 75%)`,
     },
-    seed: ((h >>> 8) % 360) * (Math.PI / 180),
-    tint: SHADE_RGB[mark(addr).shade],
+    pattern: {
+      backgroundImage: `linear-gradient(90deg, rgba(${shade},${alpha}) 0 1.5px, transparent 1.5px)`,
+      backgroundSize: `${gap}px 100%`,
+      backgroundPosition: `${shift}px 0`,
+      maskImage: `linear-gradient(180deg, #000 0 ${dash}px, transparent ${dash}px)`,
+      maskSize: `100% ${dash + space}px`,
+      WebkitMaskImage: `linear-gradient(180deg, #000 0 ${dash}px, transparent ${dash}px)`,
+      WebkitMaskSize: `100% ${dash + space}px`,
+    },
+    orbLeft,
   };
 }
 
