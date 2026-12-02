@@ -1,7 +1,9 @@
 // Sign-in with a wallet: the user signs a one-time message, the daemon checks the signature and
 // hands out a session. No password, no key: the daemon only ever sees a public address and a signature.
-// Sessions live in memory, so a restart signs everyone out; what they follow is on disk and stays.
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+// Sessions are kept on disk as hashes of their tokens, so a restart or a redeploy signs nobody out.
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
 /** Checks that `signature` is `address` signing exactly `message`. Throws, or returns false, when it is not. */
 export type VerifyLogin = (login: { address: string; message: string; signature: unknown }) => Promise<boolean>;
@@ -11,7 +13,24 @@ const SESSION_SECONDS = 24 * 3600;
 /** More sessions than this and the oldest go. Each one took a real signature from a chain account. */
 const MAX_SESSIONS = 10_000;
 
-export function createAuth(opts: { chainId: string; verify: VerifyLogin; nowSeconds?: () => number }) {
+/** A session as it is kept on disk: the SHA-256 of its token, never the token itself. */
+export interface SavedSession {
+  hash: string;
+  address: string;
+  expires: number;
+}
+
+const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
+
+export function createAuth(opts: {
+  chainId: string;
+  verify: VerifyLogin;
+  nowSeconds?: () => number;
+  /** Sessions from before a restart. Expired or malformed ones are dropped. */
+  saved?: readonly SavedSession[];
+  /** Keeps the sessions, after each sign-in, sign-out and expiry. Writes run one at a time; a failure is logged, the session still works. */
+  save?: (sessions: SavedSession[]) => Promise<void>;
+}) {
   const now = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
   // A challenge is not stored: its id carries the message and an HMAC under this key. Asking for
   // challenges keeps nothing in memory, so a flood of them cannot push anyone's sign-in out.
@@ -20,7 +39,21 @@ export function createAuth(opts: { chainId: string; verify: VerifyLogin; nowSeco
   // Messages that opened a session, until they expire: each one signs in once. Keyed by the message,
   // which carries a random nonce, not by the id: base64 has more than one spelling of the same bytes.
   const used = new Map<string, number>();
+  // Keyed by the token's hash: the map and the file never hold a token that works.
   const sessions = new Map<string, { address: string; expires: number }>();
+  for (const s of opts.saved ?? []) {
+    if (typeof s?.hash === "string" && /^[0-9a-f]{64}$/.test(s.hash) && typeof s.address === "string" && typeof s.expires === "number" && s.expires >= now()) {
+      sessions.set(s.hash, { address: s.address, expires: s.expires });
+    }
+  }
+  let writing: Promise<void> = Promise.resolve();
+  /** Writes what the sessions are when its turn comes: several changes close together end in one file. */
+  const persist = () => {
+    if (!opts.save) return;
+    writing = writing
+      .then(() => opts.save!([...sessions].filter(([, v]) => v.expires >= now()).map(([hash, v]) => ({ hash, ...v }))))
+      .catch((e: Error) => console.error(`sessions were not saved: ${e.message}`));
+  };
 
   /** The challenge an id stands for, when this daemon issued it; null otherwise. */
   const read = (id: string): { address: string; message: string; expires: number } | null => {
@@ -63,24 +96,50 @@ export function createAuth(opts: { chainId: string; verify: VerifyLogin; nowSeco
       used.set(challenge.message, challenge.expires);
       const token = randomBytes(32).toString("hex");
       const expiresAtSeconds = now() + SESSION_SECONDS;
-      sessions.set(token, { address, expires: expiresAtSeconds });
+      sessions.set(hashOf(token), { address, expires: expiresAtSeconds });
       while (sessions.size > MAX_SESSIONS) sessions.delete(sessions.keys().next().value!);
+      persist();
       return { token, expiresAtSeconds };
     },
     /** The address a token belongs to, or null. */
     who(token: string | undefined): string | null {
-      const s = token ? sessions.get(token) : undefined;
+      const hash = token ? hashOf(token) : undefined;
+      const s = hash ? sessions.get(hash) : undefined;
       if (!s) return null;
       if (s.expires < now()) {
-        sessions.delete(token!);
+        sessions.delete(hash!);
+        persist();
         return null;
       }
       return s.address;
     },
     close(token: string): void {
-      sessions.delete(token);
+      if (sessions.delete(hashOf(token))) persist();
+    },
+    /** Resolves once every change so far is on disk (or failed and was logged). For tests and shutdown. */
+    saved(): Promise<void> {
+      return writing;
     },
   };
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/** The sessions file, or none when it does not exist yet. A damaged file signs everyone out, it does not stop the daemon. */
+export async function readSessions(file: string): Promise<SavedSession[]> {
+  try {
+    const raw = JSON.parse(await readFile(file, "utf8")) as unknown;
+    return Array.isArray(raw) ? (raw as SavedSession[]) : [];
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error(`sessions file ${file} unreadable: everyone signs in again`);
+    return [];
+  }
+}
+
+/** Written whole to a second file, then renamed over the first. Owner-only: hashes, but still sessions. */
+export async function writeSessions(file: string, sessions: SavedSession[]): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(`${file}.tmp`, JSON.stringify(sessions), { mode: 0o600 });
+  await chmod(`${file}.tmp`, 0o600);
+  await rename(`${file}.tmp`, file);
+}
