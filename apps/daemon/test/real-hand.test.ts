@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { receiptNote } from "@qorecopy/core";
-import { mirrorCopy, walletCopy } from "../src/real-hand.ts";
+import { mirrorCopy, walletCopy, withWindowRetry } from "../src/real-hand.ts";
 
 const RELAYER = "qor1v32g7t4820x26vwrq7tdr97ll9v8en5cde9dak";
 const PAYER = "qor1nysn99yq5v4edxa0uzc8w65mfpw676nqlaqllf";
@@ -31,5 +31,53 @@ describe("copy memo", () => {
     const built = mirrorCopy(PAYER, order, note, null);
     expect(built.memo).toBe(note);
     expect(built.messages[0].typeUrl).toBe("/qorechain.amm.v1.MsgSwapExactIn");
+  });
+});
+
+describe("the journal window", () => {
+  const refusal = new Error("refused, code 5 (sdk): no open EVM authorisation window");
+
+  it("sends once when the chain accepts the copy", async () => {
+    let renewed = 0;
+    const hash = await withWindowRetry(async () => "H1", async () => void renewed++);
+    expect(hash).toBe("H1");
+    expect(renewed).toBe(0);
+  });
+
+  it("renews the window once and sends again when the chain refuses the copy", async () => {
+    let renewed = 0;
+    let sent = 0;
+    const hash = await withWindowRetry(
+      async () => {
+        if (sent++ === 0) throw refusal;
+        return "H1";
+      },
+      async () => void renewed++,
+    );
+    expect(hash).toBe("H1");
+    expect(renewed).toBe(1);
+    expect(sent).toBe(2);
+  });
+
+  it("fails the copy when a renewed window is still refused: no receipt-less copy goes out", async () => {
+    let sent = 0;
+    await expect(
+      withWindowRetry(async () => {
+        sent++;
+        throw refusal;
+      }, async () => {}),
+    ).rejects.toThrow("window");
+    expect(sent).toBe(2);
+  });
+
+  it("does not resend after an error that is not a chain refusal", async () => {
+    let sent = 0;
+    await expect(
+      withWindowRetry(async () => {
+        sent++;
+        throw new Error("connect ECONNRESET");
+      }, async () => {}),
+    ).rejects.toThrow("ECONNRESET");
+    expect(sent).toBe(1);
   });
 });

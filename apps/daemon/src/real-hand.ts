@@ -1,15 +1,17 @@
 // The hand as the daemon uses it: real chain reads, hybrid-signed transactions.
 // Two kinds of payer. A mirror account: the daemon holds its key and signs for it. A wallet user:
 // the daemon holds no key of theirs; the relayer sends the swap under the user's on-chain permission.
-import type { EncodeObject, UnifiedAccount } from "@qorechain/sdk";
+import { MAX_EVM_WINDOW_BLOCKS, MAX_EVM_WINDOW_TXS, fetchEvmWindow, type EncodeObject, type UnifiedAccount } from "@qorechain/sdk";
 import type { Hand, Payer } from "./brain.ts";
 import { delegatedSwapMsg, maySwapFor } from "./delegate.ts";
 import {
   MAX_FEE_UQOR,
   balance,
   broadcast,
+  closeEvmWindowMsg,
   loadAccount,
   net,
+  openEvmWindowMsg,
   poolReserves,
   quote,
   receiptMsg,
@@ -17,6 +19,49 @@ import {
   swapMsg,
   waitForTx,
 } from "./hand.ts";
+
+/** A window with less than this left is renewed before the copy, so a copy never meets an expired one. */
+const WINDOW_LOW_BLOCKS = 600n;
+const WINDOW_LOW_TXS = 10n;
+
+/**
+ * The journal call runs inside an EVM window the chain opens per account and limits in blocks and
+ * transactions. Reads the account's window and opens a new one, at the chain's maximum, when it is
+ * missing, nearly spent, or does not allow the journal. A live window is closed in the same transaction.
+ * `force` skips the read: used after the chain refused a copy.
+ */
+export async function renewJournalWindow(acc: UnifiedAccount, journal: `0x${string}`, force = false): Promise<boolean> {
+  const w = await fetchEvmWindow({ rest: net.rest, address: acc.cosmos });
+  const allowed = w.allowedTargets.some((t) => t.toLowerCase() === journal.toLowerCase());
+  if (!force && w.live && allowed && w.remainingBlocks > WINDOW_LOW_BLOCKS && w.remainingTxs > WINDOW_LOW_TXS) return false;
+  const open = openEvmWindowMsg({
+    sender: acc.cosmos,
+    blocks: Number(MAX_EVM_WINDOW_BLOCKS),
+    maxTxs: Number(MAX_EVM_WINDOW_TXS),
+    maxValue: 3_000_000,
+    allowedTargets: [journal],
+  });
+  await broadcast(acc, w.live ? [closeEvmWindowMsg(acc.cosmos), open] : [open]);
+  return true;
+}
+
+/** A refusal the chain gave before a block, or a failed execution: the transaction was not applied, so sending again cannot double a copy. */
+const isChainRefusal = (e: unknown) => /^(refused|code \d)/.test(e instanceof Error ? e.message : String(e));
+
+/**
+ * Sends a copy that carries the journal call. When the chain refuses it, renews the window once and
+ * sends again; a second refusal fails the copy. The bare swap is never sent in its place: a copy
+ * either carries its receipt or is recorded as failed.
+ */
+export async function withWindowRetry(send: () => Promise<string>, renew: () => Promise<unknown>): Promise<string> {
+  try {
+    return await send();
+  } catch (e) {
+    if (!isChainRefusal(e)) throw e;
+    await renew();
+    return send();
+  }
+}
 
 /** The swap a copy sends. The memo on that transaction is the receipt note, unchanged. */
 type CopyOrder = { poolId: number; denomIn: string; copyAmountIn: bigint; denomOut: string; minOut: bigint };
@@ -69,15 +114,13 @@ export async function createRealHand(mirrors: string[], journal: string | null):
     maxFeeUqor: () => MAX_FEE_UQOR,
     allowed: async (payer) => !isWallet(payer) || (hasRelayer && (await maySwapFor(net.rest, payer, (await account(RELAYER)).cosmos))),
     copy: async (payer, s, note) => {
-      if (isWallet(payer)) {
-        // The swap's sender is the user; the relayer wraps it, signs, pays the fee and writes the receipt.
-        const relayer = await account(RELAYER);
-        const built = walletCopy(relayer.cosmos, payer, s, note, journalAddress);
-        return broadcast(relayer, built.messages, built.memo);
-      }
-      const acc = await account(payer);
-      const built = mirrorCopy(acc.cosmos, s, note, journalAddress);
-      return broadcast(acc, built.messages, built.memo);
+      // A wallet copy: the swap's sender is the user; the relayer wraps it, signs, pays the fee and writes the receipt.
+      const signer = await account(isWallet(payer) ? RELAYER : payer);
+      const built = isWallet(payer) ? walletCopy(signer.cosmos, payer, s, note, journalAddress) : mirrorCopy(signer.cosmos, s, note, journalAddress);
+      const send = () => broadcast(signer, built.messages, built.memo);
+      if (!journalAddress) return send();
+      await renewJournalWindow(signer, journalAddress);
+      return withWindowRetry(send, () => renewJournalWindow(signer, journalAddress, true));
     },
     swappedOut: async (txHash) => {
       const swap = (await waitForTx(txHash)).events.find((e) => e.type === "amm_swap");
@@ -85,7 +128,9 @@ export async function createRealHand(mirrors: string[], journal: string | null):
     },
     receipt: async (payer, note) => {
       const signer = isWallet(payer) ? RELAYER : payer;
-      return send(signer, [receiptMsg(await account(signer), journalAddress!, note)]);
+      const acc = await account(signer);
+      await renewJournalWindow(acc, journalAddress!);
+      return withWindowRetry(() => send(signer, [receiptMsg(acc, journalAddress!, note)]), () => renewJournalWindow(acc, journalAddress!, true));
     },
     registerKeys: async () => {
       const hashes: string[] = [];
