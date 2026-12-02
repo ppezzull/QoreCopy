@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { Pill, TokenIcon, type PillTone } from "@/components/fomo";
+import { Bars, Panel, StatTile, ruleRows } from "@/components/panels";
 import { TxLink } from "@/components/tx";
 import { useHealthStream } from "@/components/live";
 import { explorerTx, fmtAgo, fmtAmount, fmtBps, short } from "@/lib/format";
@@ -106,6 +107,42 @@ export function FeedItem({ copy, trader, fresh, order }: { copy: Copy; trader?: 
   );
 }
 
+// The server list, then every live row for this wallet. The stored list is the whole feed, so a
+// total can count a skip that has not been in the server render yet. The screen shows `limit` rows.
+function useLiveCopies(initial: Copy[], traders: Record<string, string>, api: string) {
+  const [copies, setCopies] = useState<Copy[]>(initial);
+  const [freshIds, setFreshIds] = useState<Set<number>>(new Set());
+  const [loadOrder] = useState(() => new Map(initial.map((c, i) => [c.id, i])));
+  const tradersRef = useRef(traders);
+  tradersRef.current = traders;
+  const initialKey = initial.map((c) => `${c.id}:${c.status}:${c.txHash ?? ""}`).join(",");
+  useEffect(() => {
+    const current = tradersRef.current;
+    setCopies((prev) => {
+      const serverIds = new Set(initial.map((c) => c.id));
+      const live = prev.filter((c) => !serverIds.has(c.id) && current[c.followerId]);
+      const same = live.length === 0 && prev.length === initial.length && prev.every((c, i) => c.id === initial[i]?.id && c.status === initial[i]?.status && c.txHash === initial[i]?.txHash);
+      if (same) return prev;
+      return [...live, ...initial].slice(0, 500);
+    });
+  }, [initialKey, initial]);
+  // The stream effect keeps the first listener. This callback stays put and reads the latest follows.
+  const onCopyEvent = useCallback((_event: string, data: string) => {
+    const current = tradersRef.current;
+    try {
+      const copy = JSON.parse(data) as Copy;
+      if (!current[copy.followerId]) return;
+      setCopies((prev) => [copy, ...prev.filter((c) => c.id !== copy.id)].slice(0, 500));
+      setFreshIds((prev) => new Set(prev).add(copy.id));
+    } catch {
+      /* ignore malformed frames */
+    }
+  }, []);
+  const shown = copies.filter((c) => traders[c.followerId]);
+  const { connected } = useHealthStream(api, onCopyEvent);
+  return { shown, connected, freshIds, loadOrder };
+}
+
 // Live feed: server-rendered list, then SSE events prepend new rows.
 export function CopiesFeed({
   initial,
@@ -118,39 +155,70 @@ export function CopiesFeed({
   api: string;
   limit?: number;
 }) {
-  const [copies, setCopies] = useState<Copy[]>(initial);
-  const [freshIds, setFreshIds] = useState<Set<number>>(new Set());
-  // Rows present at load come in one after another; the order is fixed so later arrivals do not replay it.
-  const [loadOrder] = useState(() => new Map(initial.map((c, i) => [c.id, i])));
-  // Sign-in refreshes the server list (the totals) without remounting this component, so the first
-  // snapshot would stay on screen. Adopt the server list when it changes. A live row that arrives
-  // after that stays, until the next refresh includes it.
-  const initialKey = initial.map((c) => `${c.id}:${c.status}:${c.txHash ?? ""}`).join(",");
-  useEffect(() => {
-    setCopies((prev) => {
-      if (prev.length === initial.length && prev.every((c, i) => c.id === initial[i]?.id && c.status === initial[i]?.status && c.txHash === initial[i]?.txHash)) return prev;
-      return initial;
-    });
-  }, [initialKey, initial]);
-  // The stream carries every account. A row stays only when it belongs to a follow of the signed-in wallet.
-  const allowed = Object.keys(traders).join(",");
-  const onCopyEvent = useMemo(
-    () => (_event: string, data: string) => {
-      try {
-        const copy = JSON.parse(data) as Copy;
-        if (!traders[copy.followerId]) return;
-        setCopies((prev) => [copy, ...prev.filter((c) => c.id !== copy.id)].slice(0, 50));
-        setFreshIds((prev) => new Set(prev).add(copy.id));
-      } catch {
-        /* ignore malformed frames */
-      }
-    },
-    // `allowed` changes when the signed-in follows change, including the step down to nobody.
-    [allowed, traders],
-  );
-  const shown = copies.filter((c) => traders[c.followerId]);
-  const { connected } = useHealthStream(api, onCopyEvent);
+  const { shown, connected, freshIds, loadOrder } = useLiveCopies(initial, traders, api);
+  return <FeedList shown={shown} traders={traders} connected={connected} freshIds={freshIds} loadOrder={loadOrder} limit={limit} />;
+}
 
+/** The copy-page totals and the feed, from one live list. A skip updates the number and the row together. */
+export function LiveCopies({
+  initial,
+  traders,
+  api,
+  budgets,
+}: {
+  initial: Copy[];
+  traders: Record<string, string>;
+  api: string;
+  budgets: ReactNode;
+}) {
+  const { shown, connected, freshIds, loadOrder } = useLiveCopies(initial, traders, api);
+  const count = (status: Copy["status"]) => shown.filter((c) => c.status === status).length;
+  const skipped = count("skipped");
+  const failed = count("failed");
+  return (
+    <div className="space-y-4">
+      <section aria-label="Totals" className="sv-card grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile label="Followed swaps seen" value={shown.length} />
+        <StatTile label="Copied" value={count("copied")} />
+        <StatTile label="Skipped" value={skipped} tone={skipped ? "text-rust" : "text-chalk"} />
+        <StatTile label="Failed" value={failed} tone={failed ? "text-blood" : "text-chalk"} />
+      </section>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="rise glass min-w-0">
+          <div className="phead">
+            <h2>Copy feed</h2>
+            <span className="text-xs text-fog">newest first</span>
+          </div>
+          <div className="px-2 pb-2">
+            <FeedList shown={shown} traders={traders} connected={connected} freshIds={freshIds} loadOrder={loadOrder} />
+          </div>
+        </section>
+        <aside aria-label="Summary" className="space-y-4 lg:sticky lg:top-20">
+          <Panel title="Rules at work" note={`What stopped a copy, out of ${shown.length} followed swaps seen.`}>
+            <Bars rows={ruleRows(shown)} />
+          </Panel>
+          {budgets}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function FeedList({
+  shown,
+  traders,
+  connected,
+  freshIds,
+  loadOrder,
+  limit = 50,
+}: {
+  shown: Copy[];
+  traders: Record<string, string>;
+  connected: boolean;
+  freshIds: Set<number>;
+  loadOrder: Map<number, number>;
+  limit?: number;
+}) {
   return (
     <div>
       <p className="flex items-center gap-2 px-2 pt-3 pb-1 text-xs" role="status">

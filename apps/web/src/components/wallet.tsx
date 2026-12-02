@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Avatar } from "@/components/avatar";
 import { toast } from "@/components/toast";
 import { short } from "@/lib/format";
 import type { Me, WalletMessage } from "@/lib/types";
@@ -102,9 +104,15 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
   if (me) {
     return (
       <span className="flex items-center gap-2">
-        <span className="data hidden text-sm text-fog sm:inline" title={me.address}>
-          {short(me.address, 10)}
-        </span>
+        <Link
+          href={`/leaders/${me.address}`}
+          title={me.address}
+          aria-label={`Your trades, ${short(me.address, 10)}`}
+          className="flex items-center gap-2 rounded-lg text-fog hover:text-lilac"
+        >
+          <Avatar addr={me.address} size={28} />
+          <span className="data hidden text-sm sm:inline">{short(me.address, 10)}</span>
+        </Link>
         <button type="button" onClick={() => void signOut()} disabled={pending} className={QUIET}>
           Sign out
         </button>

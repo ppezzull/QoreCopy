@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 // Leaderboard row as in a trading app's table: rank, trader, figures, the follow button.
-function TraderRow({ l, rank }: { l: Leader; rank: number }) {
+function TraderRow({ l, rank, you }: { l: Leader; rank: number; you: boolean }) {
   return (
     <tr>
       <td className="num w-10 text-fog">{rank}</td>
@@ -48,7 +48,7 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
       <td className="r text-fog">{fmtMinAgo(l.lastSwapMinAgo)}</td>
       <td className="r">
         <span className="inline-flex justify-end">
-          <FollowToggle trader={l.addr} followed={l.followed} stats={{ n: l.n, swapsPerDay: l.swapsPerDay }} />
+          {you ? <span className="text-xs text-fog">You</span> : <FollowToggle trader={l.addr} followed={l.followed} stats={{ n: l.n, swapsPerDay: l.swapsPerDay }} />}
         </span>
       </td>
     </tr>
@@ -195,7 +195,7 @@ export default async function HomePage() {
               </thead>
               <tbody>
                 {byVolume.slice(0, 15).map((l, i) => (
-                  <TraderRow key={l.addr} l={l} rank={i + 1} />
+                  <TraderRow key={l.addr} l={l} rank={i + 1} you={me?.address === l.addr} />
                 ))}
               </tbody>
             </table>
