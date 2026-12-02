@@ -198,6 +198,7 @@ To write the receipt through the journal, set `QORECOPY_JOURNAL=0x56191CA3B74439
 
 - [`create-qorechain-dapp@0.14.0`](https://www.npmjs.com/package/create-qorechain-dapp): its output is imported intact in [`packages/scaffold`](packages/scaffold).
 - [`qorechain/build-before-qday`](https://github.com/qorechain/build-before-qday), workshop 2 (`02-pq-agent`, `01-qday-vault`) and workshop 3 (`02-cross-vm`): the hybrid-signing agent pattern, and the CrossVM checkout pattern (`CrossVmCheckout.sol`) that `QoreCopyJournal.sol` follows, including the `vm.etch` mock approach in tests.
+- Token icons in `apps/web/public/tokens`: the QoreChain icon from [qorechain.io](https://www.qorechain.io) for QOR, and the BTC, ETH and USD icons of [`cryptocurrency-icons@0.18.1`](https://github.com/spothq/cryptocurrency-icons) (CC0) for fBTC, fETH and fUSD.
 - Built during the fest: the first commit is dated 2026-11-29.
 
 ## Contributors

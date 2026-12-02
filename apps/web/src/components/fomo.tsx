@@ -16,15 +16,23 @@ export function Pill({ tone, children }: { tone: PillTone; children: React.React
 }
 
 const TOKEN_COLOR: Record<string, string> = {
-  QOR: "#9939ff",
-  fUSD: "#2fbf71",
-  fETH: "#7d8fb3",
-  fBTC: "#f7931a",
   QWAKK: "#e8c33a",
   QCAT: "#d36bd8",
 };
 
+// Official marks: QoreChain's own icon for QOR; the testnet faucet tokens wear the asset they stand for
+// (cryptocurrency-icons, CC0). QWAKK and QCAT have no published logo, so they keep a letter.
+const TOKEN_LOGO: Record<string, string> = {
+  QOR: "/tokens/qor.png",
+  fUSD: "/tokens/usd.svg",
+  fETH: "/tokens/eth.svg",
+  fBTC: "/tokens/btc.svg",
+};
+
 export function TokenIcon({ token, size = 20 }: { token: string; size?: number }) {
+  const logo = TOKEN_LOGO[token];
+  // eslint-disable-next-line @next/next/no-img-element -- tiny static file, no resizing needed
+  if (logo) return <img src={logo} alt="" aria-hidden="true" width={size} height={size} className="inline-block shrink-0 rounded-full" />;
   const bg = TOKEN_COLOR[token] ?? "#3a3a48";
   const letter = token.replace(/^f/, "").slice(0, 1).toUpperCase();
   return (

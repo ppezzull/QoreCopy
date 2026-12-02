@@ -41,13 +41,17 @@ async function getJson(url: string, body?: unknown): Promise<unknown> {
   return r.json();
 }
 
-/** One `tx_search` page of AMM transactions, newest first. Page 1 is the latest page. */
-async function historyPage(rpc: string, page: number): Promise<RpcTransaction[]> {
+// A swap sent through authz (MsgExec, how every wallet copy is sent) is filed under the authz module, so
+// `message.module='amm'` misses it. The second query finds those by the field only they carry.
+const HISTORY_QUERIES = ["message.module='amm'", "amm_swap.authz_msg_index EXISTS"];
+
+/** One `tx_search` page, newest first. Page 1 is the latest page. */
+async function historyPage(rpc: string, page: number, query: string): Promise<RpcTransaction[]> {
   const j = (await getJson(rpc, {
     jsonrpc: "2.0",
     id: 1,
     method: "tx_search",
-    params: { query: "message.module='amm'", page: String(page), per_page: "100", order_by: "desc" },
+    params: { query, page: String(page), per_page: "100", order_by: "desc" },
   })) as { result?: { txs?: RpcTransaction[] } };
   return j.result?.txs ?? [];
 }
@@ -176,16 +180,20 @@ async function main(): Promise<void> {
     refreshing = true;
     try {
       if (!history.length) {
-        for (let page = 1; page <= HISTORY_PAGES; page++) {
-          const txs = await historyPage(net.rpc, page);
-          history.push(...txs);
-          for (const t of txs) known.add(t.hash);
-          // History only: these swaps are shown on the trader pages, they are never copied.
-          for (const s of swapsInTxs(txs)) rememberSwap(state, s);
-          if (txs.length < 100) break;
+        for (const query of HISTORY_QUERIES) {
+          for (let page = 1; page <= HISTORY_PAGES; page++) {
+            const page_ = await historyPage(net.rpc, page, query);
+            const txs = page_.filter((t) => !known.has(t.hash));
+            history.push(...txs);
+            for (const t of txs) known.add(t.hash);
+            // History only: these swaps are shown on the trader pages, they are never copied.
+            for (const s of swapsInTxs(txs)) rememberSwap(state, s);
+            if (page_.length < 100) break;
+          }
         }
       } else {
-        const fresh = (await txSearchReader(net.rpc)()).txs.filter((t) => !known.has(t.hash));
+        const latest = [...(await txSearchReader(net.rpc)()).txs, ...(await historyPage(net.rpc, 1, HISTORY_QUERIES[1]))];
+        const fresh = latest.filter((t, i) => !known.has(t.hash) && latest.findIndex((u) => u.hash === t.hash) === i);
         for (const t of fresh) known.add(t.hash);
         history.unshift(...fresh);
         // The eye can miss a transaction while it is live. This page is the catch-up: a followed
