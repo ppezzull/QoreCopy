@@ -6,6 +6,19 @@ import { getMe } from "@/lib/session";
 
 // One lab at a time. The pid file survives a reload of this route, so a second click cannot start another run.
 const PID_FILE = "/tmp/qorecopy-lab.pid";
+// Which test the running lab is: "1" to "5" for one card, "all" for the five. Only that card shows it is running.
+const WHICH_FILE = "/tmp/qorecopy-lab.which";
+
+function whichRuns(): number | "all" | null {
+  try {
+    const raw = readFileSync(WHICH_FILE, "utf8").trim();
+    if (raw === "all") return "all";
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+  } catch {
+    return null;
+  }
+}
 const LOG_FILE = "/tmp/qorecopy-lab.log";
 // The house account pays every trader swap of a run. A few runs an hour are enough to show the lab,
 // and the house keeps enough to show it again later.
@@ -92,7 +105,8 @@ function statusLine(): string | null {
 }
 
 export async function GET() {
-  return Response.json({ running: livePid() !== null, status: statusLine() });
+  const running = livePid() !== null;
+  return Response.json({ running, which: running ? whichRuns() : null, status: statusLine() });
 }
 
 export async function POST(req: Request) {
@@ -159,6 +173,7 @@ async function start(req: Request): Promise<Response> {
   child.stderr?.on("data", (data: Buffer) => relay(data, true));
   if (child.pid === undefined) return Response.json({ error: "the lab did not start" }, { status: 500 });
   writeFileSync(PID_FILE, String(child.pid));
+  writeFileSync(WHICH_FILE, only ?? "all");
   writeFileSync(STARTS_FILE, JSON.stringify([...starts, Date.now()]));
   child.on("exit", () => {
     child = null;

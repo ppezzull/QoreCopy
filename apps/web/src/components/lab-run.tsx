@@ -3,10 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type Which = number | "all" | null;
+type LabState = { running: boolean; which: Which };
+
 // Starts the five attacks. The page reads each result from the daemon once the script has written it.
 export function LabRun({ signedIn }: { signedIn: boolean }) {
   const router = useRouter();
   const [running, setRunning] = useState(false);
+  // Which test runs: a card number, "all", or null when the route cannot say (an older run).
+  const [which, setWhich] = useState<Which>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const wasRunning = useRef(false);
@@ -14,10 +19,11 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     let stop = false;
     const tick = async () => {
-      const body = (await fetch("/api/lab").then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { running?: boolean; status?: string | null } | null;
+      const body = (await fetch("/api/lab").then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { running?: boolean; which?: Which; status?: string | null } | null;
       if (stop || !body) return;
       const on = Boolean(body.running);
       setRunning(on);
+      setWhich(on ? (body.which ?? null) : null);
       setStatus(body.status ?? null);
       if (on) router.refresh();
     };
@@ -32,8 +38,8 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     if (wasRunning.current && !running) router.refresh();
     wasRunning.current = running;
-    window.dispatchEvent(new CustomEvent("qorecopy:lab", { detail: running }));
-  }, [running, router]);
+    window.dispatchEvent(new CustomEvent<LabState>("qorecopy:lab", { detail: { running, which } }));
+  }, [running, which, router]);
 
   async function run() {
     const ok = window.confirm(
@@ -52,12 +58,15 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
       return;
     }
     setRunning(true);
+    if (res.ok) setWhich("all"); // a 409 is a run already going: the next status check says which one
   }
 
+  // Only the run of all five shows here as running. A single card's run only locks this button.
+  const mine = running && which !== null && which !== "all" ? false : running;
   return (
     <div className="glass flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
-      <button type="button" className="btn btn-blue" disabled={!signedIn || running} onClick={() => void run()}>
-        {running ? "Running on testnet…" : "Test all five"}
+      <button type="button" className="btn btn-blue" disabled={!signedIn || running} title={running && !mine ? "Another test is running" : undefined} onClick={() => void run()}>
+        {mine ? "Running on testnet…" : "Test all five"}
       </button>
       <p className="max-w-xl text-xs text-fog">
         {signedIn
@@ -79,11 +88,13 @@ const NOTE: Record<number, string> = {
 /** Starts one attack from its card. A run already going is left alone. */
 export function RunAttack({ attack, title, signedIn }: { attack: number; title: string; signedIn: boolean }) {
   const [busy, setBusy] = useState(false);
-  const [running, setRunning] = useState(false);
+  const [lab, setLab] = useState<LabState>({ running: false, which: null });
   const [error, setError] = useState<string | null>(null);
+  // This card shows it is running when it was started, or when all five run. Another card's run only locks it.
+  const running = lab.running && (lab.which === null || lab.which === "all" || lab.which === attack);
 
   useEffect(() => {
-    const on = (e: Event) => setRunning(Boolean((e as CustomEvent<boolean>).detail));
+    const on = (e: Event) => setLab((e as CustomEvent<LabState>).detail);
     window.addEventListener("qorecopy:lab", on);
     return () => window.removeEventListener("qorecopy:lab", on);
   }, []);
@@ -103,6 +114,7 @@ export function RunAttack({ attack, title, signedIn }: { attack: number; title: 
       });
       if (res.status === 401) setError("Sign in first. Your wallet pays the copies that are supposed to land.");
       else if (res.status === 409) setError("A lab is already running.");
+      else if (res.ok) window.dispatchEvent(new CustomEvent<LabState>("qorecopy:lab", { detail: { running: true, which: attack } })); // until the next status check says so
       else if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
         setError(body?.error ?? "The lab did not start.");
@@ -116,8 +128,14 @@ export function RunAttack({ attack, title, signedIn }: { attack: number; title: 
 
   return (
     <span className="inline-flex shrink-0 flex-col">
-      <button type="button" className="btn btn-blue" disabled={!signedIn || running || busy} onClick={() => void run()}>
-        {running ? "Running on testnet…" : "Test this feature"}
+      <button
+        type="button"
+        className="btn btn-blue"
+        disabled={!signedIn || lab.running || busy}
+        title={lab.running && !running ? "Another test is running" : undefined}
+        onClick={() => void run()}
+      >
+        {running || busy ? "Running on testnet…" : "Test this feature"}
       </button>
       {error ? <span className="mt-1 text-xs text-blood">{error}</span> : null}
     </span>
