@@ -7,19 +7,20 @@ type Which = number | "all" | null;
 type LabState = { running: boolean; which: Which };
 
 // Starts the five attacks. The page reads each result from the daemon once the script has written it.
-export function LabRun({ signedIn }: { signedIn: boolean }) {
+export function LabRun({ signedIn, account }: { signedIn: boolean; account: string | null }) {
   const router = useRouter();
   const [running, setRunning] = useState(false);
   // Which test runs: a card number, "all", or null when the route cannot say (an older run).
   const [which, setWhich] = useState<Which>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [owner, setOwner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const wasRunning = useRef(false);
 
   useEffect(() => {
     let stop = false;
     const tick = async () => {
-      const body = (await fetch("/api/lab").then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { running?: boolean; which?: Which; status?: string | null } | null;
+      const body = (await fetch("/api/lab").then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { running?: boolean; which?: Which; status?: string | null; account?: string | null } | null;
       if (stop || !body) return;
       const on = Boolean(body.running);
       const now: Which = on ? (body.which ?? null) : null;
@@ -29,6 +30,7 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
       // even when its run ended before any check saw it.
       window.dispatchEvent(new CustomEvent<LabState>("qorecopy:lab", { detail: { running: on, which: now } }));
       setStatus(body.status ?? null);
+      setOwner(body.account ?? null);
       if (on) router.refresh();
     };
     void tick();
@@ -78,7 +80,7 @@ export function LabRun({ signedIn }: { signedIn: boolean }) {
         {signedIn
           ? "Each card can run on its own. A copy that is supposed to land is paid from your wallet."
           : "Connect QoreX first. Your wallet pays the copies that are supposed to land."}
-        {status ? <span className="mt-1 block text-chalk" role="status">{status}</span> : null}
+        {account && owner === account && status ? <span className="mt-1 block text-chalk" role="status">{status}</span> : null}
         {error ? <span className="mt-1 block text-blood">{error}</span> : null}
       </p>
     </div>

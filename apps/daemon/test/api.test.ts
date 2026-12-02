@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AmmSwap, Leader } from "@qorecopy/core";
 import { createApp } from "../src/api/app.ts";
+import type { Auth } from "../src/auth.ts";
 import { createState, emit, type CopyRecord, type DaemonState, type LabRun } from "../src/state.ts";
 
 const TRADER = "qor1trader000000000000000000000000000000000";
@@ -350,6 +351,29 @@ describe("GET /lab/runs/:id", () => {
         at: "2023-11-14T22:13:20.000Z",
       },
     });
+  });
+
+  it("gives a signed-in wallet only the run it started", async () => {
+    const alice = "a".repeat(64);
+    const bob = "b".repeat(64);
+    await writeFile(
+      labFile,
+      JSON.stringify([
+        { ...labRun, account: "alice", evidence: "alice ran it" },
+        { ...labRun, account: "bob", evidence: "bob ran it" },
+      ]),
+    );
+    const app = createApp({
+      state: makeState(),
+      token: TOKEN,
+      tokenName,
+      dailyCap: 1000000n,
+      labFile,
+      auth: { who: (token?: string) => (token === alice ? "alice" : token === bob ? "bob" : null) } as Auth,
+    });
+    const as = (token: string) => app.request("/lab/runs/attack-1", { headers: { Authorization: `Bearer ${token}` } });
+    expect((await (await as(alice)).json()).run.evidence).toBe("alice ran it");
+    expect((await (await as(bob)).json()).run.evidence).toBe("bob ran it");
   });
 
   it("returns a null run for an unknown id", async () => {

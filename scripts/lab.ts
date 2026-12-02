@@ -94,22 +94,24 @@ const chain: LabChain = {
   swapsIn,
 };
 
-type SavedRun = { id: string; attack: number; outcome: string; txHashes: string[]; evidence: string; atSeconds: number };
+type SavedRun = { id: string; attack: number; outcome: string; txHashes: string[]; evidence: string; atSeconds: number; account?: string };
 const file = new URL("../evidence/lab.json", import.meta.url);
 const writeRuns = async (finished: SavedRun[]) => {
-  // One attack replaces its own card. A full run replaces the file, same as before.
-  let runs = finished;
-  if (only !== undefined) {
-    let previous: SavedRun[] = [];
-    try {
-      const raw = JSON.parse(await readFile(file, "utf8")) as unknown;
-      if (Array.isArray(raw)) previous = raw as SavedRun[];
-    } catch {
-      previous = [];
-    }
-    const ids = new Set(finished.map((r) => r.id));
-    runs = [...previous.filter((r) => r && !ids.has(r.id)), ...finished].sort((a, b) => a.attack - b.attack);
+  // Each row names the wallet that paid. Another wallet's rows stay. A row with no wallet is dropped.
+  const stamped = finished.map((r) => ({ ...r, account: copier }));
+  let previous: SavedRun[] = [];
+  try {
+    const raw = JSON.parse(await readFile(file, "utf8")) as unknown;
+    if (Array.isArray(raw)) previous = raw as SavedRun[];
+  } catch {
+    previous = [];
   }
+  const ids = new Set(stamped.map((r) => r.id));
+  const kept = previous.filter((r) => {
+    if (!r?.account || r.account !== copier) return Boolean(r?.account);
+    return only !== undefined && !ids.has(r.id);
+  });
+  const runs = [...kept, ...stamped].sort((a, b) => a.attack - b.attack || (a.account ?? "").localeCompare(b.account ?? ""));
   await mkdir(new URL("../evidence/", import.meta.url), { recursive: true });
   await writeFile(file, `${JSON.stringify(runs, null, 2)}\n`);
 };

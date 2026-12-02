@@ -92,6 +92,8 @@ export interface LabRun {
   /** How the chain shows it: balances, events, counters. */
   evidence: string;
   atSeconds: number;
+  /** The wallet that started the run. Absent on rows written before runs were kept per wallet. */
+  account?: string;
 }
 
 export type Watching = "live" | "polling" | "down";
