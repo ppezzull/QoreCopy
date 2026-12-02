@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useHealthStream } from "@/components/live";
 
 // The hero background: short dashes laid along the meridians of a large sphere that turns slowly, seen
 // in perspective, so the columns curve into rings like the reference. It is live: every new block from the
 // daemon's stream sends one blue ripple across the field.
-// Reduced motion draws one still frame; the button pauses it (the choice is kept in localStorage).
+// It always plays (no pause control, by Manuel's call); reduced motion draws one still frame. It redraws at
+// 30 fps and stops while off screen or in a hidden tab, so it costs nothing when nobody sees it.
 const MERIDIANS = 96;
 const ROWS = 40; // dashes per meridian, pole to pole
 const TILT = 0.18; // radians the sphere leans toward the viewer
@@ -14,23 +15,13 @@ const CAM = 3.4; // camera distance, in sphere radii
 const RIPPLE_S = 3; // seconds a block ripple lives
 const BANDS = 6; // depth bands for drawing
 
-// `seed` turns the sphere to its own starting angle and `tint` colours its accents (an "r,g,b" string):
-// a trader's banner passes its own, so each banner is that trader's.
-export function HeroField({ api, seed = 0, tint = "30,110,243" }: { api: string; seed?: number; tint?: string }) {
+// whole: the sphere fits inside its box with no fade, for a box of its own beside text.
+export function HeroField({ api, whole = false }: { api: string; whole?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const clock = useRef(0);
   const ripples = useRef<{ t0: number; x: number; y: number }[]>([]);
-  const [on, setOn] = useState(true);
   const { health } = useHealthStream(api);
   const block = health ? Number(health.blockHeight) : null;
-
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("qorecopy:motion") === "off") setOn(false);
-    } catch {
-      // storage blocked: motion stays on
-    }
-  }, []);
 
   // A new block: one ripple. Its origin is derived from the height, so nothing here is random.
   useEffect(() => {
@@ -57,38 +48,57 @@ export function HeroField({ api, seed = 0, tint = "30,110,243" }: { api: string;
       cv.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    // A point on the turning, tilted sphere, projected to the screen. z > 0 faces the viewer.
-    const project = (lat: number, lon: number, k: number, cx: number, cy: number) => {
-      const x0 = Math.cos(lat) * Math.sin(lon);
-      const y0 = Math.sin(lat);
-      const z0 = Math.cos(lat) * Math.cos(lon);
-      const y = y0 * Math.cos(TILT) - z0 * Math.sin(TILT);
-      const z = y0 * Math.sin(TILT) + z0 * Math.cos(TILT);
-      const d = k / (CAM - z);
-      return { x: cx + x0 * d, y: cy - y * d, z };
-    };
+    // Sines and cosines that never change, computed once: each row's latitude (and the dash end's), each
+    // meridian's starting longitude, the tilt. A frame then turns them with angle sums instead of calling
+    // Math.sin/cos for every dash (3,840 dashes, two ends each).
+    const step = Math.PI / (ROWS + 2);
+    const sLat = new Float64Array(ROWS), cLat = new Float64Array(ROWS), sEnd = new Float64Array(ROWS), cEnd = new Float64Array(ROWS);
+    for (let r = 0; r < ROWS; r++) {
+      const lat = -Math.PI / 2 + step * (r + 1.5);
+      sLat[r] = Math.sin(lat);
+      cLat[r] = Math.cos(lat);
+      sEnd[r] = Math.sin(lat + step * 0.45);
+      cEnd[r] = Math.cos(lat + step * 0.45);
+    }
+    const sLon0 = new Float64Array(MERIDIANS), cLon0 = new Float64Array(MERIDIANS);
+    for (let m = 0; m < MERIDIANS; m++) {
+      sLon0[m] = Math.sin((m / MERIDIANS) * Math.PI * 2);
+      cLon0[m] = Math.cos((m / MERIDIANS) * Math.PI * 2);
+    }
+    const sT = Math.sin(TILT), cT = Math.cos(TILT);
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
-      const k = 0.46 * Math.max(w, h * 1.3) * CAM; // the rim stays on screen, where the columns curve most
+      // Full bleed: the rim stays on screen, where the columns curve most. Whole: the rim sits 8% inside the box.
+      const k = whole ? 0.42 * Math.min(w, h) * Math.sqrt(CAM * CAM - 1) : 0.46 * Math.max(w, h * 1.3) * CAM;
       const cx = w / 2;
       const cy = h * 0.5;
-      const step = Math.PI / (ROWS + 2);
       ctx.lineCap = "butt";
       // Dashes are grouped into a few depth bands (grey) and blue levels, one stroke per group per frame.
       const grey: number[][] = Array.from({ length: BANDS }, () => []);
       const blues: number[][] = Array.from({ length: BANDS }, () => []);
+      const live = ripples.current.filter((rp) => t - rp.t0 >= 0 && t - rp.t0 <= RIPPLE_S);
+      const sA = Math.sin(t * 0.06), cA = Math.cos(t * 0.06);
       for (let m = 0; m < MERIDIANS; m++) {
-        const lon = (m / MERIDIANS) * Math.PI * 2 + t * 0.06 + seed;
+        // longitude = start + t * 0.06; latitude wobble = 0.04 * sin(t * 0.8 + m * 0.7), the same down a meridian
+        const sLon = sLon0[m] * cA + cLon0[m] * sA;
+        const cLon = cLon0[m] * cA - sLon0[m] * sA;
+        const wob = 0.04 * Math.sin(t * 0.8 + m * 0.7);
+        const sW = Math.sin(wob), cW = Math.cos(wob);
         for (let r = 0; r < ROWS; r++) {
-          const lat = -Math.PI / 2 + step * (r + 1.5) + 0.04 * Math.sin(t * 0.8 + m * 0.7);
-          const a = project(lat, lon, k, cx, cy);
-          if (a.z < -0.15) continue; // the back of the sphere stays hidden
-          const b = project(lat + step * 0.45, lon, k, cx, cy);
+          // dash start, projected; z > 0 faces the viewer
+          const sl = sLat[r] * cW + cLat[r] * sW, cl = cLat[r] * cW - sLat[r] * sW;
+          const az = sl * sT + cl * cLon * cT;
+          if (az < -0.15) continue; // the back of the sphere stays hidden
+          const ad = k / (CAM - az);
+          const a = { x: cx + cl * sLon * ad, y: cy - (sl * cT - cl * cLon * sT) * ad, z: az };
+          // dash end, a little further along the meridian
+          const se = sEnd[r] * cW + cEnd[r] * sW, ce = cEnd[r] * cW - sEnd[r] * sW;
+          const bd = k / (CAM - (se * sT + ce * cLon * cT));
+          const b = { x: cx + ce * sLon * bd, y: cy - (se * cT - ce * cLon * sT) * bd };
           const depth = (a.z + 0.15) / 1.15; // 0 at the rim, 1 facing us
           let blue = (m * 7 + r * 13) % 97 === 0 ? 0.6 : 0;
-          for (const rp of ripples.current) {
+          for (const rp of live) {
             const age = t - rp.t0;
-            if (age < 0 || age > RIPPLE_S) continue;
             const band = Math.abs(Math.hypot(a.x - rp.x * w, a.y - rp.y * h) - age * 320);
             if (band < 46) blue = Math.max(blue, (1 - band / 46) * (1 - age / RIPPLE_S));
           }
@@ -110,67 +120,58 @@ export function HeroField({ api, seed = 0, tint = "30,110,243" }: { api: string;
       for (let i = 0; i < BANDS; i++) {
         const d = (i + 0.5) / BANDS;
         stroke(grey[i], `rgba(132,146,170,${0.18 + 0.55 * d})`, 1 + 1.2 * d);
-        stroke(blues[i], `rgba(${tint},${Math.min(1, 0.35 + d)})`, 2);
+        stroke(blues[i], `rgba(30,110,243,${Math.min(1, 0.35 + d)})`, 2);
       }
     };
+    // 30 fps, and only while the box is on screen and the tab is visible.
+    let seen = true;
     const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (now - last < 30) return;
       clock.current += Math.min(0.05, (now - last) / 1000);
       last = now;
       draw(clock.current);
-      raf = requestAnimationFrame(frame);
     };
+    const run = () => {
+      const go = seen && !document.hidden && !still;
+      if (go && !raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      } else if (!go && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    const io = new IntersectionObserver(([e]) => {
+      seen = e.isIntersecting;
+      run();
+    });
 
     size();
-    if (on && !still) {
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    } else draw(clock.current);
+    draw(clock.current);
+    io.observe(cv);
+    run();
     const onResize = () => {
       size();
       if (!raf) draw(clock.current);
     };
     window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", run);
     return () => {
       cancelAnimationFrame(raf);
+      io.disconnect();
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", run);
     };
-  }, [on, seed, tint]);
-
-  const flip = () => {
-    const next = !on;
-    setOn(next);
-    // One switch for every loop on the page: the CSS loops read html[data-motion].
-    if (next) delete document.documentElement.dataset.motion;
-    else document.documentElement.dataset.motion = "off";
-    try {
-      localStorage.setItem("qorecopy:motion", next ? "on" : "off");
-    } catch {
-      // private mode: the choice lasts for this page only
-    }
-  };
+  }, [whole]);
 
   return (
     <>
       <canvas
         ref={ref}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,black_62%,transparent_98%)]"
+        className={`pointer-events-none absolute inset-0 h-full w-full ${whole ? "" : "[mask-image:linear-gradient(to_bottom,black_62%,transparent_98%)]"}`}
       />
-      <button
-        type="button"
-        onClick={flip}
-        aria-label={on ? "Pause background motion" : "Play background motion"}
-        title={on ? "Pause background motion" : "Play background motion"}
-        className="absolute right-4 bottom-4 z-10 grid size-9 place-items-center rounded-md border border-edge bg-ink text-fog transition-colors hover:text-chalk motion-reduce:hidden"
-      >
-        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-          {on ? (
-            <path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor" />
-          ) : (
-            <path d="M4 2.5v11a.5.5 0 0 0 .77.42l8.5-5.5a.5.5 0 0 0 0-.84l-8.5-5.5A.5.5 0 0 0 4 2.5Z" fill="currentColor" />
-          )}
-        </svg>
-      </button>
     </>
   );
 }

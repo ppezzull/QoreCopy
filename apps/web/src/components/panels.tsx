@@ -21,12 +21,12 @@ export function StatTile({
   tone?: string;
 }) {
   return (
-    <div className="glass lift rounded-2xl px-4 py-3">
-      <p className={`font-display text-2xl font-bold ${tone}`}>
+    <div className="glass stat">
+      <p className="label">{label}</p>
+      <p className={`stat-value ${tone}`}>
         <CountUp value={value} decimals={decimals} />
         {suffix}
       </p>
-      <p className="label mt-1 !text-fog">{label}</p>
     </div>
   );
 }
@@ -48,7 +48,7 @@ export function Bars({ rows }: { rows: BarRow[] }) {
               <CountUp value={r.value} />
             </span>
           </div>
-          <div className="mt-1 h-2.5 overflow-hidden rounded-[2px] bg-raise">
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-raise">
             <div
               className="barfill h-full"
               style={{ width: `${(r.value / max) * 100}%`, background: COLORS[i % COLORS.length], animationDelay: `${0.2 + i * 0.08}s` }}
@@ -71,10 +71,14 @@ export function ruleRows(copies: Copy[]): BarRow[] {
 
 export function Panel({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="glass rounded-3xl p-5">
-      <h2 className="font-display text-xl font-bold">{title}</h2>
-      {note && <p className="mt-0.5 mb-4 text-sm text-fog">{note}</p>}
-      {children}
+    <section className="glass">
+      <div className="phead">
+        <h2>{title}</h2>
+      </div>
+      <div className="p-4">
+        {note && <p className="mb-4 text-xs text-fog">{note}</p>}
+        {children}
+      </div>
     </section>
   );
 }

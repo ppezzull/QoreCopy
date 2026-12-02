@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/toast";
 import { short } from "@/lib/format";
 import type { Me, WalletMessage } from "@/lib/types";
 
@@ -26,17 +27,34 @@ function explain(e: unknown, chainId: string): string {
   return text.replace(/^QoreX:\s*/, "").slice(0, 200) || "QoreX did not answer.";
 }
 
-const BUTTON = "rounded-xl px-4 py-1.5 text-sm font-semibold transition-opacity disabled:opacity-50";
-const QUIET = `${BUTTON} border border-edge bg-raise hover:border-aqua hover:text-aqua`;
+const BUTTON = "inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3.5 text-[13px] font-medium transition-colors disabled:opacity-50";
+const QUIET = `${BUTTON} border border-edge hover:bg-raise`;
 
 /** Header control: connect the wallet and sign in, or show who is signed in. */
 export function WalletButton({ me, chainId, insecure = false }: { me: Me | null; chainId: string; insecure?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // After a sign-in or sign-out the page reloads its session; until that lands the old state would flash
+  // back for a moment ("Connect QoreX" right after signing in), so a skeleton stands in.
+  const [refreshing, startRefresh] = useTransition();
+  const setError = (text: string) => toast(text, "error");
 
+  const busy = useRef(false); // one sign-in at a time, even when two Follow presses ask for it
   async function signIn() {
-    setError(null);
+    if (busy.current) return;
+    busy.current = true;
+    let ok = false;
+    try {
+      ok = (await attempt()) === true;
+    } finally {
+      busy.current = false;
+      // A Follow waiting on this sign-in is dropped when it does not land.
+      if (!ok) window.dispatchEvent(new Event("qorecopy:signin-failed"));
+    }
+  }
+
+  // True only when the session is set; every other way out shows its error and returns nothing.
+  async function attempt() {
     const wallet = qorex();
     if (!wallet) return setError("QoreX is not installed in this browser. Get it at qorechain.io/qorex.");
     setPending(true);
@@ -51,7 +69,10 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
       const session = await fetch("/api/auth/session", { method: "POST", headers: json, body: JSON.stringify({ id, address, signature }) });
       if (session.status === 401) return setError("The signature did not verify. If this account has never sent a transaction, send one from QoreX first.");
       if (!session.ok) return setError("The daemon refused the sign-in.");
-      router.refresh();
+      window.dispatchEvent(new Event("qorecopy:signed-in"));
+      toast(`Signed in as ${short(address, 10)}.`, "ok");
+      startRefresh(() => router.refresh());
+      return true;
     } catch (e) {
       setError(explain(e, chainId));
     } finally {
@@ -59,13 +80,25 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
     }
   }
 
+  // A Follow pressed while signed out asks for the sign-in here.
+  const signInRef = useRef(signIn);
+  signInRef.current = signIn;
+  useEffect(() => {
+    if (me) return;
+    const on = () => void signInRef.current();
+    window.addEventListener("qorecopy:connect", on);
+    return () => window.removeEventListener("qorecopy:connect", on);
+  }, [me]);
+
   async function signOut() {
     setPending(true);
-    await fetch("/api/auth/session", { method: "DELETE" }).catch(() => undefined);
+    const ok = await fetch("/api/auth/session", { method: "DELETE" }).then((r) => r.ok).catch(() => false);
     setPending(false);
-    router.refresh();
+    toast(ok ? "Signed out." : "Could not reach the server to sign out.", ok ? "ok" : "error");
+    startRefresh(() => router.refresh());
   }
 
+  if (refreshing) return <span role="status" aria-label="Checking your wallet" className="skeleton block h-9 w-[132px] rounded-lg" />;
   if (me) {
     return (
       <span className="flex items-center gap-2">
@@ -88,11 +121,6 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
       <button type="button" onClick={() => void signIn()} disabled={pending} className={`${BUTTON} glow-blue`}>
         {pending ? "Check QoreX" : "Connect QoreX"}
       </button>
-      {error && (
-        <span role="alert" className="glass absolute top-full right-0 z-50 mt-2 w-64 rounded-xl p-3 text-xs text-chalk">
-          {error}
-        </span>
-      )}
     </span>
   );
 }
@@ -101,10 +129,9 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
 export function Permission({ me }: { me: Me }) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const setError = (text: string) => toast(text, "error");
 
   async function send(message: WalletMessage, memo: string, want: boolean) {
-    setError(null);
     const wallet = qorex();
     if (!wallet) return setError("QoreX is not installed in this browser.");
     setPending("Check QoreX");
@@ -113,11 +140,14 @@ export function Permission({ me }: { me: Me }) {
       if (res.code !== 0) return setError(`The chain refused the transaction (code ${res.code}).`);
       // The transaction is in a block; the daemon reads the permission from the chain. Wait until it shows.
       setPending("Waiting for the chain");
-      for (let i = 0; i < 15; i++) {
+      let seen = false;
+      for (let i = 0; i < 15 && !seen; i++) {
         await new Promise((r) => setTimeout(r, 2000));
         const now = (await fetch("/api/me", { headers: { "x-qorecopy": "1" } }).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as Me | null;
-        if (now && Boolean(now.permission) === want) break;
+        seen = Boolean(now && Boolean(now.permission) === want);
       }
+      if (seen) toast(want ? "Copying allowed. The relayer can now copy swaps for you." : "Permission taken back. No more copies from your account.", "ok");
+      else toast("The transaction went through, but the daemon has not seen it yet. Reload in a minute.", "info");
       router.refresh();
     } catch (e) {
       setError(explain(e, me.chainId));
@@ -156,11 +186,6 @@ export function Permission({ me }: { me: Me }) {
         limit: it covers any swap, in any pool. The copy size, the allowed pools and the daily budget are limits of QoreCopy&apos;s
         code, not of the chain. Use an account that holds only what you are ready to lose.
       </p>
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-rust">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

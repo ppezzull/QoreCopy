@@ -1,27 +1,28 @@
 import { HeroField } from "@/components/hero-field";
 import { browserApi } from "@/lib/api";
 
-// The home hero's live dash field, shorter, as the header of the other pages. It runs under the floating nav.
+// Page header as a terminal panel: the label, the title, one line on what the page shows, and beside it
+// the page's isometric mark and the live dash sphere, each whole in a box of its own (nothing cropped or
+// faded under the text). On phones the two sit in a row under the text.
 export function PageHero({ label, title, art, children }: { label: string; title: React.ReactNode; art?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <section className="bleed relative isolate -mt-24 flex min-h-[360px] flex-col items-center justify-end overflow-hidden px-4 pt-36 pb-16 text-center md:min-h-[420px]">
-      <HeroField api={browserApi()} />
-      {/* One soft vignette over the centre, so the piece and the title read clearly over the dashes. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(38%_48%_at_50%_58%,rgba(0,0,0,0.92)_35%,transparent)]" />
-      {art && <div className="relative z-10 mb-4">{art}</div>}
-      <p className="label relative z-10">{label}</p>
-      <h1 className="font-display relative z-10 mt-3 text-4xl leading-[0.95] text-balance text-white md:text-6xl">{title}</h1>
-      {children && <div className="relative z-10 mt-4 flex max-w-xl flex-col items-center text-sm text-fog md:text-base">{children}</div>}
+    <section className="rise glass flex flex-wrap items-center gap-x-8 gap-y-5 p-5 md:p-8">
+      <div className="min-w-0 flex-1 basis-[20rem]">
+        <p className="label">{label}</p>
+        <h1 className="font-display mt-1 text-3xl leading-tight text-balance text-white md:text-[40px]">{title}</h1>
+        {children && <div className="mt-2 flex max-w-2xl flex-col items-start gap-3 text-sm text-fog">{children}</div>}
+      </div>
+      <div className="flex w-full items-center justify-center gap-4 sm:w-auto">
+        {art && <div className="w-[150px] shrink-0 pt-14 pb-6 sm:w-auto [&_svg]:max-sm:w-full">{art}</div>}
+        <div className="relative size-[170px] shrink-0 sm:size-[220px] md:size-[240px]">
+          <HeroField api={browserApi()} whole />
+        </div>
+      </div>
     </section>
   );
 }
 
-// Hairline between sections, with two blue squares on it (the same as on the home page).
+// Hairline between sections.
 export function Rule() {
-  return (
-    <div aria-hidden="true" className="rule bleed">
-      <span />
-      <span />
-    </div>
-  );
+  return <div aria-hidden="true" className="rule" />;
 }

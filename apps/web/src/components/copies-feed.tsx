@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Pill, TokenIcon, type PillTone } from "@/components/fomo";
@@ -24,16 +25,16 @@ export function FeedItem({ copy, trader, fresh, order }: { copy: Copy; trader?: 
   const traderTx = explorerTx(copy.traderTxHash);
   return (
     <article
-      className={`flex gap-3 rounded-xl border-b border-edge px-1 py-3.5 transition-colors last:border-b-0 hover:bg-white/[0.03] ${fresh ? "enter" : "rise"}`}
+      className={`flex gap-3 rounded-lg border-b border-edge px-2 py-3 transition-colors last:border-b-0 hover:bg-white/[0.025] ${fresh ? "enter" : "rise"}`}
       style={order === undefined ? undefined : ({ "--i": Math.min(order, 10) } as React.CSSProperties)}
     >
-      <Avatar addr={who} size={36} />
+      <Avatar addr={who} size={32} />
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-2">
           {trader ? (
-            <a href={`/leaders/${trader}`} className="font-semibold truncate hover:underline" title={trader}>
+            <Link href={`/leaders/${trader}`} className="font-semibold truncate hover:underline" title={trader}>
               {short(trader, 10)}
-            </a>
+            </Link>
           ) : (
             <span className="font-semibold truncate">{who}</span>
           )}
@@ -49,19 +50,19 @@ export function FeedItem({ copy, trader, fresh, order }: { copy: Copy; trader?: 
           </span>
         </header>
 
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[15px]">
+        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
           <TokenIcon token={copy.tokenIn} />
           <span className="font-semibold">{copy.tokenIn}</span>
           <span className="text-fog" aria-hidden="true">→</span>
           <span className="sr-only">to</span>
           <TokenIcon token={copy.tokenOut} />
           <span className="font-semibold">{copy.tokenOut}</span>
-          <span className="font-semibold ml-1">{fmtAmount(copy.amountIn, copy.tokenIn)}</span>
+          <span className="num ml-1">{fmtAmount(copy.amountIn, copy.tokenIn)}</span>
           <span className="text-fog">{copy.tokenIn}</span>
         </p>
 
         {copy.status === "copied" ? (
-          <div className="mt-2 rounded-xl border border-edge bg-raise px-3 py-2.5">
+          <div className="mt-2 rounded-lg border border-edge bg-ink/60 px-3 py-2.5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs text-fog">We copied</p>
@@ -130,7 +131,7 @@ export function CopiesFeed({
 
   return (
     <div>
-      <p className="text-xs px-1 pb-1 flex items-center gap-2" role="status">
+      <p className="flex items-center gap-2 px-2 pt-3 pb-1 text-xs" role="status">
         {connected ? (
           <>
             <span className="pulse text-mint" aria-hidden="true" />
@@ -143,7 +144,7 @@ export function CopiesFeed({
       {/* The live region is always present, so the first arrival is announced too. */}
       <div aria-live="polite" aria-relevant="additions">
         {copies.length === 0 ? (
-          <p className="text-fog py-6 px-1">No copies yet. When a followed trader swaps, it shows up here with what we did.</p>
+          <p className="mx-auto max-w-sm px-2 py-10 text-center text-sm text-fog">No copies yet. When a followed trader swaps, it shows up here with what we did.</p>
         ) : (
           copies.slice(0, limit).map((copy) => (
             <FeedItem key={copy.id} copy={copy} trader={traders[copy.followerId]} fresh={freshIds.has(copy.id)} order={loadOrder.get(copy.id)} />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { IsoBuild } from "@/components/iso";
-import { PageHero, Rule } from "@/components/page-hero";
+import { PageHero } from "@/components/page-hero";
 import { RULES } from "@/lib/rules";
 import "@/app/scroll.css";
 
@@ -27,17 +27,17 @@ function Arrow({ label }: { label?: string }) {
 export default function HowPage() {
   return (
     <div className="space-y-12">
+      <div aria-hidden="true" className="sv-progress" />
       <PageHero label="eye, brain, hand, index" title="How QoreCopy works" art={<IsoBuild />}>
-        <Link href="/?tour=1" className="btn btn-blue">
+        <Link href="/#tour" className="btn btn-blue">
           Take the tour
         </Link>
       </PageHero>
-      <Rule />
 
       <div className="grid items-start gap-10 lg:grid-cols-2">
         <div className="space-y-10">
       <section className="sv-card space-y-3">
-        <h2 className="font-display text-2xl font-bold">The problem</h2>
+        <h2 className="font-display text-xl">The problem</h2>
         <p>
           Skilled traders work the native AMM of QoreChain around the clock. Following them by hand is
           hopeless: bursts of swaps land seconds apart, and every manual copy pays gas, slippage, and your
@@ -52,7 +52,7 @@ export default function HowPage() {
       </section>
 
       <section className="sv-card space-y-3">
-        <h2 className="font-display text-2xl font-bold">Six steps</h2>
+        <h2 className="font-display text-xl">Six steps</h2>
         <ol className="sv-rail sv-rows relative space-y-2 pl-4 list-decimal list-inside text-chalk [&>li]:rounded-xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-panel [&>li]:px-4 [&>li]:py-3">
           <li>
             The Eye subscribes to the node's transaction events and keeps only swaps signed by followed
@@ -84,7 +84,7 @@ export default function HowPage() {
         </div>
 
       <section className="sv-card space-y-3 lg:sticky lg:top-24">
-        <h2 className="font-display text-2xl font-bold">Architecture</h2>
+        <h2 className="font-display text-xl">Architecture</h2>
         <div className="glass rounded-3xl p-6 flex flex-col items-center gap-1">
           <div className="flex flex-col items-center">
             <Box>Trader swaps on a native AMM pool</Box>
@@ -120,7 +120,7 @@ export default function HowPage() {
       </div>
 
       <section className="sv-card space-y-3">
-        <h2 className="font-display text-2xl font-bold">The eight rules</h2>
+        <h2 className="font-display text-xl">The eight rules</h2>
         <ol className="grid gap-3 list-none p-0 sm:grid-cols-2 lg:grid-cols-4">
           {RULES.map((r) => (
             <li key={r.n} className="sv-card glass lift rounded-2xl p-4">
@@ -133,7 +133,7 @@ export default function HowPage() {
       </section>
 
       <section className="sv-card space-y-3">
-        <h2 className="font-display text-2xl font-bold">What the chain enforces vs what our code enforces</h2>
+        <h2 className="font-display text-xl">What the chain enforces vs what our code enforces</h2>
         <div className="grid md:grid-cols-2 gap-4">
           <div className="glass lift rounded-2xl p-4">
             <h3 className="text-mint font-display mb-2">Enforced by the chain</h3>
@@ -158,7 +158,7 @@ export default function HowPage() {
       </section>
 
       <section className="sv-card space-y-3">
-        <h2 className="font-display text-2xl font-bold">Limits, honestly</h2>
+        <h2 className="font-display text-xl">Limits, honestly</h2>
         <ul className="list-disc list-inside space-y-2 text-sm text-fog lg:columns-2 lg:gap-10">
           <li>
             Level B by default: the daemon holds the key of a separately funded mirror account. The daily
