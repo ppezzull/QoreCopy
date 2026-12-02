@@ -2,7 +2,7 @@
 
 How to check QoreCopy in a few minutes. Everything here is on the public testnet `qorechain-diana` (REST `https://api-testnet.qore.host`, RPC `https://rpc-testnet.qore.host`). All commands run from a clone of this repository.
 
-An honest note first: the code and its local tests are in place, but no copy has ever been sent, because the five test accounts are still unfunded. The transaction hashes below are marked TODO and `pnpm evidence` exits non zero while any row is unconfirmed. This file is updated as hashes land, before the deadline.
+An honest note first: the code and its local tests are in place, and copies have been sent on the testnet. The five attacks of the lab ran on 2026-12-02 and four copies landed (hashes in `evidence/lab.json`). `QoreCopyJournal` is deployed and one swap plus receipt in the same transaction is proven on chain, but the daemon does not use it yet. The wallet flow is not proven on chain. The transaction hashes below that are still marked TODO stay unconfirmed, and `pnpm evidence` exits non zero while any row is unconfirmed. This file is updated as hashes land, before the deadline.
 
 ## Three minutes without keys
 
@@ -55,12 +55,12 @@ Each hash below will be filled in as soon as the step runs, and `pnpm evidence` 
 
 | Claim | Hash | Status |
 |---|---|---|
-| Swap signed hybrid (ML-DSA-87 plus classical) by our code | TODO(spike B): no such transaction exists yet | pending |
-| Receipt written by `QoreCopyJournal.record()` | TODO(spike C): the contract is written and tested but not deployed | pending |
-| Swap and receipt in the same transaction | TODO(spike C) | pending |
-| Reverted transaction (`recordAndRevert`) left nothing on chain | TODO(spike C) | pending |
+| Swap signed hybrid (ML-DSA-87 plus classical) by our code | `C58DC93125E4476C6FFFBAEE6B87448FAE4F24898E9CE9065FEE6271A550E872` (a copy from lab attack 2; `pqc_hybrid_verify status=verified`) | confirmed |
+| Receipt written by `QoreCopyJournal.record()` | `5EF3BC55542ECECE426A3B7C810A91A24C6821F00443666E239C8D75537CBFD6` (journal `0x56191CA3B7443999183940094893e1754da7075f`, `qday-receipts` id 137) | confirmed |
+| Swap and receipt in the same transaction | `5EF3BC55542ECECE426A3B7C810A91A24C6821F00443666E239C8D75537CBFD6`, same height | confirmed |
+| Reverted transaction (`recordAndRevert`) left nothing on chain | Not measured: the one attempt ran out of gas (`2656D84B…`) before the revert | pending |
 | Swap signed by a chain-enforced linked key (level A) | TODO(spike A) | pending |
-| One real copy per followed trader | TODO(spike B), after funding | pending |
+| One real copy per followed trader | TODO(spike B): lab copies are on chain (`evidence/lab.json`), not yet recorded per trader | pending |
 
 What can be verified on chain today without any of our transactions:
 
@@ -74,7 +74,7 @@ Or watch the dashboard: its leaderboard and copy feed are read from that same ch
 
 ## The evidence run
 
-`pnpm evidence` (`scripts/evidence.mjs`) re-checks every claim of the README against the chain: hybrid signature events, receipt counter, same transaction hash for swap and receipt, reverted transaction, one copy per trader with its lag cost, no copy after Stop, account and key registrations, and the five lab attacks. It is read only: no key is read, nothing is signed. Every row is `confirmed`, `missing` or `failed`, and the command exits non zero unless every row is confirmed. Today it prints 14 rows, all `missing`. When the last hash lands, it exits 0.
+`pnpm evidence` (`scripts/evidence.mjs`) re-checks every claim of the README against the chain: hybrid signature events, receipt counter, same transaction hash for swap and receipt, reverted transaction, one copy per trader with its lag cost, no copy after Stop, account and key registrations, and the five lab attacks. It is read only: no key is read, nothing is signed. Every row is `confirmed`, `missing` or `failed`, and the command exits non zero unless every row is confirmed. On 2026-12-02 it printed 11 rows: 6 `confirmed` (the five lab attacks and the hybrid signature of one copy) and 5 `missing` (the rows above that need the journal, the mirror accounts or a recorded Stop). When the last hash lands, it exits 0.
 
 ## The attack lab
 

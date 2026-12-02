@@ -81,7 +81,7 @@ qc1|t:<first 10 of the trader>|p:<pool>|a:<tokenIn>:<amount>:<tokenOut>:<amount>
 
 A follower that is stopped sends one last receipt with the note `qc|stop|<trader>` and then copies nothing until started again.
 
-TODO(spike C): whether the live chain accepts `MsgSwapExactIn` and `MsgCrossVMCall` in one transaction has not been measured. Until it is, the atomicity claim is design, not fact. Also still TODO(spike B): no swap signed by this code has landed on chain, and the journal is not deployed (`config/testnet.json` has `"journal": null`), so today a copy would be a bare swap without a receipt. That is a declared limitation of `apps/daemon/src/real-hand.ts`.
+The live chain accepts `MsgSwapExactIn` and `MsgCrossVMCall` in one transaction. On 2026-12-02 `scripts/spike-crossvm.ts swap-receipt` landed one (`5EF3BC55542ECECE426A3B7C810A91A24C6821F00443666E239C8D75537CBFD6`) and `qday-receipts` counted a new receipt at the same height; `pnpm evidence` re-reads it. The journal is deployed at `0x56191CA3B7443999183940094893e1754da7075f`. The daemon does not use it yet: `config/testnet.json` still has `"journal": null`, so a copy made by the daemon carries its receipt as a `qc1|` note in the memo (`packages/core/src/policy.ts`), not through the journal. The `recordAndRevert` variant ran out of gas on its one attempt and is not measured.
 
 ## Configuration
 
@@ -89,12 +89,9 @@ Everything variable lives in `config/testnet.json`: chain id and endpoints, the 
 
 Secrets stay in the environment. Locally that is `.env.local`. On Dokploy, set `RELAYER_MNEMONIC` and `HOUSE_MNEMONIC` on the compose app. The daemon copies with the relayer key. The lab process also needs the house key, because the house account is the trader in an attack. The names are in `.env.example`. Nothing else is stored anywhere. For local development without a wallet, `QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature; the daemon refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`).
 
-## Level A or level B, and why
+## Who enforces the limits
 
-- **Level A**: the agent's key is linked to the follower account with an `amm` permission and spending rules, and the chain enforces the limits. The plan's first choice, decided by spike step A.
-- **Level B**: the follower funds a separate mirror account with only what it is willing to lose, and the daemon holds that account's keys. Every limit is our code.
-
-TODO(spike A): level A is unproven. The only message types observed signed by linked keys so far are `MsgExecuteEVM` and `MsgExecuteCosmos`; whether a linked key can sign an `amm` swap has not been tested on the live chain, because the test accounts are unfunded. Until that is decided, the daemon runs level B (`apps/daemon/src/main.ts` hardcodes level B). Level B's accepted risk is stated in `THREAT_MODEL.md`: the 30 QOR daily cap binds our brain, not an attacker who holds the mirror keys.
+The daemon runs level B: the copy limits are our code, and the chain adds only its 5 percent price-impact cap and `minOut`. A level A, where a key linked to the follower account carries spending rules the chain enforces, was considered and is not built: whether a linked key can sign an `amm` swap has not been tested on the live chain. The accepted risk of level B is in `THREAT_MODEL.md`: the 30 QOR daily cap binds our brain, not an attacker who holds the relayer or mirror keys.
 
 ## What is proven and what is not
 
@@ -103,7 +100,7 @@ TODO(spike A): level A is unproven. The only message types observed signed by li
 | The eight rules hold on 1,466 real swaps of 2026-11-29 | 158 Vitest tests in 16 files, `pnpm test` |
 | The journal contract reverts if the bridge refuses | 14 Foundry tests with a mocked bridge, `pnpm test:contracts`. A mock proves nothing about the live chain |
 | The eye sees a trader's swap within milliseconds | Measured on 10 live swaps, 2026-11-30 (step D above) |
-| A hybrid signed swap on chain | TODO(spike B) |
-| Swap and receipt in one transaction | TODO(spike C) |
+| A hybrid signed swap on chain | `C58DC93125E4476C…` carries `pqc_hybrid_verify status=verified` (`pnpm evidence`) |
+| Swap and receipt in one transaction | `5EF3BC55542ECECE…`, run by `scripts/spike-crossvm.ts`, not yet by the daemon (`pnpm evidence`) |
 | Level A limits enforced by the chain | TODO(spike A) |
-| A real copy, end to end | Never run. `pnpm evidence` re-checks every claim against the chain and exits non zero while any row is unconfirmed |
+| A real copy, end to end | Four copies landed during the lab on 2026-12-02 (`evidence/lab.json`). `pnpm evidence` re-checks every claim against the chain and exits non zero while any row is unconfirmed |

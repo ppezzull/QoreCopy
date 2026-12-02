@@ -11,7 +11,7 @@ import { broadcast, loadAccount, net, openEvmWindowMsg, quote, receiptMsg, swapM
 import { FUSD, POOL, RECEIPTS, receiptsCount } from "./spike-lib.ts";
 
 const [cmd = "", ...args] = process.argv.slice(2);
-const acc = await loadAccount("follower-1");
+const acc = await loadAccount(process.env.SPIKE_ACCOUNT ?? "follower-1"); // e.g. SPIKE_ACCOUNT=house reads HOUSE_MNEMONIC
 const journal = (process.env.QORECOPY_JOURNAL ?? "") as `0x${string}`;
 const AMOUNT = 500_000n;
 

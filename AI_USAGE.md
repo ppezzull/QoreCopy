@@ -60,7 +60,7 @@ Decisions recorded in the plan and the handoffs:
 
 What only a human can do here:
 
-- Fund the five test accounts. The faucet is behind a dashboard login, so the owner does it by hand. As of 2026-11-30 this is still pending ("Not yet", owner's words), which is why spike steps A, B and C have no result.
+- Fund the five test accounts. The faucet is behind a dashboard login, so the owner does it by hand. As of 2026-11-30 this was pending ("Not yet", owner's words). By 2026-12-02 the lab had run on chain, and spike steps A, B and C still have no recorded result.
 - Register both team members for the hackathon (GitHub, X, QoreX on testnet). The team is two people since 2026-11-30.
 - Own the dashboard, its design and texts: the agent wrote a working baseline, and Manuel Di Paolo rebuilt it since (home with feed and traders tabs, trader page, a first-visit tour, quests, a price chart), committing directly.
 
@@ -90,4 +90,4 @@ Only what the sources support.
 - `pnpm typecheck` and `pnpm build` in `apps/web` were green at the 06:55 CET handoff of 2026-11-30.
 - The fixture behind the policy and index tests: `fixtures/amm-swaps-2026-11-29.json.gz`, 1,466 swaps, plus `fixtures/amm-leaders-2026-11-29.json`.
 - `git log --format='%h %an %ad %s' --date=short`: the commits in the table above, by the `qorecopy` session, followed by Manuel Di Paolo's and the owner's agent sessions, as described under "What the agents generated".
-- On chain evidence does not exist yet. It will land in two places: the results table of `docs/internal/03-spike.md` (steps A to D with transaction hashes) and `evidence/`, filled by `pnpm evidence`, which re-checks every README claim against the chain and exits non zero if one fails. The attack lab runs with `QORECOPY_LAB_COPIER=qor1... pnpm lab` (the wallet that pays its copies) and its results are served at `GET /lab/runs/:id`.
+- On chain evidence is partial: on 2026-12-02 `pnpm evidence` confirmed 6 of 11 rows (the lab attacks and one hybrid signature) and 5 were missing. The rest will land in two places: the results table of `docs/internal/03-spike.md` (steps A to D with transaction hashes) and `evidence/`, filled by `pnpm evidence`, which re-checks every README claim against the chain and exits non zero if one fails. The attack lab runs with `QORECOPY_LAB_COPIER=qor1... pnpm lab` (the wallet that pays its copies) and its results are served at `GET /lab/runs/:id`.

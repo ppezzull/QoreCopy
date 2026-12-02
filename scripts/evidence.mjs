@@ -70,7 +70,9 @@ async function receiptsNotes(rest, contract) {
   const j = await getJson(`${rest}/cosmwasm/wasm/v1/contract/${contract}/smart/${q}`);
   return j?.data?.receipts ?? null; // null: the contract itself was not readable
 }
-const findNote = (receipts, fragment) => receipts.find((r) => r.note.includes(fragment)) ?? null;
+// Prefers the receipt at the given height: the same note can be sent more than once.
+const findNote = (receipts, fragment, height) =>
+  receipts.find((r) => r.note.includes(fragment) && (height === undefined || String(r.height) === String(height))) ?? receipts.find((r) => r.note.includes(fragment)) ?? null;
 
 const pqcStatus = (rest, address) => getJson(`${rest}/qorechain/pqc/v1/account/${address}`);
 const authExists = (rest, address) => getJson(`${rest}/cosmos/auth/v1beta1/accounts/${address}`).then((j) => j?.account !== undefined);
@@ -106,7 +108,7 @@ async function rowReceipt({ rest, named, receipts }) {
   if (!tx) return row(claim, "missing", short, "transaction not found on chain");
   if (!Array.isArray(receipts)) return row(claim, "missing", short, `tx code ${tx.code}; qday-receipts contract not readable`);
   if (!named.receiptNote) return row(claim, "missing", short, `tx code ${tx.code}; fill receiptNote in transactions.json to match the note sent`);
-  const hit = findNote(receipts, named.receiptNote);
+  const hit = findNote(receipts, named.receiptNote, tx.height);
   if (tx.code !== 0 || !hit) return row(claim, "failed", short, `tx code ${tx.code}; note "${named.receiptNote}" ${hit ? "found" : `not in the last ${RECEIPTS_WINDOW} receipts`}`);
   return row(claim, "confirmed", short, `tx code 0; qday-receipts id ${hit.id} height ${hit.height} note "${hit.note}"`);
 }
@@ -123,7 +125,7 @@ async function rowSameTx({ rest, named, receipts }) {
   // read-only probe of a real bridge transaction; scripts/spike-crossvm.ts assumes these names.
   const crossvm = (tx.events ?? []).filter((e) => e.type.startsWith("crossvm")).map((e) => `${e.type}=${attrs(e).status ?? "?"}`).join(",") || "none";
   if (!Array.isArray(receipts) || !named.receiptNote) return row(claim, "missing", short, `tx code ${tx.code}, amm_swap ${swap ? "present" : "absent"}, crossvm ${crossvm}; fill receiptNote in transactions.json`);
-  const hit = findNote(receipts, named.receiptNote);
+  const hit = findNote(receipts, named.receiptNote, tx.height);
   if (tx.code !== 0) return row(claim, "failed", short, `tx failed with code ${tx.code}`);
   if (!swap) return row(claim, "failed", short, `tx code 0 but no amm_swap event; crossvm ${crossvm}`);
   if (!hit) return row(claim, "failed", short, `swap present but note "${named.receiptNote}" not in the last ${RECEIPTS_WINDOW} receipts`);

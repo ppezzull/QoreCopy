@@ -2,7 +2,7 @@
 
 Copy trading on QoreChain's native AMM. You pick a trader, and every swap they make on the native pools is replicated from your own funds, inside fixed limits. Each copy leaves a receipt on a second ledger, in the same transaction.
 
-Status, 2026-12-01: the daemon runs live on the public testnet `qorechain-diana`, and the eye, brain, index, API and dashboard run with it. Whom to follow is chosen at runtime, not fixed in a file: the operator adds pairs through the API, and a person can sign in with the QoreX wallet and be copied from their own account (`docs/WALLET_USERS.md`). Three example pairs are seeded on a first run. No copy has ever been sent: the test accounts are still unfunded, so the on-chain proofs of signing and of the atomic receipt do not exist yet, and nothing of the wallet flow is proven on chain either. This README says which is which, and `pnpm evidence` re-checks every claim below against the chain. Testnet only.
+Status, 2026-12-01: the daemon runs live on the public testnet `qorechain-diana`, and the eye, brain, index, API and dashboard run with it. Whom to follow is chosen at runtime, not fixed in a file: the operator adds pairs through the API, and a person can sign in with the QoreX wallet and be copied from their own account (`docs/WALLET_USERS.md`). Three example pairs are seeded on a first run. Copies have been sent: the lab ran its five attacks on 2026-12-02 and four copies landed (hashes in `evidence/lab.json`). The journal contract is deployed and one swap plus receipt in the same transaction is proven on chain (`pnpm evidence`), but the daemon does not use the journal yet and writes its receipt in the memo. Nothing of the wallet flow is proven on chain. This README says which is which, and `pnpm evidence` re-checks every claim below against the chain. Testnet only.
 
 ## The problem
 
@@ -18,9 +18,9 @@ One line: choose a trader, and every swap they make is copied inside your limits
 | Eye: live swap watcher on the testnet | Done and measured: it reads a trader's swap a median 4 ms after first spotting the block (10 live swaps, 2026-11-30) |
 | Index: trader leaderboard from chain history | Done, matches the recorded fixture numbers; it fills each trader's last 50 swaps |
 | Following at runtime | Done: follow and unfollow any trader through the API, pairs kept in `data/follows.json`, a pair copies only swaps after it was created |
-| Wallet users: sign in with QoreX, copied from their own account | Done in the daemon, unit tested: sign-in, the authz grant and the per-user follows (`docs/WALLET_USERS.md`). Nothing of it is proven on chain, and the dashboard has no sign-in page yet |
+| Wallet users: sign in with QoreX, copied from their own account | Done in the daemon, unit tested: sign-in, the authz grant and the per-user follows (`docs/WALLET_USERS.md`). Nothing of it is proven on chain |
 | API and dashboard | API done and tested. Dashboard: new design, home with feed and traders tabs, trader page, copies, attack lab, how-it-works, a first-visit tour, quests, a price chart; follow and unfollow from the page |
-| Journal contract (`QoreCopyJournal.sol`) | Written, 14 Foundry tests green, **not deployed** (`config/testnet.json` has `"journal": null`) |
+| Journal contract (`QoreCopyJournal.sol`) | Deployed at `0x56191CA3B7443999183940094893e1754da7075f`, 14 Foundry tests green, one swap plus receipt proven on chain. **The daemon does not use it yet** (`config/testnet.json` has `"journal": null`) |
 | Hybrid signing (ML-DSA-87 plus classical) | Implemented, unit-tested. No swap signed by this code has been measured on chain yet |
 | Swap and receipt in one transaction | Implemented, never run on the live chain. Today a copy would be a bare swap without a receipt |
 | A real copy | Never happened. The five test accounts have no funds yet |
@@ -98,7 +98,7 @@ A Cosmos transaction is atomic over its messages: if the receipt fails, the swap
 | `packages/scaffold` | Intact output of `create-qorechain-dapp@0.14.0`, credited below |
 | `fixtures/` | 1,500 real AMM transactions (1,466 swaps) of 2026-11-29 and the leaderboard computed from them |
 | `data/` | The followed pairs (`follows.json`, git ignored), written at runtime, seeded from `examples` on a first run |
-| `scripts/` | Spike steps, attack lab entry, evidence checker, fixture download |
+| `scripts/` | Attack lab entry, evidence checker, journal deploy and authz spike scripts, fixture download |
 | `evidence/` | Lab results and copy records, read by `pnpm evidence` |
 | `config/testnet.json` | Chain endpoints, pools, traders, policy values, journal address |
 
