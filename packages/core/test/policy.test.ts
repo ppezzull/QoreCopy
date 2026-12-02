@@ -6,6 +6,7 @@ import {
   decide,
   defaultPolicyConfig,
   lagBps,
+  parseReceiptNote,
   receiptNote,
   type DecisionInput,
   type FollowerState,
@@ -253,6 +254,29 @@ describe("receiptNote", () => {
     expect(() => receiptNote({ ...base, tokenOut: 'fUSD"}' })).toThrow();
     expect(() => receiptNote({ ...base, txHash: "AB\\CD" })).toThrow();
     expect(() => receiptNote({ ...base, tokenIn: "QO\tR" })).toThrow();
+  });
+
+  it("reads back the trader prefix, the pool and the hash prefix", () => {
+    const note = receiptNote({
+      trader: "qor1q8xqrzhty03vh3nwspt9g0m42s942mnd8wx48k",
+      poolId: 2,
+      tokenIn: "QOR",
+      amountIn: 500_000n,
+      tokenOut: "fUSD",
+      amountOut: 2_188n,
+      txHash: "55EF8E91B4C0D2A7E1F3B5C6D7E8F90123456789ABCDEF0123456789ABCDEF01",
+    });
+    expect(parseReceiptNote(note)).toEqual({
+      traderPrefix: "qor1q8xqrz",
+      poolId: 2,
+      tokenIn: "QOR",
+      amountIn: 500_000n,
+      tokenOut: "fUSD",
+      amountOut: 2_188n,
+      txHashPrefix: "55EF8E91",
+    });
+    expect(parseReceiptNote("qc1|not a receipt")).toBeNull();
+    expect(parseReceiptNote("")).toBeNull();
   });
 });
 

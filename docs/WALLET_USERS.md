@@ -7,7 +7,7 @@ Merged to `main` on 2026-12-01. One part is not proven on chain yet: see "What i
 Before, the daemon copied for its own mirror accounts, whose keys it holds. Now a person can sign in with the QoreX wallet and be copied from their own account:
 
 - They follow the traders they choose, at most two at a time (`tradersPerUser` in the config, default 2).
-- The daily budget (`policy.dailyCap`) is per paying account, as it is for the mirror accounts: a user's cap covers every trader they follow. Taking a trader off gives no budget back.
+- The daily budget (`policy.dailyCap`) is per followed trader: each trader has their own cap. Taking a trader off gives none of that spend back while the daemon stays up.
 - The daemon holds no key of theirs. The user signs one authz grant in QoreX: the relayer account may send `/qorechain.amm.v1.MsgSwapExactIn` for them. The daemon copies by having the relayer broadcast `MsgExec` around a swap whose sender is the user. The relayer pays the fee.
 - The user takes the grant back from the dashboard or from QoreX at any time. The daemon checks the grant on chain before every copy and skips with rule 1, `no-permission`, when it is gone.
 

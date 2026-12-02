@@ -7,9 +7,10 @@ import type { AmmSwap, Leader } from "@qorecopy/core";
 import type { Auth } from "../auth.ts";
 import type { GrantView } from "../delegate.ts";
 import {
+  applyPlan,
   newFollower,
-  spentToday,
   subscribe,
+  takePlan,
   type CopyRecord,
   type DaemonState,
   type Follower,
@@ -110,6 +111,11 @@ export interface FollowerView {
   budgetDailyUqor: string;
   spentTodayUqor: string;
   remainingTodayUqor: string;
+  /** Null when this trader still uses the daemon default. */
+  copySizeUqor: string | null;
+  cooldownSeconds: number | null;
+  maxImpactBps: number | null;
+  slippageToleranceBps: number | null;
   copies: number;
   skipped: number;
   lastCopyAt: string | null;
@@ -166,9 +172,10 @@ export const swapView = (s: AmmSwap, tokenName: (denom: string) => string): Swap
   tokenOut: tokenName(s.denomOut),
 });
 
-export const followerView = (f: Follower, state: DaemonState, dailyCap: bigint, nowSeconds = Math.floor(Date.now() / 1000)): FollowerView => {
-  // The budget is the paying account's, across every trader it follows, and restarts with the UTC day.
-  const spent = spentToday(state, f.account, Math.floor(nowSeconds / 86_400));
+export const followerView = (f: Follower, _state: DaemonState, dailyCap: bigint, nowSeconds = Math.floor(Date.now() / 1000)): FollowerView => {
+  // Each followed trader has its own cap, and it restarts with the UTC day.
+  const spent = f.budgetDay === Math.floor(nowSeconds / 86_400) ? f.spentTodayUqor : 0n;
+  const cap = f.dailyCap ?? dailyCap;
   return {
     id: f.id,
     trader: f.trader,
@@ -176,9 +183,13 @@ export const followerView = (f: Follower, state: DaemonState, dailyCap: bigint, 
     account: f.account,
     level: f.level,
     stopped: f.stopped,
-    budgetDailyUqor: dailyCap.toString(),
+    budgetDailyUqor: cap.toString(),
     spentTodayUqor: spent.toString(),
-    remainingTodayUqor: (dailyCap - spent).toString(),
+    remainingTodayUqor: (spent > cap ? 0n : cap - spent).toString(),
+    copySizeUqor: f.copySize?.toString() ?? null,
+    cooldownSeconds: f.cooldownSeconds ?? null,
+    maxImpactBps: f.maxImpactBps ?? null,
+    slippageToleranceBps: f.slippageToleranceBps ?? null,
     copies: f.copies,
     skipped: f.skipped,
     lastCopyAt: isoOrNull(f.lastCopyAtSeconds),
@@ -398,6 +409,33 @@ export function createApp(ctx: ApiContext): Hono {
       if (follower === "no-height") return c.json({ error: "chain-unreachable" }, 503);
       if (!follower) return c.json({ error: "not-saved" }, 500);
       return c.json({ follower: followerView(follower, state, dailyCap) }, 201);
+    });
+  });
+
+  app.patch("/me/follows/:trader", (c) => {
+    const me = who(c);
+    if (!me) return c.json({ error: "signed-out" }, 401);
+    return oneAtATime(async () => {
+      const follower = mine(me).find((f) => f.trader === c.req.param("trader"));
+      if (!follower) return c.json({ error: "not-found" }, 404);
+      const plan = takePlan((await c.req.json().catch(() => null)) as Parameters<typeof takePlan>[0]);
+      if (!plan.copySize || !plan.dailyCap || plan.cooldownSeconds === undefined || plan.maxImpactBps === undefined || plan.slippageToleranceBps === undefined) {
+        return c.json({ error: "bad-plan" }, 400);
+      }
+      if (BigInt(plan.copySize) > BigInt(plan.dailyCap)) return c.json({ error: "bad-plan" }, 400);
+      const previous = {
+        copySize: follower.copySize,
+        dailyCap: follower.dailyCap,
+        cooldownSeconds: follower.cooldownSeconds,
+        maxImpactBps: follower.maxImpactBps,
+        slippageToleranceBps: follower.slippageToleranceBps,
+      };
+      applyPlan(follower, plan);
+      if (!(await save(state.followers))) {
+        Object.assign(follower, previous);
+        return c.json({ error: "not-saved" }, 500);
+      }
+      return c.json({ follower: followerView(follower, state, dailyCap) });
     });
   });
 

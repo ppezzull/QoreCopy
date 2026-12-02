@@ -5,16 +5,12 @@
       "args": ["-y", "next-devtools-mcp@latest"]
     },
     "chrome-devtools": {
+      "type": "stdio",
       "command": "npx",
       "args": [
         "-y",
         "chrome-devtools-mcp@latest",
-        "--browserUrl",
-        "http://127.0.0.1:9225",
-        "--no-usage-statistics",
-        "--categoryPerformance",
-        "false",
-        "--redactNetworkHeaders"
+        "--browser-url=http://127.0.0.1:9225"
       ]
     },
     "qorechain": {

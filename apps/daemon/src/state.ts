@@ -32,6 +32,21 @@ export interface Follower {
   copies: number;
   skipped: number;
   lastCopyAtSeconds: number | null;
+  /** This trader's plan. Absent fields use the daemon policy. */
+  copySize?: bigint;
+  dailyCap?: bigint;
+  cooldownSeconds?: number;
+  maxImpactBps?: number;
+  slippageToleranceBps?: number;
+}
+
+/** The editable part of a follow, as it is stored in the follows file. Amounts are decimal uqor. */
+export interface FollowPlan {
+  copySize?: string;
+  dailyCap?: string;
+  cooldownSeconds?: number;
+  maxImpactBps?: number;
+  slippageToleranceBps?: number;
 }
 
 export type CopyStatus = "copied" | "skipped" | "failed";
@@ -91,7 +106,7 @@ export interface DaemonState {
   mirrors: Mirror[];
   /** The followed traders, changed at runtime by the API. */
   followers: Follower[];
-  /** What each paying account spent in a UTC day: the daily cap is per account, whatever and however many traders it follows. */
+  /** What each paying account spent in a UTC day. The cap is the follower's own counter, not this total. */
   accountSpend: Map<string, { day: number; uqor: bigint }>;
   /** Newest first. */
   copies: CopyRecord[];
@@ -121,7 +136,7 @@ export function newFollower(pair: Required<Pair>, level: Level, sinceHeight: big
   };
 }
 
-export function createState(mirrors: Mirror[], followed: (Pair & { level: Level })[] = [], sinceHeight = 0n): DaemonState {
+export function createState(mirrors: Mirror[], followed: (Pair & FollowPlan & { level: Level })[] = [], sinceHeight = 0n): DaemonState {
   const address = (f: Pair) => f.account ?? mirrors.find((m) => m.id === f.mirror)?.account ?? "";
   return {
     blockHeight: 0,
@@ -130,7 +145,11 @@ export function createState(mirrors: Mirror[], followed: (Pair & { level: Level 
     leaders: [],
     swapsByTrader: new Map(),
     mirrors,
-    followers: followed.map((f) => newFollower({ mirror: f.mirror, account: address(f), trader: f.trader }, f.level, sinceHeight)),
+    followers: followed.map((f) => {
+      const follower = newFollower({ mirror: f.mirror, account: address(f), trader: f.trader }, f.level, sinceHeight);
+      applyPlan(follower, f);
+      return follower;
+    }),
     accountSpend: new Map(),
     copies: [],
     listeners: new Set(),
@@ -173,13 +192,50 @@ export function addSpend(state: DaemonState, account: string, day: number, uqor:
 }
 
 const ADDRESS = /^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/;
+const UQOR = /^\d{1,15}$/;
+
+function boundedInt(value: unknown, max: number): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
+}
+
+/** Keeps a plan from the follows file. A bad field is left out; the pair itself stays. */
+export function takePlan(e: Partial<FollowPlan> | null | undefined): FollowPlan {
+  const plan: FollowPlan = {};
+  if (e && typeof e.copySize === "string" && UQOR.test(e.copySize) && e.copySize !== "0") plan.copySize = e.copySize;
+  if (e && typeof e.dailyCap === "string" && UQOR.test(e.dailyCap) && e.dailyCap !== "0") plan.dailyCap = e.dailyCap;
+  const cooldown = boundedInt(e?.cooldownSeconds, 86_400);
+  const impact = boundedInt(e?.maxImpactBps, 500);
+  const slippage = boundedInt(e?.slippageToleranceBps, 1_000);
+  if (cooldown !== undefined) plan.cooldownSeconds = cooldown;
+  if (impact !== undefined) plan.maxImpactBps = impact;
+  if (slippage !== undefined) plan.slippageToleranceBps = slippage;
+  return plan;
+}
+
+export function applyPlan(follower: Follower, plan: FollowPlan): void {
+  if (plan.copySize !== undefined) follower.copySize = BigInt(plan.copySize);
+  if (plan.dailyCap !== undefined) follower.dailyCap = BigInt(plan.dailyCap);
+  if (plan.cooldownSeconds !== undefined) follower.cooldownSeconds = plan.cooldownSeconds;
+  if (plan.maxImpactBps !== undefined) follower.maxImpactBps = plan.maxImpactBps;
+  if (plan.slippageToleranceBps !== undefined) follower.slippageToleranceBps = plan.slippageToleranceBps;
+}
+
+function planToJson(f: Follower): FollowPlan {
+  const plan: FollowPlan = {};
+  if (f.copySize !== undefined) plan.copySize = f.copySize.toString();
+  if (f.dailyCap !== undefined) plan.dailyCap = f.dailyCap.toString();
+  if (f.cooldownSeconds !== undefined) plan.cooldownSeconds = f.cooldownSeconds;
+  if (f.maxImpactBps !== undefined) plan.maxImpactBps = f.maxImpactBps;
+  if (f.slippageToleranceBps !== undefined) plan.slippageToleranceBps = f.slippageToleranceBps;
+  return plan;
+}
 
 /**
  * The followed pairs on disk, so they survive a restart. Null when the file does not exist yet.
  * Entries the daemon cannot act on (a mirror account it has no key for, a malformed address, a
  * pair listed twice) are dropped and named, so one bad line does not take the API down.
  */
-export async function readFollows(file: string, mirrors: string[] = []): Promise<Pair[] | null> {
+export async function readFollows(file: string, mirrors: string[] = []): Promise<(Pair & FollowPlan)[] | null> {
   let raw: unknown;
   try {
     raw = JSON.parse(await readFile(file, "utf8"));
@@ -190,8 +246,8 @@ export async function readFollows(file: string, mirrors: string[] = []): Promise
   }
   if (!Array.isArray(raw)) throw new Error(`the follows file ${file} is not a list`);
   const seen = new Set<string>();
-  const pairs: Pair[] = [];
-  for (const e of raw as Partial<Pair>[]) {
+  const pairs: (Pair & FollowPlan)[] = [];
+  for (const e of raw as Partial<Pair & FollowPlan>[]) {
     const mirror = e?.mirror ?? null;
     const good =
       typeof e?.trader === "string" &&
@@ -204,14 +260,18 @@ export async function readFollows(file: string, mirrors: string[] = []): Promise
       continue;
     }
     seen.add(key);
-    pairs.push(mirror === null ? { mirror, account: e.account, trader: e.trader! } : { mirror, trader: e.trader! });
+    const plan = takePlan(e);
+    pairs.push(mirror === null ? { mirror, account: e.account, trader: e.trader!, ...plan } : { mirror, trader: e.trader!, ...plan });
   }
   return pairs;
 }
 
 /** Written whole to a second file, then renamed over the first: a crash never leaves half a file. */
 export async function writeFollows(file: string, followers: Follower[]): Promise<void> {
-  const pairs: Pair[] = followers.map(({ mirror, account, trader }) => (mirror === null ? { mirror, account, trader } : { mirror, trader }));
+  const pairs: (Pair & FollowPlan)[] = followers.map((f) => ({
+    ...(f.mirror === null ? { mirror: f.mirror, account: f.account, trader: f.trader } : { mirror: f.mirror, trader: f.trader }),
+    ...planToJson(f),
+  }));
   await mkdir(dirname(file), { recursive: true });
   await writeFile(`${file}.tmp`, JSON.stringify(pairs));
   await rename(`${file}.tmp`, file);

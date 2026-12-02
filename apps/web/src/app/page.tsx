@@ -16,7 +16,7 @@ import { qorSeries } from "@/lib/price";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import { fmtMinAgo, fmtNum, fmtBps, short } from "@/lib/format";
-import type { Copy, Follower, Health, Leader, Swap } from "@/lib/types";
+import type { Copy, Health, Leader, Swap } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +48,7 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
       <td className="r text-fog">{fmtMinAgo(l.lastSwapMinAgo)}</td>
       <td className="r">
         <span className="inline-flex justify-end">
-          <FollowToggle trader={l.addr} followed={l.followed} />
+          <FollowToggle trader={l.addr} followed={l.followed} stats={{ n: l.n, swapsPerDay: l.swapsPerDay }} />
         </span>
       </td>
     </tr>
@@ -56,27 +56,27 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
 }
 
 export default async function HomePage() {
-  const [health, leadersRes, copiesRes, followersRes, me, config] = await Promise.all([
+  const [health, leadersRes, copiesRes, me, config] = await Promise.all([
     getJson<Health>("/health"),
     getJson<{ leaders: Leader[] }>("/leaders"),
     getJson<{ copies: Copy[] }>("/copies"),
-    getJson<{ followers: Follower[] }>("/followers"),
     getMe(),
     getJson<{ signIn: boolean; limit: number }>("/auth/config"),
   ]);
 
   const leaders = leadersRes?.leaders ?? [];
-  const followers = followersRes?.followers ?? [];
-  const copies = copiesRes?.copies ?? [];
+  // Counts and the feed are this wallet's copies. Mirror accounts are not part of them.
+  const mine = me?.follows ?? [];
+  const mineIds = new Set(mine.map((f) => f.id));
+  const copies = (copiesRes?.copies ?? []).filter((c) => mineIds.has(c.followerId));
   const traders: Record<string, string> = {};
-  for (const f of followers) traders[f.id] = f.trader;
+  for (const f of mine) traders[f.id] = f.trader;
 
   const byVolume = [...leaders].sort((a, b) => b.volQOR - a.volQOR);
-  // Signed in: the traders this wallet follows, also one the index has not seen swap yet.
-  // Signed out: the pairs the daemon's own mirror accounts run.
+  // The connected wallet's traders. A trader the index has not seen swap yet still appears.
   const unseen = (addr: string): Leader =>
     ({ addr, n: 0, volQOR: 0, inQOR: 0, roundtrips: 0, liq: 0, createdPools: 0, pools: {}, pairs: {}, lastSwapMinAgo: null, spanDays: null, swapsPerDay: null, lastTx: null, followed: true, copiers: 1 });
-  const followed = me ? me.follows.map((f) => leaders.find((l) => l.addr === f.trader) ?? unseen(f.trader)) : byVolume.filter((l) => l.followed);
+  const followed = me ? me.follows.map((f) => leaders.find((l) => l.addr === f.trader) ?? unseen(f.trader)) : [];
 
   // The QOR line for the hero: the followed trader whose swaps give the most price points.
   const swapLists = await Promise.all(
@@ -105,8 +105,9 @@ export default async function HomePage() {
 
   const lagBps = copies.filter((c) => c.status === "copied" && c.lagBps !== null).map((c) => c.lagBps as number);
   const avgLag = lagBps.length ? lagBps.reduce((a, b) => a + b, 0) / lagBps.length : null;
-  const copied = followers.reduce((n, f) => n + f.copies, 0);
-  const skipped = followers.reduce((n, f) => n + f.skipped, 0);
+  const copied = mine.reduce((n, f) => n + f.copies, 0);
+  // A skipped row in this wallet's feed, not the follower counter: that counter is not what the quest shows.
+  const skipped = copies.filter((c) => c.status === "skipped" && c.rule !== null).length;
 
   if (health === null && leadersRes === null) return <Down what="Live status" />;
 
@@ -232,7 +233,7 @@ export default async function HomePage() {
             ) : (
               config?.signIn && (
                 <p className="text-xs text-fog">
-                  These pairs run on the daemon&apos;s own accounts. Connect QoreX to choose your own traders, up to {config.limit} at a time, copied from your wallet.
+                  Connect QoreX to choose your own traders, up to {config.limit} at a time. Copies are paid from that wallet.
                 </p>
               )
             )}
@@ -258,7 +259,7 @@ export default async function HomePage() {
             </Link>
           </div>
           <div data-tour="feed" className="px-2 pb-2">
-            <CopiesFeed initial={copies} traders={traders} api={browserApi()} limit={8} />
+            <CopiesFeed key={me?.address ?? "signed-out"} initial={copies} traders={traders} api={browserApi()} limit={8} />
           </div>
         </section>
         <Panel title="Pool activity" note={`Swaps per pool across the ${leaders.length} indexed traders.`}>
@@ -268,7 +269,7 @@ export default async function HomePage() {
           <Panel title="Rules at work" note={copies.length ? `What stopped a copy, out of ${copies.length} followed swaps seen.` : "No followed swap seen yet."}>
             <Bars rows={ruleRows(copies)} />
           </Panel>
-          <QuestCard followed={followed.length} copied={copied} skipped={skipped} />
+          <QuestCard followed={followed.length} copied={copied} skipped={skipped} api={browserApi()} />
           <section className="glass flex items-center justify-between gap-4 p-4">
             <div>
               <p className="text-sm font-medium">Attack lab</p>

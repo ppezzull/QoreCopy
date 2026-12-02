@@ -8,8 +8,9 @@ import { createAuth } from "./auth.ts";
 import { createBrain } from "./brain.ts";
 import { loadConfig } from "./config.ts";
 import { SWAP_TYPE_URL, forWallet, grantMsg, grantsTo, revokeMsg } from "./delegate.ts";
-import { net, useNetwork } from "./hand.ts";
+import { MAX_FEE_UQOR, net, useNetwork } from "./hand.ts";
 import { createRealHand } from "./real-hand.ts";
+import { applyChainCopies, fetchRelayerExecs, restoredCopies } from "./restore.ts";
 import { createState, emit, readFollows, rememberSwap, writeFollows } from "./state.ts";
 import { txSearchReader, watchSwaps } from "./watch.ts";
 import { fileURLToPath } from "node:url";
@@ -36,13 +37,13 @@ async function getJson(url: string, body?: unknown): Promise<unknown> {
   return r.json();
 }
 
-/** One `tx_search` page of AMM transactions, oldest first. */
+/** One `tx_search` page of AMM transactions, newest first. Page 1 is the latest page. */
 async function historyPage(rpc: string, page: number): Promise<RpcTransaction[]> {
   const j = (await getJson(rpc, {
     jsonrpc: "2.0",
     id: 1,
     method: "tx_search",
-    params: { query: "message.module='amm'", page: String(page), per_page: "100", order_by: "asc" },
+    params: { query: "message.module='amm'", page: String(page), per_page: "100", order_by: "desc" },
   })) as { result?: { txs?: RpcTransaction[] } };
   return j.result?.txs ?? [];
 }
@@ -51,16 +52,24 @@ async function main(): Promise<void> {
   const config = await loadConfig();
   useNetwork(config.network);
   const tokenName = (denom: string) => config.policy.tokens[denom]?.name ?? "T:" + denom.slice(-6);
-  const hand = await createRealHand(config.mirrors, config.journal);
+  // A copy is paid by the wallet that signed in. The daemon holds no follower key and does not
+  // follow anyone on its own. Pairs saved with a mirror account are dropped and not written back.
+  const hand = await createRealHand([], config.journal);
   // The height the daemon starts at: only later swaps are copied, never the ones it finds already on chain.
   const latest = (await getJson(`${net.rest}/cosmos/base/tendermint/v1beta1/blocks/latest`)) as { block?: { header?: { height?: string } } };
   const startHeight = BigInt(latest.block?.header?.height ?? 0);
   if (startHeight === 0n) throw new Error("the chain did not give its height: not starting, an unknown height would let old swaps be copied");
+  const saved = (await readFollows(FOLLOWS_FILE, [])) ?? [];
+  const walletFollows = saved.filter((f) => f.mirror === null && typeof f.account === "string");
+  if (walletFollows.length !== saved.length) {
+    console.error(`ignored ${saved.length - walletFollows.length} mirror follow(s): a copy is paid by the signed-in wallet`);
+  }
   const state = createState(
-    await Promise.all(config.mirrors.map(async (id) => ({ id, account: await hand.address(id) }))),
-    ((await readFollows(FOLLOWS_FILE, config.mirrors)) ?? config.examples).map((f) => ({ ...f, level: "B" as const })),
+    [],
+    walletFollows.map((f) => ({ ...f, level: "B" as const })),
     startHeight,
   );
+  if (walletFollows.length !== saved.length) await writeFollows(FOLLOWS_FILE, state.followers);
   state.blockHeight = Number(startHeight);
 
   // Wallet sign-in: the signature is checked against the keys the chain holds for that address.
@@ -81,7 +90,19 @@ async function main(): Promise<void> {
     },
   });
   const relayer = await hand.relayer();
-  if (!relayer) console.error("no RELAYER_MNEMONIC: wallet users cannot follow, only the mirror accounts copy");
+  if (!relayer) console.error("no RELAYER_MNEMONIC: a signed-in wallet cannot be copied");
+  else {
+    // Before the eye starts: the feed and today's budget come from the relayer's transactions.
+    // A failure here leaves both empty, and copying still starts. sinceHeight stays the current block.
+    try {
+      const found = restoredCopies(await fetchRelayerExecs(net.rest, relayer), relayer, state.followers);
+      applyChainCopies(state, found, config.policy.copySize + MAX_FEE_UQOR, Math.floor(Date.now() / 1000));
+      console.log(`restored ${found.length} copies from the chain`);
+    } catch (e) {
+      console.error(`copy history failed: ${(e as Error).message}`);
+    }
+  }
+  const bind = process.env.QORECOPY_BIND || "127.0.0.1";
   serveApi(
     createApp({
       state,
@@ -113,6 +134,7 @@ async function main(): Promise<void> {
         : undefined,
     }),
     config.api.port,
+    bind,
   );
   for (const line of await hand.registerKeys()) console.log(`registered ML-DSA-87 key: ${line}`);
   const brain = createBrain({ state, policy: config.policy, journal: config.journal, hand });
@@ -138,7 +160,9 @@ async function main(): Promise<void> {
         const fresh = (await txSearchReader(net.rpc)()).txs.filter((t) => !known.has(t.hash));
         for (const t of fresh) known.add(t.hash);
         history.unshift(...fresh);
-        for (const s of swapsInTxs(fresh)) rememberSwap(state, s);
+        // The eye can miss a transaction while it is live. This page is the catch-up: a followed
+        // trader's new swap is decided here too, once. Older history above is display only.
+        for (const s of swapsInTxs(fresh)) brain.onSwap(s);
       }
       const block = (await getJson(`${net.rest}/cosmos/base/tendermint/v1beta1/blocks/latest`)) as { block?: { header?: { height: number } } };
       state.blockHeight = block.block?.header?.height ?? state.blockHeight;
@@ -190,7 +214,7 @@ async function main(): Promise<void> {
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
   await refreshIndex();
-  console.log(`QoreCopy daemon on 127.0.0.1:${config.api.port}, following ${state.followers.length} traders, ${state.leaders.length} in the leaderboard`);
+  console.log(`QoreCopy daemon on ${bind}:${config.api.port}, following ${state.followers.length} traders, ${state.leaders.length} in the leaderboard`);
 }
 
 main().catch((e: Error) => {

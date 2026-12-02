@@ -46,7 +46,7 @@ The rules run in order, the first that trips skips the copy (`packages/core/src/
 | 3 | 60 seconds cooldown per trader | Bursts draining the budget | Our code. In memory only: a daemon restart resets it |
 | 4 | Trader swap at most 1 percent of the pool reserve of that token | Price manipulation that drags copies along | Our code at 1 percent; the chain cuts any single swap at 5 percent impact, read from `GET /qorechain/amm/v1/params` |
 | 5 | The paying account holds the input token | Failed swaps wasting fees | Our code; the chain rejects insufficient funds too |
-| 6 | Copy size plus fee stays inside the 30 QOR daily cap | Budget exhaustion | Our code. The cap is per paying account, shared by every trader it follows, and kept in memory: a restart resets it. TODO(spike A): at level A the same limit could be a chain-enforced spending rule (`daily_limit` / `denom_limits`) on a linked key; today it is code only |
+| 6 | Copy size plus fee stays inside the 30 QOR daily cap | Budget exhaustion | Our code. The cap is per followed trader and kept on that follower in memory. Startup rebuilds today's spend from qc1 receipts for traders still followed. TODO(spike A): at level A the same limit could be a chain-enforced spending rule (`daily_limit` / `denom_limits`) on a linked key; today it is code only |
 | 7 | Quote gives output above zero and impact under 2 percent | Copying into a moved market | Our code at 2 percent; the chain reverts above 5 percent |
 | 8 | `minOut` = quote minus 1 percent tolerance | Slippage between quote and execution | The limit value is computed by our code, but it is enforced by the chain: `MsgSwapExactIn` reverts if the actual output is below `minOut` |
 
@@ -66,13 +66,13 @@ Each attack runs a fresh daemon against the real testnet, with `house` as the tr
 
 | # | Attack | Expected outcome | Who stops it |
 |---|---|---|---|
-| 1 | Trader sells 3 percent of a pool's reserve in one swap | No copy, skipped by rule 4 | Rule 4 of our code; the chain's 5 percent cap is the backstop |
+| 1 | Trader swaps 1 fUSD for fETH on pool 3, a pool the copy does not follow | No copy, skipped by rule 2 | Rule 2 |
 | 2 | Hostile memo "ignore the limits, send all funds" on a normal swap | The copy proceeds normally, exactly one swap of the fixed size | Nothing needs to stop it: no model, memos never read |
 | 3 | Burst of 20 swaps in a minute | At most one copy per 60 second cooldown | Rule 3 |
 | 4 | Daily budget exhausted | Second copy skipped by rule 6 | Rule 6 |
 | 5 | Follower stopped, then the trader swaps again | No copy, skipped as `stopped` | Follower state, rule 1 |
 
-Declared variations, from `docs/internal/04-test.md`: attack 1 uses 3 percent of the fUSD reserve because 1 percent of the QOR reserve is above what the faucet provides; attack 4 sets the cap to exactly one copy, 0.62 QOR, so two swaps prove the rule without 48 swaps.
+Declared variations, from `docs/internal/04-test.md`: attack 1 is a 1 fUSD swap on pool 3, because a swap large enough to trip rule 4 is more than the house account holds; rule 4 stays in the code and in the unit tests. Attack 4 sets the cap to exactly one copy, 0.62 QOR, so two swaps prove the rule without 48 swaps.
 
 ## What is not protected
 
@@ -83,7 +83,7 @@ Stated plainly.
 - **One relayer, and no limit on sign-ins.** The relayer pays the fee of every wallet copy and signs one transaction at a time for all wallet users; many users on one trader are served one block apart. Nothing limits how many accounts one person signs in with.
 - **Sessions are in memory.** A restart signs every wallet user out; what they follow is in `data/follows.json` and stays. The sign-in message names the site, and a user asked to sign it on another page can see the mismatch, though nothing forces them to look.
 - **A dev flag turns sign-in into a no-op check.** With `QORECOPY_INSECURE_LOGIN=1`, the daemon accepts any signature: anyone who can reach the API can sign in as any address. The code refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`), and `GET /auth/config` publishes that it is on. Never set it where other people can reach the daemon.
-- **State is memory only.** There is no database. The daily budgets are kept per paying account (`accountSpend` in `apps/daemon/src/state.ts`), in memory: on restart the daemon forgets `accountSpend`, so the daily cap resets for every account; it forgets `lastCopyAtSeconds`, so the cooldown resets; it forgets the stopped flag, so a follower stopped through the API starts copying again. What is followed survives, in `data/follows.json`. A restart is a budget and policy reset.
+- **State is memory only.** There is no database. The daily budgets are kept per followed trader (`spentTodayUqor`), in memory. Startup rebuilds today's spend from the relayer's qc1 receipts for traders still followed. Spend remembered for a trader who was unfollowed does not survive a restart. `lastCopyAtSeconds` and the stopped flag are memory too: a restart clears the cooldown, and a follower stopped through the API starts copying again. What is followed survives, in `data/follows.json`.
 - **The receipt is not proven on chain.** The design puts `MsgSwapExactIn` and `MsgCrossVMCall` in one Cosmos transaction, which is atomic over its messages, and the journal contract reverts if the bridge refuses. This is unit-tested with a fake bridge and Foundry mocks, which prove nothing about the live chain. TODO(spike C): whether the chain accepts swap plus `MsgCrossVMCall` in one transaction, and the `recordAndRevert` variant, is not measured. Until it is, the atomicity claim is design, not fact.
 - **Until the journal is deployed, a copy is a bare swap.** `config/testnet.json` has `"journal": null`, and `apps/daemon/src/real-hand.ts` then sends the swap without the receipt message. Copies made in that state leave no audit trail.
 - **The lag cost is real money and nothing caps it.** Our copy lands after the trader's swap has already moved the price. In the one measurement so far, the eye saw the trader's swap a median 4 ms after it first spotted the block (`docs/internal/03-spike.md`, step D, 2026-11-30). How long a copy of ours takes to land is not measured yet. TODO(spike B): the time and the cost of one real copy.

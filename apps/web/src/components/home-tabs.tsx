@@ -1,10 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // FOMO's discovery panel: a row of text tabs, one panel visible at a time.
 export function HomeTabs({ tabs }: { tabs: { id: string; label: string; content: React.ReactNode }[] }) {
   const [active, setActive] = useState(tabs[0]?.id);
+  // #traders and #feed open that tab. The hero and the quest link here so Follow a trader shows the leaderboard.
+  useEffect(() => {
+    const apply = () => {
+      const id = window.location.hash.slice(1);
+      if (id === "traders" || id === "feed") setActive(id);
+    };
+    apply();
+    window.addEventListener("hashchange", apply);
+    return () => window.removeEventListener("hashchange", apply);
+  }, []);
   return (
     <div>
       <div role="tablist" aria-label="Discover" className="flex gap-5 border-b border-edge px-4">

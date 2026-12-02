@@ -249,6 +249,27 @@ describe("what the public sees, and what an unfollow keeps", () => {
     expect(state.followers).toHaveLength(1);
   });
 
+  it("saves this trader's plan and keeps it in the follows file", async () => {
+    const { app, state, signIn, as, follow } = setup(createState([]), { saveFollows: async () => undefined });
+    const alice = await signIn(ALICE);
+    await follow(alice, T1);
+    const res = await app.request(`/me/follows/${T1}`, {
+      method: "PATCH",
+      headers: as(alice),
+      body: JSON.stringify({ copySize: "250000", dailyCap: "5000000", cooldownSeconds: 120, maxImpactBps: 150, slippageToleranceBps: 50 }),
+    });
+    expect(res.status).toBe(200);
+    expect(state.followers[0]).toMatchObject({ copySize: 250_000n, dailyCap: 5_000_000n, cooldownSeconds: 120, maxImpactBps: 150, slippageToleranceBps: 50 });
+    expect((await res.json()).follower).toMatchObject({ copySizeUqor: "250000", budgetDailyUqor: "5000000", cooldownSeconds: 120, maxImpactBps: 150, slippageToleranceBps: 50 });
+    const file = join(await mkdtemp(join(tmpdir(), "qorecopy-plan-")), "follows.json");
+    await writeFollows(file, state.followers);
+    expect(await readFollows(file)).toEqual([
+      { mirror: null, account: ALICE, trader: T1, copySize: "250000", dailyCap: "5000000", cooldownSeconds: 120, maxImpactBps: 150, slippageToleranceBps: 50 },
+    ]);
+    expect((await app.request(`/me/follows/${T2}`, { method: "PATCH", headers: as(alice), body: JSON.stringify({ copySize: "1" }) })).status).toBe(404);
+    expect((await app.request(`/me/follows/${T1}`, { method: "PATCH", headers: as(alice), body: JSON.stringify({ copySize: "9", dailyCap: "1" }) })).status).toBe(400);
+  });
+
   it("keeps what a pair spent today, and its cooldown, across unfollow and follow again", async () => {
     const { app, state, signIn, as, follow } = setup();
     const alice = await signIn(ALICE);
@@ -277,7 +298,7 @@ describe("the brain, for wallet users", () => {
     expect(state.followers.map((x) => x.spentTodayUqor)).toEqual([620_000n, 620_000n]);
   });
 
-  it("shares one daily budget between the traders of the same user", async () => {
+  it("gives each trader of the same user a separate daily budget", async () => {
     const state = createState([]);
     state.followers.push(wallet(ALICE, T1), wallet(ALICE, T2));
     const f = fakeHand();
@@ -285,10 +306,10 @@ describe("the brain, for wallet users", () => {
     brain.onSwap(swap());
     brain.onSwap(swap({ sender: T2, txHash: "OTHER" }));
     await brain.idle();
-    // The cap holds exactly one copy, and it is the user's: the second trader's copy would be a second one.
-    expect(f.sent).toEqual([ALICE]);
+    // The cap holds exactly one copy, and each trader has one.
+    expect(f.sent).toEqual([ALICE, ALICE]);
     expect(state.copies.map((c) => [c.trader, c.status, c.rule])).toEqual([
-      [T2, "skipped", 6],
+      [T2, "copied", null],
       [T1, "copied", null],
     ]);
   });

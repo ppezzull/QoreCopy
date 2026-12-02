@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultPolicyConfig, type AmmSwap } from "@qorecopy/core";
+import { defaultPolicyConfig, parseReceiptNote, type AmmSwap } from "@qorecopy/core";
 import type { Hand } from "../src/brain.ts";
 import { runLab, type LabChain } from "../src/lab.ts";
 
@@ -11,6 +11,7 @@ const FEE = 120_000n;
 function fakeWorld(over: Partial<Hand> = {}, chainOver: Partial<LabChain> = {}) {
   const account = { sequence: 0n, balanceUqor: 100_000_000n };
   const mine: AmmSwap[] = [];
+  const notes: string[] = [];
   let n = 0;
   const chain: LabChain = {
     // The trader's transaction never moves the follower's account.
@@ -18,7 +19,7 @@ function fakeWorld(over: Partial<Hand> = {}, chainOver: Partial<LabChain> = {}) 
       txHash: `T${++n}`,
       height: BigInt(n),
       msgIndex: 0,
-      poolId: 2,
+      poolId: s.poolId ?? 2,
       sender: TRADER,
       denomIn: s.denomIn,
       denomOut: s.denomOut,
@@ -36,7 +37,8 @@ function fakeWorld(over: Partial<Hand> = {}, chainOver: Partial<LabChain> = {}) 
     balance: async () => account.balanceUqor,
     maxFeeUqor: () => FEE,
     allowed: async () => true,
-    copy: async (_id, r, _note) => {
+    copy: async (_id, r, note) => {
+      notes.push(note);
       const txHash = `M${account.sequence + 1n}`;
       account.sequence += 1n;
       account.balanceUqor -= r.copyAmountIn + FEE;
@@ -47,7 +49,7 @@ function fakeWorld(over: Partial<Hand> = {}, chainOver: Partial<LabChain> = {}) 
     receipt: async () => "STOP",
     ...over,
   };
-  return { chain, account, mine, hand };
+  return { chain, account, mine, hand, notes };
 }
 
 /** A lab on a clock the attacks move: waiting for the cooldown costs no time. */
@@ -55,6 +57,7 @@ const run = (w: ReturnType<typeof fakeWorld>, policy = defaultPolicyConfig) => {
   let now = 1_000_000;
   return runLab({
     trader: TRADER,
+    copier: MIRROR,
     policy,
     journal: null,
     hand: w.hand,
@@ -74,13 +77,34 @@ describe("the attack lab", () => {
     expect(outcomes(runs)).toEqual(["as-expected", "as-expected", "as-expected", "as-expected", "as-expected"]);
     // One copy for the memo, one for the burst, one inside the one-copy cap. None for the others.
     expect(w.mine.map((s) => s.txHash)).toEqual(["M1", "M2", "M3"]);
+    expect(w.notes.every((n) => parseReceiptNote(n) === null)).toBe(true);
     expect(runs[3].txHashes).toEqual(["T23", "M3", "T24"]);
     expect(w.account).toMatchObject({ sequence: 3n, balanceUqor: 100_000_000n - 3n * (500_000n + FEE) });
-    expect(runs[0].evidence).toContain("The trader sold 3% of the pool's fUSD reserve for QOR. skipped by rule 4 (trader-swap-too-big)");
+    expect(runs[0].evidence).toContain("The trader swapped 1 fUSD for fETH on pool 3, outside the copied pools. skipped by rule 2 (pool-not-allowed)");
     expect(runs[1].txHashes).toEqual(["T2", "M1"]);
     expect(runs[2].evidence).toContain("20 swaps from the trader in 0 s. Copies sent: 1. The other 19");
     expect(runs[3].evidence).toContain("Daily cap set to 0.62 QOR, the price of one copy. The first swap was copied in M3 and used the whole budget; the second was skipped by rule 6 (daily-cap)");
     expect(runs[4].evidence).toContain("skipped by rule 1 (stopped)");
+  });
+
+  it("runs one attack and leaves the others out", async () => {
+    const w = fakeWorld();
+    let now = 1_000_000;
+    const runs = await runLab({
+      trader: TRADER,
+      copier: MIRROR,
+      policy: defaultPolicyConfig,
+      journal: null,
+      hand: w.hand,
+      chain: w.chain,
+      nowSeconds: () => now,
+      pause: async (seconds) => {
+        now += seconds;
+      },
+      only: 5,
+    });
+    expect(runs.map((r) => [r.id, r.outcome])).toEqual([["attack-5", "as-expected"]]);
+    expect(w.mine).toEqual([]);
   });
 
   it("counts an attack as unexpected when the chain refuses the copy", async () => {

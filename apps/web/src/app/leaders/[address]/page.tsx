@@ -4,7 +4,7 @@ import { CopiesFeed } from "@/components/copies-feed";
 import { CountUp } from "@/components/count-up";
 import { LivePnl, PnlFigure } from "@/components/live-pnl";
 import { Down } from "@/components/down";
-import { FollowToggle } from "@/components/follow";
+import { EditFollow, FollowToggle } from "@/components/follow";
 import { FollowButton } from "@/components/follow-button";
 import { Money, Pill, TokenIcon } from "@/components/fomo";
 import { PriceChart } from "@/components/price-chart";
@@ -37,9 +37,9 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
 
   const leader = leadersRes?.leaders.find((l) => l.addr === addr) ?? null;
   const swaps = swapsRes?.swaps ?? [];
-  // Signed in: this wallet's own pair with the trader. Signed out: the daemon's mirror pair, if any, read only.
+  // The connected wallet is the account that pays.
   const me = await getMe();
-  const follower = (me ? me.follows : (followersRes?.followers ?? []).filter((f) => f.mirror !== null)).find((f) => f.trader === addr) ?? null;
+  const follower = me?.follows.find((f) => f.trader === addr) ?? null;
   const copies = follower ? (copiesRes?.copies ?? []).filter((c) => c.followerId === follower.id) : [];
   if (leadersRes === null && swapsRes === null && followersRes === null) return <Down what="This trader's history" />;
 
@@ -102,7 +102,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
               <Pill tone="grey">Not copied</Pill>
             )}
             {leader && <span>Last swap {fmtMinAgo(leader.lastSwapMinAgo)}</span>}
-            {leader?.spanDays != null && <span>Active {Math.round(leader.spanDays)} days</span>}
+            {leader?.spanDays != null && <span>{leader.spanDays < 1 ? "Active under a day" : `Active ${Math.round(leader.spanDays)} days`}</span>}
             {earned.map((b) => (
               <span key={b.label} title={b.why} className="inline-flex items-center gap-1 rounded-[4px] border border-edge px-1.5 py-0.5 text-chalk">
                 <span aria-hidden="true">{b.glyph}</span>
@@ -113,7 +113,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         </div>
         {/* Not followed: Follow. Followed: Unfollow next to Stop and Start. */}
         <div className="flex items-center gap-2">
-          {me && <FollowToggle trader={addr} followed={follower !== null} />}
+          {me && <FollowToggle trader={addr} followed={follower !== null} stats={leader ? { n: leader.n, swapsPerDay: leader.swapsPerDay } : undefined} />}
           {me && follower && <FollowButton follower={follower} />}
           {!me && <p className="max-w-xs text-xs text-fog">Connect QoreX to follow this trader. Its next swaps are then copied from your wallet, inside the limits.</p>}
         </div>
@@ -180,7 +180,10 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
             <section className="sv-card glass">
               <div className="phead">
                 <h2>Budget today</h2>
-                <span className="data ml-auto text-xs text-fog">{pct}% used</span>
+                <span className="ml-auto flex items-center gap-3">
+                  <EditFollow trader={addr} stats={leader ? { n: leader.n, swapsPerDay: leader.swapsPerDay } : undefined} plan={follower} />
+                  <span className="data text-xs text-fog">{pct}% used</span>
+                </span>
               </div>
               <div className="p-4">
                 <p className="label">Left today</p>
@@ -201,15 +204,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
                   <dd className="text-right">{fmtAgo(follower.lastCopyAt)}</dd>
                 </dl>
                 <p className="mt-3 text-xs text-fog">
-                  {follower.mirror ? (
-                    <>
-                      Mirror account <span className="data">{follower.mirror}</span> (<span className="data">{short(follower.account, 12)}</span>), level {follower.level}.
-                    </>
-                  ) : (
-                    <>
-                      Paid from your wallet <span className="data">{short(follower.account, 12)}</span>. The daily budget is shared by every trader this wallet follows.
-                    </>
-                  )}
+                  Paid from your wallet <span className="data">{short(follower.account, 12)}</span>. This trader has its own daily cap.
                 </p>
               </div>
             </section>
@@ -293,7 +288,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         </div>
         <div className="px-2 pb-2">
           {follower ? (
-            <CopiesFeed initial={copies} traders={{ [follower.id]: addr }} api={browserApi()} limit={20} />
+            <CopiesFeed key={me?.address ?? "signed-out"} initial={copies} traders={{ [follower.id]: addr }} api={browserApi()} limit={20} />
           ) : (
             <p className="px-2 py-8 text-center text-sm text-fog">Nothing is copied from this trader.</p>
           )}

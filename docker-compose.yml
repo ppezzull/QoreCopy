@@ -1,0 +1,37 @@
+# Testnet only. The site is on port 3000. The daemon stays on the compose network and is not published.
+services:
+  daemon:
+    build:
+      context: .
+      target: daemon
+    environment:
+      NODE_ENV: production
+      QORECOPY_BIND: 0.0.0.0
+      QORECOPY_FOLLOWS: /data/follows.json
+    volumes:
+      - ./.env.local:/run/secrets/env.local:ro
+      - follows:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      NODE_ENV: production
+      QORECOPY_API: http://daemon:8787
+    ports:
+      - "3000:3000"
+    depends_on:
+      daemon:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  follows:

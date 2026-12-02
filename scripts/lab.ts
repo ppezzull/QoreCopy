@@ -1,25 +1,63 @@
-// The attack lab on the testnet: `house` plays the trader, `follower-1` copies it with the daemon's
-// own brain and hand. Results go to evidence/lab.json, read by the daemon's /lab page.
-// Testnet, both accounts must be funded (house also needs fUSD for attack 1).
-//   node --env-file=.env.local scripts/lab.ts
-import { mkdir, writeFile } from "node:fs/promises";
+// The attack lab on the testnet: `house` plays the trader. Copies are paid by the wallet that
+// already allowed copying (the account in data/follows.json). The relayer submits them.
+// Results go to evidence/lab.json, read by the attack page.
+// Attack 1 spends 1 fUSD from the house on pool 3.
+//   pnpm lab
+import { unlinkSync, writeFileSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { swapsInTxs, type AmmSwap } from "../packages/core/src/index.ts";
 import { loadConfig } from "../apps/daemon/src/config.ts";
 import { balance, broadcast, loadAccount, net, quote, registerPqcKey, sequence, swapMsg, useNetwork, waitForTx } from "../apps/daemon/src/hand.ts";
 import { runLab, type LabChain } from "../apps/daemon/src/lab.ts";
 import { createRealHand } from "../apps/daemon/src/real-hand.ts";
 
+process.on("exit", () => {
+  try {
+    unlinkSync("/tmp/qorecopy-lab.pid");
+  } catch {
+    // the page uses this file to know a run is still going
+  }
+});
+
 const POOL = 2;
+const STATUS_FILE = "/tmp/qorecopy-lab.status";
+
+/** One line the lab page reads while the run is going. stdout is buffered when it goes to a file. */
+const log = console.log.bind(console);
+console.log = (...args: unknown[]) => {
+  const line = args.map((part) => String(part)).join(" ");
+  // runLab prints one line per finished attack. Keep that line where the page can read it.
+  if (line.startsWith("attack-")) writeFileSync(STATUS_FILE, `lab: ${line.slice(0, 240)}\n`);
+  log(...args);
+};
+
+function say(line: string): void {
+  writeFileSync(STATUS_FILE, `${line}\n`);
+  log(line);
+}
+
+const asked = process.argv[2];
+let only: number | undefined;
+if (asked !== undefined) {
+  const n = Number(asked);
+  if (!Number.isInteger(n) || n < 1 || n > 5) {
+    say("lab: stopped: attack must be 1 to 5");
+    process.exit(1);
+  }
+  only = n;
+}
+
 const config = await loadConfig();
 useNetwork(config.network);
+say(only === undefined ? "lab: started" : `lab: started attack-${only}`);
 const house = await loadAccount("house");
-const mirror = await loadAccount("follower-1");
-const hand = await createRealHand(["follower-1"], config.journal);
-
-for (const acc of [house, mirror]) {
-  const hash = await registerPqcKey(acc);
-  if (hash) console.log(`ML-DSA-87 key registered for ${acc.cosmos}: ${hash} (code ${(await waitForTx(hash)).code})`);
-}
+const follows = JSON.parse(await readFile(new URL("../data/follows.json", import.meta.url), "utf8")) as { mirror: string | null; account?: string }[];
+const copier = follows.find((f) => f.mirror === null && typeof f.account === "string")?.account;
+if (!copier) throw new Error("no wallet in data/follows.json: sign in and follow a trader first, so the lab knows which account pays");
+const hand = await createRealHand([], config.journal);
+const registered = await registerPqcKey(house);
+if (registered) say(`lab: registered house key ${registered}`);
+say(`lab: copier ${copier}`);
 
 /** The swaps inside a transaction, in the shape `swapsInTxs` reads. Waits for the block. */
 const swapsIn = async (txHash: string): Promise<AmmSwap[]> => {
@@ -29,20 +67,58 @@ const swapsIn = async (txHash: string): Promise<AmmSwap[]> => {
 };
 
 const chain: LabChain = {
-  traderSwap: async ({ denomIn, amountIn, denomOut, memo }) => {
-    const q = await quote(POOL, denomIn, amountIn);
+  traderSwap: async ({ denomIn, amountIn, denomOut, memo, poolId }) => {
+    const pool = poolId ?? POOL;
+    const q = await quote(pool, denomIn, amountIn);
     const minOut = q.amountOut - q.amountOut / 100n; // 1% tolerance
-    const hash = await broadcast(house, [swapMsg(house, POOL, denomIn, amountIn, denomOut, minOut)], memo);
+    const hash = await broadcast(house, [swapMsg(house, pool, denomIn, amountIn, denomOut, minOut)], memo);
     const [swap] = await swapsIn(hash);
     if (!swap) throw new Error(`trader swap ${hash} has no amm_swap event`);
     return swap;
   },
-  follower: async () => ({ sequence: (await sequence(mirror.cosmos)).sequence, balanceUqor: await balance(mirror.cosmos) }),
+  follower: async () => ({ sequence: (await sequence(copier)).sequence, balanceUqor: await balance(copier) }),
   swapsIn,
 };
 
-const runs = await runLab({ trader: house.cosmos, policy: config.policy, journal: config.journal, hand, chain });
-await mkdir(new URL("../evidence/", import.meta.url), { recursive: true });
-await writeFile(new URL("../evidence/lab.json", import.meta.url), `${JSON.stringify(runs, null, 2)}\n`);
-console.log(`written evidence/lab.json: ${runs.filter((r) => r.outcome === "as-expected").length} of 5 as expected`);
-if (runs.some((r) => r.outcome !== "as-expected")) process.exitCode = 1;
+type SavedRun = { id: string; attack: number; outcome: string; txHashes: string[]; evidence: string; atSeconds: number };
+const file = new URL("../evidence/lab.json", import.meta.url);
+const writeRuns = async (finished: SavedRun[]) => {
+  // One attack replaces its own card. A full run replaces the file, same as before.
+  let runs = finished;
+  if (only !== undefined) {
+    let previous: SavedRun[] = [];
+    try {
+      const raw = JSON.parse(await readFile(file, "utf8")) as unknown;
+      if (Array.isArray(raw)) previous = raw as SavedRun[];
+    } catch {
+      previous = [];
+    }
+    const ids = new Set(finished.map((r) => r.id));
+    runs = [...previous.filter((r) => r && !ids.has(r.id)), ...finished].sort((a, b) => a.attack - b.attack);
+  }
+  await mkdir(new URL("../evidence/", import.meta.url), { recursive: true });
+  await writeFile(file, `${JSON.stringify(runs, null, 2)}\n`);
+};
+
+try {
+  const runs = await runLab({
+    trader: house.cosmos,
+    copier,
+    policy: config.policy,
+    journal: config.journal,
+    hand,
+    chain,
+    only,
+    onAttack: (finished) => writeRuns(finished),
+  });
+  await writeRuns(runs);
+  say(only === undefined ? `lab: finished, ${runs.filter((r) => r.outcome === "as-expected").length} of 5 as expected` : `lab: finished attack-${only}, ${runs[0]?.outcome ?? "unexpected"}`);
+  if (runs.some((r) => r.outcome !== "as-expected")) process.exitCode = 1;
+} catch (e) {
+  const raw = (e as Error).message ?? "";
+  const message = /mnemonic|seed|phrase/i.test(raw) ? "A required account key is missing." : raw.replace(/[^\x20-\x7E]/g, "?").slice(0, 300);
+  const n = only ?? 1;
+  await writeRuns([{ id: `attack-${n}`, attack: n, outcome: "unexpected", txHashes: [], evidence: `Did not run: ${message}`, atSeconds: Math.floor(Date.now() / 1000) }]);
+  say(`lab: stopped: ${message}`);
+  process.exitCode = 1;
+}

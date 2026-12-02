@@ -23,11 +23,7 @@
       "erc20:0x36a4D630898e22dedD8eF5978FC8C527D1698456": { "name": "QCAT", "decimals": 6 }
     }
   },
-  "mirrors": ["follower-1", "follower-2", "follower-3"],
-  "examples": [
-    { "mirror": "follower-1", "trader": "qor1q8xqrzhty03vh3nwspt9g0m42s942mnd8wx48k" },
-    { "mirror": "follower-2", "trader": "qor155tcurt9e5hz03524m0tn2z4z2uh7wvtctf5rt" },
-    { "mirror": "follower-3", "trader": "qor1sad98a2ype72mpfcgqzkpwf0r5wyctjvcgnaft" }
-  ],
+  "mirrors": [],
+  "examples": [],
   "api": { "port": 8787 }
 }

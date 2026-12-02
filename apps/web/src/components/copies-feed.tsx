@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Pill, TokenIcon, type PillTone } from "@/components/fomo";
 import { TxLink } from "@/components/tx";
 import { useHealthStream } from "@/components/live";
 import { explorerTx, fmtAgo, fmtAmount, fmtBps, short } from "@/lib/format";
-import { ruleSentence } from "@/lib/rules";
+import { RULES, ruleSentence } from "@/lib/rules";
 import type { Copy } from "@/lib/types";
 
 // Status is always a word in a pill, never colour alone.
@@ -84,10 +84,17 @@ export function FeedItem({ copy, trader, fresh, order }: { copy: Copy; trader?: 
             </p>
           </div>
         ) : copy.status === "skipped" ? (
-          <p className="mt-1.5 text-sm text-fog">
-            Rule {copy.rule ?? "?"}: {ruleSentence(copy.rule)} · pool {copy.poolId}
-            {copy.reason && <span className="data text-xs"> · {copy.reason}</span>}
-          </p>
+          <div className="mt-2 rounded-lg border border-edge bg-ink/60 px-3 py-2.5">
+            <p className="text-xs text-fog">Stopped by</p>
+            <p className="font-semibold">
+              Rule {copy.rule ?? "?"} · {ruleSentence(copy.rule)}
+            </p>
+            <p className="mt-1 text-sm text-fog">{RULES.find((r) => r.n === copy.rule)?.why ?? "This swap was not copied."}</p>
+            <p className="mt-2 text-xs text-fog">
+              pool {copy.poolId}
+              {copy.reason && <span className="data"> · {copy.reason}</span>}
+            </p>
+          </div>
         ) : (
           <p className="mt-1.5 text-sm text-blood">
             {copy.reason ?? "The copy failed."}
@@ -115,18 +122,33 @@ export function CopiesFeed({
   const [freshIds, setFreshIds] = useState<Set<number>>(new Set());
   // Rows present at load come in one after another; the order is fixed so later arrivals do not replay it.
   const [loadOrder] = useState(() => new Map(initial.map((c, i) => [c.id, i])));
+  // Sign-in refreshes the server list (the totals) without remounting this component, so the first
+  // snapshot would stay on screen. Adopt the server list when it changes. A live row that arrives
+  // after that stays, until the next refresh includes it.
+  const initialKey = initial.map((c) => `${c.id}:${c.status}:${c.txHash ?? ""}`).join(",");
+  useEffect(() => {
+    setCopies((prev) => {
+      if (prev.length === initial.length && prev.every((c, i) => c.id === initial[i]?.id && c.status === initial[i]?.status && c.txHash === initial[i]?.txHash)) return prev;
+      return initial;
+    });
+  }, [initialKey, initial]);
+  // The stream carries every account. A row stays only when it belongs to a follow of the signed-in wallet.
+  const allowed = Object.keys(traders).join(",");
   const onCopyEvent = useMemo(
     () => (_event: string, data: string) => {
       try {
         const copy = JSON.parse(data) as Copy;
+        if (!traders[copy.followerId]) return;
         setCopies((prev) => [copy, ...prev.filter((c) => c.id !== copy.id)].slice(0, 50));
         setFreshIds((prev) => new Set(prev).add(copy.id));
       } catch {
         /* ignore malformed frames */
       }
     },
-    [],
+    // `allowed` changes when the signed-in follows change, including the step down to nobody.
+    [allowed, traders],
   );
+  const shown = copies.filter((c) => traders[c.followerId]);
   const { connected } = useHealthStream(api, onCopyEvent);
 
   return (
@@ -143,10 +165,10 @@ export function CopiesFeed({
       </p>
       {/* The live region is always present, so the first arrival is announced too. */}
       <div aria-live="polite" aria-relevant="additions">
-        {copies.length === 0 ? (
+        {shown.length === 0 ? (
           <p className="mx-auto max-w-sm px-2 py-10 text-center text-sm text-fog">No copies yet. When a followed trader swaps, it shows up here with what we did.</p>
         ) : (
-          copies.slice(0, limit).map((copy) => (
+          shown.slice(0, limit).map((copy) => (
             <FeedItem key={copy.id} copy={copy} trader={traders[copy.followerId]} fresh={freshIds.has(copy.id)} order={loadOrder.get(copy.id)} />
           ))
         )}

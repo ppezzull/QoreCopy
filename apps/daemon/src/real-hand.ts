@@ -18,6 +18,24 @@ import {
   waitForTx,
 } from "./hand.ts";
 
+/** The swap a copy sends. The memo on that transaction is the receipt note, unchanged. */
+type CopyOrder = { poolId: number; denomIn: string; copyAmountIn: bigint; denomOut: string; minOut: bigint };
+
+/** A wallet copy: the relayer executes the user's swap. The memo is the receipt note. */
+export function walletCopy(relayer: string, payer: string, s: CopyOrder, note: string, journal: `0x${string}` | null): { messages: EncodeObject[]; memo: string } {
+  const swap = swapMsg({ cosmos: payer }, s.poolId, s.denomIn, s.copyAmountIn, s.denomOut, s.minOut);
+  const messages: EncodeObject[] = [delegatedSwapMsg(relayer, swap)];
+  if (journal) messages.push(receiptMsg({ cosmos: relayer }, journal, note));
+  return { messages, memo: note };
+}
+
+/** A mirror copy: the daemon signs for the account it holds. The memo is the receipt note. */
+export function mirrorCopy(payer: string, s: CopyOrder, note: string, journal: `0x${string}` | null): { messages: EncodeObject[]; memo: string } {
+  const messages: EncodeObject[] = [swapMsg({ cosmos: payer }, s.poolId, s.denomIn, s.copyAmountIn, s.denomOut, s.minOut)];
+  if (journal) messages.push(receiptMsg({ cosmos: payer }, journal, note));
+  return { messages, memo: note };
+}
+
 export type RealHand = Hand & {
   /** A mirror account's address on chain, qor1... */
   address(mirror: string): Promise<string>;
@@ -54,16 +72,12 @@ export async function createRealHand(mirrors: string[], journal: string | null):
       if (isWallet(payer)) {
         // The swap's sender is the user; the relayer wraps it, signs, pays the fee and writes the receipt.
         const relayer = await account(RELAYER);
-        const swap = swapMsg({ cosmos: payer }, s.poolId, s.denomIn, s.copyAmountIn, s.denomOut, s.minOut);
-        const messages: EncodeObject[] = [delegatedSwapMsg(relayer.cosmos, swap)];
-        if (journalAddress) messages.push(receiptMsg(relayer, journalAddress, note));
-        return broadcast(relayer, messages);
+        const built = walletCopy(relayer.cosmos, payer, s, note, journalAddress);
+        return broadcast(relayer, built.messages, built.memo);
       }
       const acc = await account(payer);
-      const messages: EncodeObject[] = [swapMsg(acc, s.poolId, s.denomIn, s.copyAmountIn, s.denomOut, s.minOut)];
-      // shortcut: without a journal the copy is a bare swap, upgrade once the journal is deployed
-      if (journalAddress) messages.push(receiptMsg(acc, journalAddress, note));
-      return send(payer, messages);
+      const built = mirrorCopy(acc.cosmos, s, note, journalAddress);
+      return broadcast(acc, built.messages, built.memo);
     },
     swappedOut: async (txHash) => {
       const swap = (await waitForTx(txHash)).events.find((e) => e.type === "amm_swap");

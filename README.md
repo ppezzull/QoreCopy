@@ -45,7 +45,7 @@ pnpm --filter @qorecopy/web dev   # http://localhost:3000
 
 ## Run the whole thing
 
-The daemon needs a `.env.local` in the repo root with the mirror account mnemonics. Only the variable names are listed here, never the values: `HOUSE_MNEMONIC`, `FOLLOWER_1_MNEMONIC`, `FOLLOWER_2_MNEMONIC`, `FOLLOWER_3_MNEMONIC`, `RELAYER_MNEMONIC`, `AGENT_ED25519_KEY`. The relayer mnemonic is needed only for wallet users; without it the daemon starts and says so, and only the mirror accounts copy.
+The daemon needs a `.env.local` in the repo root. Copy `.env.example` and set `RELAYER_MNEMONIC`. Without it the daemon starts and says so, and a signed-in wallet cannot be copied.
 
 Terminal 1, the daemon (it prints `QoreCopy daemon on 127.0.0.1:8787, following <pairs> traders, <traders> in the leaderboard`). `QORECOPY_TOKEN` is optional: with no token set, the write endpoints refuse everyone.
 
@@ -126,7 +126,7 @@ Credited:
 
 Short list, full detail in [`THREAT_MODEL.md`](THREAT_MODEL.md):
 
-- All limits except `minOut` and the chain's 5 percent impact cap are code, not chain guarantees. The 30 QOR daily cap, per paying account, binds our brain only, not anyone holding the keys.
+- All limits except `minOut` and the chain's 5 percent impact cap are code, not chain guarantees. The 30 QOR daily cap, per followed trader, binds our brain only, not anyone holding the keys.
 - A wallet user's authz grant names one message type and an end date (30 days) but has no amount limit: whoever holds the relayer key can swap any amount of that user's tokens, in any pool, though not send them anywhere.
 - State is memory only: a daemon restart resets the daily budgets, the cooldown and the stopped flags. What is followed stays in `data/follows.json`.
 - Without the deployed journal, a copy is a bare swap and leaves no receipt.

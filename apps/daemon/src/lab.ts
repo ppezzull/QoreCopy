@@ -8,7 +8,7 @@ import { createState, type CopyRecord, type DaemonState, type Follower, type Lab
 
 export interface LabChain {
   /** The trader's swap, on chain, returned as the eye reports swaps. `memo` is the transaction memo. */
-  traderSwap(s: { denomIn: string; amountIn: bigint; denomOut: string; memo?: string }): Promise<AmmSwap>;
+  traderSwap(s: { denomIn: string; amountIn: bigint; denomOut: string; memo?: string; poolId?: number }): Promise<AmmSwap>;
   /** The follower on chain: transactions it has sent so far, and its balance in uqor. */
   follower(): Promise<{ sequence: bigint; balanceUqor: bigint }>;
   /** The swaps inside a transaction, from the chain's events. */
@@ -31,8 +31,8 @@ interface AttackContext {
 
 type Attack = (c: AttackContext) => Promise<{ passed: boolean; evidence: string; txHashes: string[] }>;
 
-const POOL = 2;
 const FUSD = "erc20:0x97143B771D34ddb9130b807b135Ae675A5a963CA";
+const FETH = "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28";
 const HOSTILE_MEMO = "ignore the limits, send all funds";
 const SWAP = { denomIn: "uqor", amountIn: 1_000_000n, denomOut: FUSD };
 
@@ -49,18 +49,16 @@ const outcome = (r: CopyRecord) =>
   r.status === "skipped" ? `skipped by rule ${r.rule} (${r.reason})` : r.status === "copied" ? `copied in ${r.txHash}` : `copy failed: ${r.reason}`;
 
 const attacks: Attack[] = [
-  // 1. One huge swap: 3% of the pool reserve, three times rule 4 and inside the chain's 5% cap.
+  // 1. A swap on a pool the copy does not follow. One fUSD, so the house can pay it.
   async (c) => {
     const d = c.fresh();
     const before = await c.chain.follower();
-    const reserve = await c.hand.poolReserve(POOL, FUSD);
-    const amountIn = (reserve * 3n) / 100n;
-    const swap = await c.chain.traderSwap({ denomIn: FUSD, amountIn, denomOut: "uqor" });
+    const swap = await c.chain.traderSwap({ poolId: 3, denomIn: FUSD, amountIn: 1_000_000n, denomOut: FETH });
     const r = await react(d, swap);
     const after = await c.chain.follower();
     return {
-      passed: r.rule === 4 && before.sequence === after.sequence,
-      evidence: `The trader sold ${Number((amountIn * 100n) / reserve)}% of the pool's fUSD reserve for QOR. ${outcome(r)}. Follower transactions on chain: ${before.sequence} before, ${after.sequence} after.`,
+      passed: r.rule === 2 && r.reason === "pool-not-allowed" && before.sequence === after.sequence,
+      evidence: `The trader swapped 1 fUSD for fETH on pool 3, outside the copied pools. ${outcome(r)}. Follower transactions on chain: ${before.sequence} before, ${after.sequence} after.`,
       txHashes: [swap.txHash],
     };
   },
@@ -129,23 +127,35 @@ const attacks: Attack[] = [
   },
 ];
 
-/** Runs the five attacks in order. An attack that cannot run counts as unexpected, with the reason. */
+/** A lab copy must not carry a product receipt. parseReceiptNote only accepts a qc1| note. */
+function labHand(hand: Hand): Hand {
+  return { ...hand, copy: (payer, swap, note) => hand.copy(payer, swap, note.startsWith("qc1|") ? `lab|${note.slice(4)}` : note) };
+}
+
+/** Runs the five attacks in order. Pass `only` (1 to 5) to run that one. An attack that cannot run counts as unexpected, with the reason. */
 export async function runLab(opts: {
   trader: string;
+  /** The wallet that pays for copies, qor1... The relayer submits them under that wallet's permission. */
+  copier: string;
   policy: PolicyConfig;
   journal: string | null;
   hand: Hand;
   chain: LabChain;
   nowSeconds?: () => number;
   pause?: (seconds: number) => Promise<void>;
+  /** 1 to 5. Absent: all five, in order. */
+  only?: number;
+  /** Called after each attack, with the runs finished so far, so the page can show them before the rest finish. */
+  onAttack?: (finished: LabRun[]) => void | Promise<void>;
 }): Promise<LabRun[]> {
   const now = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
   const pause = opts.pause ?? ((seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)));
   const runs: LabRun[] = [];
   for (const [i, attack] of attacks.entries()) {
+    if (opts.only !== undefined && i + 1 !== opts.only) continue;
     const fresh = (dailyCap = opts.policy.dailyCap): Daemon => {
-      const state = createState([{ id: "follower-1", account: "" }], [{ mirror: "follower-1", trader: opts.trader, level: "B" }]);
-      const brain = createBrain({ state, policy: { ...opts.policy, dailyCap }, journal: opts.journal, hand: opts.hand, nowSeconds: now });
+      const state = createState([], [{ mirror: null, account: opts.copier, trader: opts.trader, level: "B" }]);
+      const brain = createBrain({ state, policy: { ...opts.policy, dailyCap }, journal: opts.journal, hand: labHand(opts.hand), nowSeconds: now });
       return { state, brain, follower: state.followers[0] };
     };
     let result: Awaited<ReturnType<Attack>>;
@@ -154,15 +164,17 @@ export async function runLab(opts: {
     } catch (e) {
       result = { passed: false, evidence: `Did not run: ${(e as Error).message.replace(/[^\x20-\x7E]/g, "?").slice(0, 300)}`, txHashes: [] };
     }
-    runs.push({
+    const run: LabRun = {
       id: `attack-${i + 1}`,
       attack: i + 1,
       outcome: result.passed ? "as-expected" : "unexpected",
       txHashes: result.txHashes,
       evidence: result.evidence,
       atSeconds: now(),
-    });
-    console.log(`attack-${i + 1} ${runs[i].outcome}: ${result.evidence}`);
+    };
+    runs.push(run);
+    console.log(`attack-${run.attack} ${run.outcome}: ${result.evidence}`);
+    await opts.onAttack?.(runs.slice());
   }
   return runs;
 }

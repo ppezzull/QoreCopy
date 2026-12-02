@@ -149,7 +149,7 @@ export default function HowPage() {
             <ul className="list-disc list-inside space-y-1 text-sm">
               <li>The follow list and the allowed pools (2, 4, 6, 7).</li>
               <li>The 60 second pacing and the 1% pool impact rule.</li>
-              <li>The fixed copy size and the 30 QOR daily budget.</li>
+              <li>The fixed copy size and a 30 QOR daily budget for each trader.</li>
               <li>The 2% impact ceiling and the 1% slippage tolerance, both tighter than the chain's.</li>
               <li>Stopping a follower, which the daemon decides, not the chain.</li>
             </ul>
@@ -161,22 +161,14 @@ export default function HowPage() {
         <h2 className="font-display text-xl">Limits, honestly</h2>
         <ul className="list-disc list-inside space-y-2 text-sm text-fog lg:columns-2 lg:gap-10">
           <li>
-            Level B by default: the daemon holds the key of a separately funded mirror account. The daily
-            budget is the real limit by construction, because the account only holds that much.
-          </li>
-          <li>
-            Level A, where an agent key signs through a relayer, is still unverified on the live network.
-          </li>
-          <li>
-            Wallet users sign in with QoreX and follow up to two traders, sharing one daily budget for the account. The tokens
-            stay in the user&apos;s wallet: the user gives the relayer one permission, for the swap message, and can take it
-            back at any time.
+            The only payer is the wallet that signed in with QoreX. It follows up to two traders, and each trader has a
+            30 QOR daily budget. The tokens stay in that wallet: the user gives the relayer one permission, for the swap message, and can
+            take it back at any time. The daemon holds no key for that wallet.
           </li>
           <li>
             That permission carries no amount limit on chain: it covers any swap from the account, in any pool. The copy
             size, the allowed pools and the daily budget are enforced by the daemon&apos;s code. Whoever held the relayer key
-            could trade the account badly on purpose, so use an account that holds only what you are ready to lose. A copy
-            through this permission has not been run on the live network yet.
+            could trade the account badly on purpose, so use an account that holds only what you are ready to lose.
           </li>
           <li>
             No database: the index lives in memory and is rebuilt from the chain at startup. History older

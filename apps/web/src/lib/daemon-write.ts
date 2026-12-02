@@ -11,7 +11,7 @@ import { authHeader } from "@/lib/session";
 export async function forwardToDaemon(
   req: Request,
   path: string,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   jsonBody?: string,
   opts: { signedIn?: boolean } = { signedIn: true },
 ): Promise<Response> {

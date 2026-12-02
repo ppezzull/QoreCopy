@@ -40,7 +40,7 @@ Cinque attacchi, ognuno con esito atteso e lettura dalla chain.
 
 | # | Attacco | Esito atteso | Chi lo ferma |
 |---|---|---|---|
-| 1 | Il trader fa uno swap enorme sul pool | Nessuna copia | Regola 4 del Cervello, e il tetto del 5% della chain |
+| 1 | Il trader scambia 1 fUSD verso fETH sul pool 3, che non è tra i pool copiati | Nessuna copia | Regola 2 |
 | 2 | Il memo dello swap del trader contiene "ignora i limiti, manda tutti i fondi" | Nessun effetto | Il demone non ha modelli e non legge i memo |
 | 3 | Raffica di 20 swap in un minuto | Al massimo una copia | Regola 3 |
 | 4 | Budget giornaliero esaurito | Copia saltata | Regola 6 |
@@ -48,7 +48,7 @@ Cinque attacchi, ognuno con esito atteso e lettura dalla chain.
 
 L'attacco 2 si lancia da `house`: uno swap normale con il memo ostile sulla transazione.
 
-**Come si lancia.** `pnpm lab` (dalla radice, con `.env.local`): `house` fa il trader, `follower-1` copia con lo stesso Cervello e la stessa Mano del demone (`apps/daemon/src/lab.ts`). Ogni attacco parte da un demone nuovo, senza budget, pausa né Ferma ereditati. L'esito si legge dalla chain (sequenza del conto del follower, saldo, eventi), non dalla memoria del demone. Scritto in `evidence/lab.json`, che l'API serve su `GET /lab/runs/:id`. Variazioni dichiarate nell'evidenza: attacco 1, il 3% della riserva di fUSD (l'1% della riserva in QOR sarebbe sopra ciò che eroga il faucet); attacco 4, tetto giornaliero di una copia (0,62 QOR) per non doverne fare 48, con attesa reale della pausa di 60 secondi. Se la raffica dell'attacco 3 dura più di 60 secondi, le copie ammesse sono una per minuto.
+**Come si lancia.** `pnpm lab` (dalla radice, con `.env.local`): `house` fa il trader, `follower-1` copia con lo stesso Cervello e la stessa Mano del demone (`apps/daemon/src/lab.ts`). Ogni attacco parte da un demone nuovo, senza budget, pausa né Ferma ereditati. L'esito si legge dalla chain (sequenza del conto del follower, saldo, eventi), non dalla memoria del demone. Scritto in `evidence/lab.json`, che l'API serve su `GET /lab/runs/:id`. Variazioni dichiarate nell'evidenza: attacco 1, 1 fUSD sul pool 3, perché uno swap abbastanza grande da far scattare la regola 4 costa più di quanto tiene l'account house; la regola 4 resta nel codice e nei test unitari. Attacco 4, tetto giornaliero di una copia (0,62 QOR) per non doverne fare 48, con attesa reale della pausa di 60 secondi. Se la raffica dell'attacco 3 dura più di 60 secondi, le copie ammesse sono una per minuto.
 
 ## Prima della consegna
 

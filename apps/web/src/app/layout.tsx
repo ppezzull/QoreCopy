@@ -25,8 +25,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${heading.variable} ${body.variable} ${code.variable}`}>
-      <body className="min-h-screen flex flex-col">
+    // suppressHydrationWarning: browser extensions may add attributes before hydration.
+    <html lang="en" className={`${heading.variable} ${body.variable} ${code.variable}`} suppressHydrationWarning>
+      <body className="min-h-screen flex flex-col" suppressHydrationWarning>
         <p className="announce">
           Testnet only, on qorechain-diana.{" "}
           <Link href="/how" className="underline underline-offset-2">

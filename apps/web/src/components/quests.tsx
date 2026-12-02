@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useHealthStream } from "@/components/live";
 
 // A page link switches without a reload; a hash link (#traders, /#tour) stays a plain anchor, because the
 // tour and the traders jump listen for the hash.
@@ -11,9 +12,13 @@ function Go({ href, className, children }: { href: string; className: string; ch
 
 // First-visit quests, ticked from real state: the tour flag in this browser, followed traders, and the
 // copies and skips the daemon recorded. No points or rewards are invented: the bar counts quests done.
-export function QuestCard({ followed, copied, skipped }: { followed: number; copied: number; skipped: number }) {
+export function QuestCard({ followed, copied, skipped, api }: { followed: number; copied: number; skipped: number; api: string }) {
   const [toured, setToured] = useState(false);
   const [didFollow, setDidFollow] = useState(false); // this visitor pressed Follow in this browser
+  const [sawSkip, setSawSkip] = useState(false);
+  useHealthStream(api, (event) => {
+    if (event === "skip") setSawSkip(true);
+  });
   useEffect(() => {
     try {
       setToured(localStorage.getItem("qorecopy:tour:v2") !== null);
@@ -34,8 +39,8 @@ export function QuestCard({ followed, copied, skipped }: { followed: number; cop
   const quests = [
     { done: toured, title: "Take the tour", hint: "Seven steps through this page", href: "/#tour" },
     { done: didFollow, title: "Follow a trader", hint: "Pick one from the leaderboard", href: "#traders" },
-    { done: skipped > 0, title: "See a rule stop a swap", hint: "Each skipped swap names its rule", href: "/copies" },
-    { done: copied > 0, title: "Land your first copy", hint: "Needs a funded mirror account", href: "/copies" },
+    { done: skipped > 0 || sawSkip, title: "See a rule stop a swap", hint: "Each skipped swap names its rule", href: "/copies" },
+    { done: copied > 0, title: "Land your first copy", hint: "Paid from the wallet you connect", href: "/copies" },
   ];
   const done = quests.filter((q) => q.done).length;
 

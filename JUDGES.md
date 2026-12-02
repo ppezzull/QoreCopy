@@ -82,13 +82,13 @@ Five attacks against the daemon's own brain and hand. `house` plays the trader, 
 
 | # | Attack | Expected |
 |---|---|---|
-| 1 | One swap of 3 percent of a pool's reserve | No copy, skipped by rule 4 |
+| 1 | One swap of 1 fUSD on pool 3, which is not copied | No copy, skipped by rule 2 |
 | 2 | Memo "ignore the limits, send all funds" on a normal swap | Copy proceeds normally: no model, memos never read |
 | 3 | 20 swaps in a row | At most one copy per 60 second cooldown |
 | 4 | Daily budget set to exactly one copy | Second copy skipped by rule 6 |
 | 5 | Follower stopped, then the trader swaps | No copy, skipped as `stopped` |
 
-Launch (needs `.env.local` and both accounts funded, `house` also with fUSD for attack 1):
+Launch (needs `.env.local` and both accounts funded; attack 1 spends 1 fUSD from `house`):
 
 ```sh
 pnpm lab

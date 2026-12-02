@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AmmSwap, Leader } from "@qorecopy/core";
 import { createApp } from "../src/api/app.ts";
-import { addSpend, createState, emit, type CopyRecord, type DaemonState, type LabRun } from "../src/state.ts";
+import { createState, emit, type CopyRecord, type DaemonState, type LabRun } from "../src/state.ts";
 
 const TRADER = "qor1trader000000000000000000000000000000000";
 const OTHER = "qor1other0000000000000000000000000000000000";
@@ -195,7 +195,8 @@ describe("GET /followers", () => {
     const state = makeState();
     const follower = state.followers[0];
     follower.lastCopyAtSeconds = 1700000000;
-    addSpend(state, MIRROR, Math.floor(Date.now() / 86_400_000), 400000n);
+    follower.spentTodayUqor = 400000n;
+    follower.budgetDay = Math.floor(Date.now() / 86_400_000);
     const app = createApp({ state, token: TOKEN, tokenName, dailyCap: 1000000n, labFile });
     const res = await app.request("/followers");
     expect(res.status).toBe(200);
@@ -211,6 +212,10 @@ describe("GET /followers", () => {
         budgetDailyUqor: "1000000",
         spentTodayUqor: "400000",
         remainingTodayUqor: "600000",
+        copySizeUqor: null,
+        cooldownSeconds: null,
+        maxImpactBps: null,
+        slippageToleranceBps: null,
         copies: 0,
         skipped: 0,
         lastCopyAt: "2023-11-14T22:13:20.000Z",
@@ -488,14 +493,16 @@ describe("POST /follows and DELETE /follows/:id", () => {
     expect(state.followers).toHaveLength(1);
   });
 
-  it("shows the paying account's budget on every trader it follows", async () => {
+  it("shows each trader's own budget", async () => {
     const state = withTraders(A, B);
     const app = appFor(state);
-    addSpend(state, MIRROR, Math.floor(Date.now() / 86_400_000), 400000n);
+    const day = Math.floor(Date.now() / 86_400_000);
+    Object.assign(state.followers[0], { spentTodayUqor: 400000n, budgetDay: day });
+    Object.assign(state.followers[1], { spentTodayUqor: 100000n, budgetDay: day });
     const { followers } = await (await app.request("/followers")).json();
     expect(followers).toMatchObject([
       { trader: A, mirror: "follower-1", account: MIRROR, spentTodayUqor: "400000", remainingTodayUqor: "600000" },
-      { trader: B, mirror: "follower-1", account: MIRROR, spentTodayUqor: "400000", remainingTodayUqor: "600000" },
+      { trader: B, mirror: "follower-1", account: MIRROR, spentTodayUqor: "100000", remainingTodayUqor: "900000" },
     ]);
   });
 });

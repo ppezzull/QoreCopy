@@ -69,6 +69,11 @@ export type Follower = {
   budgetDailyUqor: string;
   spentTodayUqor: string;
   remainingTodayUqor: string;
+  /** Null when this trader still uses the daemon default. */
+  copySizeUqor: string | null;
+  cooldownSeconds: number | null;
+  maxImpactBps: number | null;
+  slippageToleranceBps: number | null;
   copies: number;
   skipped: number;
   lastCopyAt: string | null;

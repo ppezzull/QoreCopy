@@ -163,3 +163,34 @@ export function receiptNote(r: ReceiptInput): string {
   if (note.length > 140) throw new Error(`receipt too long: ${note.length}`);
   return note;
 }
+
+export interface ParsedReceipt {
+  /** First characters of the trader address, as `receiptNote` stores them. */
+  traderPrefix: string;
+  poolId: number;
+  tokenIn: string;
+  /** The copy size written into the note, in base units of `tokenIn`. */
+  amountIn: bigint;
+  tokenOut: string;
+  /** The quoted output written into the note. */
+  amountOut: bigint;
+  /** First characters of the trader's transaction hash. */
+  txHashPrefix: string;
+}
+
+const RECEIPT = /^qc1\|t:([^|]+)\|p:(\d+)\|a:([^:]+):(\d+):(.+):(\d+)\|h:([0-9A-Fa-f]+)$/;
+
+/** The receipt note read back. Null when it is not one of ours. */
+export function parseReceiptNote(note: string): ParsedReceipt | null {
+  const m = RECEIPT.exec(note);
+  if (!m) return null;
+  return {
+    traderPrefix: m[1],
+    poolId: Number(m[2]),
+    tokenIn: m[3],
+    amountIn: BigInt(m[4]),
+    tokenOut: m[5],
+    amountOut: BigInt(m[6]),
+    txHashPrefix: m[7].toUpperCase(),
+  };
+}

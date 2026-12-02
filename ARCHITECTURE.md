@@ -37,7 +37,7 @@ Input: the trader's `amm_swap` event, the paying account's state, a fresh quote 
 | 3 | 60 seconds since our last copy of this trader | 60 s |
 | 4 | Trader's swap is at most 1 percent of the pool reserve of that token | 1 percent |
 | 5 | The paying account holds the input token | balance |
-| 6 | Copy size plus maximum fee stays inside the daily cap | 30 QOR per paying account per day |
+| 6 | Copy size plus maximum fee stays inside the daily cap | 30 QOR per followed trader per day |
 | 7 | Quote gives output above zero and impact under 2 percent | 2 percent |
 | 8 | `minOut` equals the quote minus the tolerance | 1 percent |
 
@@ -62,7 +62,7 @@ A pair is one paying account following one trader, and it is what copies. The pa
 - a **mirror account** (`mirrors` in `config/testnet.json`), whose keys the daemon holds. `POST /follows` puts a new trader on the mirror account with the fewest traders.
 - a **wallet user's own account**. The user signs in with QoreX (a one-time message, checked against the keys the chain holds for that address) and follows their own traders with `POST /me/follows`; the copy moves their funds through the relayer under the grant they signed. One user follows at most `tradersPerUser` traders (default 2). Full detail in [`docs/WALLET_USERS.md`](docs/WALLET_USERS.md).
 
-The pairs live in `data/follows.json` (git ignored, written whole and renamed). On a first run, before anyone has chosen, they are seeded from `examples` in `config/testnet.json`, three traders followed for the demo only. A pair copies only swaps in a block after it was created: nothing is replayed at startup or after a follow. The daily cap of rule 6 is per paying account, shared by every trader it follows, and kept in memory (`accountSpend` in `apps/daemon/src/state.ts`): an unfollow gives no budget back.
+The pairs live in `data/follows.json` (git ignored, written whole and renamed). On a first run, before anyone has chosen, they are seeded from `examples` in `config/testnet.json`, three traders followed for the demo only. A pair copies only swaps in a block after it was created: nothing is replayed at startup or after a follow. The daily cap of rule 6 is per followed trader (`spentTodayUqor` on the follower). An unfollow gives none of that trader's spend back while the daemon stays up.
 
 ## The two messages of a replica
 
@@ -87,7 +87,7 @@ TODO(spike C): whether the live chain accepts `MsgSwapExactIn` and `MsgCrossVMCa
 
 Everything variable lives in `config/testnet.json`: chain id and endpoints, the receipts contract, the journal address (null until deployed), the policy values of the eight rules, the token names and decimals, the mirror account names (`mirrors`), the example pairs seeded on a first run (`examples`), the optional per-user trader limit (`tradersPerUser`, default 2) and the API port. Money values are decimal strings because JSON cannot hold big integers. `QORECOPY_CONFIG` selects a different file; `QORECOPY_JOURNAL` overrides the journal address; `QORECOPY_FOLLOWS` selects a different follows file. No `if` on the network anywhere in the code.
 
-Secrets are only in `.env.local` on the machine that runs the daemon: the mnemonics of `house`, `follower-1..3` and `relayer`, named `HOUSE_MNEMONIC`, `FOLLOWER_1_MNEMONIC` and so on, plus `AGENT_ED25519_KEY`. Nothing else is stored anywhere. For local development without a wallet, `QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature; the daemon refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`).
+Secrets are only in `.env.local` on the machine that runs the daemon. The names are in `.env.example`. The one the daemon reads is `RELAYER_MNEMONIC`. Nothing else is stored anywhere. For local development without a wallet, `QORECOPY_INSECURE_LOGIN=1` makes sign-in accept any signature; the daemon refuses to start with it unless the chain id is `qorechain-diana` and `NODE_ENV` is not `production` (`apps/daemon/src/main.ts`).
 
 ## Level A or level B, and why
 

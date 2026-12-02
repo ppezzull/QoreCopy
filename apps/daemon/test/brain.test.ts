@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultPolicyConfig, lagBps, swapsInTxs, type AmmSwap, type RpcTransaction } from "@qorecopy/core";
 import { createBrain, type Hand, type CopyRequest } from "../src/brain.ts";
-import { addSpend, createState, type DaemonState } from "../src/state.ts";
+import { createState, type DaemonState } from "../src/state.ts";
 
 const TRADER = "qor1q8xqrzhty03vh3nwspt9g0m42s942mnd8wx48k";
 const FUSD = "erc20:0x97143B771D34ddb9130b807b135Ae675A5a963CA";
@@ -65,6 +65,16 @@ describe("the brain", () => {
     expect(f.sent[0]).toMatchObject({ followerId: "follower-1", note: c.receiptNote, request: { poolId: 2, denomIn: "uqor", copyAmountIn: 500_000n, denomOut: FUSD, minOut: 2_167n } });
     expect(state.followers[0]).toMatchObject({ copies: 1, skipped: 0, lastCopyAtSeconds: 1_000_000 });
     expect(state.followers[0]).toMatchObject({ mirror: "follower-1", spentTodayUqor: 620_000n });
+  });
+
+  it("copies this trader at the size saved on the follow", async () => {
+    const f = fakeHand();
+    const { state, brain } = setup(f.hand);
+    state.followers[0].copySize = 1_000_000n;
+    brain.onSwap(swap());
+    await brain.idle();
+    expect(f.sent[0].request.copyAmountIn).toBe(1_000_000n);
+    expect(state.followers[0].spentTodayUqor).toBe(1_120_000n);
   });
 
   it("does not copy twice inside the cooldown: 20 swaps in a minute give one copy", async () => {
@@ -143,11 +153,13 @@ describe("the brain", () => {
     const dated = createBrain({ state, policy: defaultPolicyConfig, journal: null, hand: f.hand, nowSeconds: () => now });
     const day = () => Math.floor(now / 86_400);
     // Yesterday's spend does not count: the first swap of a day always starts from a fresh budget.
-    addSpend(state, "qor1mirror", day() - 1, defaultPolicyConfig.dailyCap);
+    state.followers[0].spentTodayUqor = defaultPolicyConfig.dailyCap;
+    state.followers[0].budgetDay = day() - 1;
     dated.onSwap(swap());
     await dated.idle();
     expect(state.copies[0].status).toBe("copied");
-    addSpend(state, "qor1mirror", day(), defaultPolicyConfig.dailyCap);
+    state.followers[0].spentTodayUqor = defaultPolicyConfig.dailyCap;
+    state.followers[0].budgetDay = day();
     now += 120;
     dated.onSwap(swap({ txHash: "SAMEDAY" }));
     await dated.idle();
@@ -193,10 +205,10 @@ describe("the brain", () => {
     for (const c of copied) expect(c.receiptNote!.length).toBeLessThanOrEqual(140);
   });
 
-  it("shares one daily budget between the traders of the same mirror account", async () => {
+  it("gives each trader of the same mirror account its own daily budget", async () => {
     const OTHER = "qor1other0000000000000000000000000000000000";
     const f = fakeHand();
-    // One copy worth of budget, two traders on the same mirror account.
+    // One copy worth of budget. Each trader can spend it once.
     const cap = defaultPolicyConfig.copySize + f.hand.maxFeeUqor();
     const state = createState([{ id: "follower-1", account: "qor1mirror" }], [{ mirror: "follower-1", trader: TRADER, level: "B" }, { mirror: "follower-1", trader: OTHER, level: "B" }]);
     let now = 1_000_000;
@@ -207,17 +219,11 @@ describe("the brain", () => {
     now += 120; // past the cooldown, so the next swap reaches the budget rule
     brain.onSwap(swap({ txHash: "AGAIN" }));
     await brain.idle();
-    expect(f.sent.map((x) => x.followerId)).toEqual(["follower-1"]);
+    expect(f.sent.map((x) => x.followerId)).toEqual(["follower-1", "follower-1"]);
     expect(state.copies.map((c) => [c.followerId, c.status, c.rule])).toEqual([
       [TRADER, "skipped", 6],
-      [OTHER, "skipped", 6],
+      [OTHER, "copied", null],
       [TRADER, "copied", null],
     ]);
-    // The budget is the account's, not the pair's: taking a trader off gives none of it back.
-    state.followers = state.followers.filter((p) => p.trader !== OTHER);
-    state.followers.push({ ...state.followers[0], id: OTHER, trader: OTHER, spentTodayUqor: 0n, budgetDay: null, copies: 0, skipped: 0, lastCopyAtSeconds: null });
-    brain.onSwap(swap({ sender: OTHER, txHash: "AFTER-REFOLLOW" }));
-    await brain.idle();
-    expect(state.copies[0]).toMatchObject({ followerId: OTHER, status: "skipped", rule: 6 });
   });
 });

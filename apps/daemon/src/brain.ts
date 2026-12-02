@@ -1,7 +1,7 @@
 // The Cervello wiring: a trader's swap in, a copy, a skip or a failure out. Deterministic:
 // the policy is code, the chain has the last word. No model, no clock inside the decision.
 import { decide, lagBps, receiptNote, type AmmSwap, type PolicyConfig } from "@qorecopy/core";
-import { addSpend, emit, rememberSwap, spentToday, type CopyRecord, type DaemonState, type Follower } from "./state.ts";
+import { addSpend, emit, rememberSwap, type CopyRecord, type DaemonState, type Follower } from "./state.ts";
 
 /**
  * Who pays for a copy, as the hand takes it: a mirror account's name ("follower-1") when the daemon
@@ -30,6 +30,18 @@ export interface Hand {
 const RELAYER_QUEUE = "relayer";
 export const payerOf = (f: Follower): Payer => f.mirror ?? f.account;
 
+/** This trader's plan, with the daemon policy filling anything they have not set. */
+function rulesFor(policy: PolicyConfig, follower: Follower): PolicyConfig {
+  return {
+    ...policy,
+    copySize: follower.copySize ?? policy.copySize,
+    dailyCap: follower.dailyCap ?? policy.dailyCap,
+    cooldownSeconds: follower.cooldownSeconds ?? policy.cooldownSeconds,
+    maxImpactBps: follower.maxImpactBps ?? policy.maxImpactBps,
+    slippageToleranceBps: follower.slippageToleranceBps ?? policy.slippageToleranceBps,
+  };
+}
+
 export interface CopyRequest {
   poolId: number;
   denomIn: string;
@@ -51,6 +63,7 @@ export function createBrain(opts: {
   const { state, policy, hand } = opts;
   const now = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
   const queues = new Map<string, Promise<void>>(); // one transaction at a time per signing account
+  const decided = new Set<string>(); // one decision per follower and swap, even if the eye and the index both see it
   let nextId = (state.copies[0]?.id ?? 0) + 1;
   const stopReceipts = new Map<string, string>();
   const name = (denom: string) => policy.tokens[denom]?.name ?? "T:" + denom.slice(-6);
@@ -95,7 +108,7 @@ export function createBrain(opts: {
       finish("skip");
     };
 
-    // The pair's own counter, shown per trader. The cap itself is the paying account's, see below.
+    // Each followed trader has its own cap. It restarts at the UTC day.
     const day = Math.floor(at / 86_400);
     if (follower.budgetDay !== day) {
       follower.spentTodayUqor = 0n;
@@ -105,12 +118,13 @@ export function createBrain(opts: {
     // The copy is worth a fixed amount of QOR. When the trader spends another token, the copy is
     // sized in that token at the trader's own price on the same pool.
     // Before anything else the pool must be one of ours: the reason shown is then the true one.
-    if (!policy.allowedPoolIds.includes(swap.poolId)) return skip(2, "pool-not-allowed");
+    const rules = rulesFor(policy, follower);
+    if (!rules.allowedPoolIds.includes(swap.poolId)) return skip(2, "pool-not-allowed");
 
-    let copyAmountIn = policy.copySize;
+    let copyAmountIn = rules.copySize;
     if (swap.denomIn !== "uqor") {
       if (swap.denomOut !== "uqor" || swap.amountOut === 0n) return skip(2, "no-qor-side");
-      copyAmountIn = (policy.copySize * swap.amountIn) / swap.amountOut;
+      copyAmountIn = (rules.copySize * swap.amountIn) / swap.amountOut;
     }
 
     // The lag divides by the trader's output: an event that paid out nothing cannot be priced.
@@ -125,13 +139,13 @@ export function createBrain(opts: {
       hand.balance(payer, swap.denomIn),
     ]);
     const decision = decide({
-      config: { ...policy, copySize: copyAmountIn },
-      copyValue: policy.copySize,
+      config: { ...rules, copySize: copyAmountIn },
+      copyValue: rules.copySize,
       follower: {
         stopped: follower.stopped,
         trader: follower.trader,
         tokenInBalance: balance,
-        spentToday: spentToday(state, follower.account, day),
+        spentToday: follower.spentTodayUqor,
         lastCopyAtSeconds: follower.lastCopyAtSeconds,
       },
       swap,
@@ -155,7 +169,7 @@ export function createBrain(opts: {
       txHash: swap.txHash,
     });
     follower.lastCopyAtSeconds = at;
-    const cost = policy.copySize + hand.maxFeeUqor();
+    const cost = rules.copySize + hand.maxFeeUqor();
     follower.spentTodayUqor += cost;
     addSpend(state, follower.account, day, cost);
 
@@ -190,6 +204,9 @@ export function createBrain(opts: {
         // Only what the trader does after the follow counts. The eye replays the latest page of
         // swaps when it starts and when it falls back to polling: those are history, not signals.
         if (follower.trader !== swap.sender || swap.height <= follower.sinceHeight) continue;
+        const key = `${follower.id}:${swap.txHash}:${swap.msgIndex}`;
+        if (decided.has(key)) continue;
+        decided.add(key);
         const queue = follower.mirror ?? RELAYER_QUEUE;
         queues.set(
           queue,

@@ -39,7 +39,7 @@ export const STEPS: Step[] = [
     target: "follow-toggle",
     tab: "traders",
     title: "Follow a trader",
-    text: "Connect QoreX first, then Follow: the daemon copies that trader from your wallet. You can follow up to 2 traders at a time. Each copy has a fixed size, with at most one copy per minute and a 30 QOR daily budget for your account, shared by the traders you follow, kept by the daemon. Unfollow stops it.",
+    text: "Connect QoreX first, then Follow: the daemon copies that trader from your wallet. You can follow up to 2 traders at a time. Each copy has a fixed size, with at most one copy per minute and a 30 QOR daily budget for each trader you follow, kept by the daemon. Unfollow stops it.",
   },
   {
     target: "feed",
@@ -248,8 +248,8 @@ export function Tour() {
     "min-h-8 min-w-8 rounded-xl px-3 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-aqua";
 
   return createPortal(
-    <div className="fixed inset-0 z-[100]">
-      {/* Blocks clicks on the page; dims everything when there is no spotlight. */}
+    <div className="pointer-events-none fixed inset-0 z-[100]">
+      {/* Dims the page. Clicks pass through, so Follow works while this step is open. */}
       <div className={`absolute inset-0 ${rect ? "" : "bg-black/65"}`} aria-hidden="true" />
       {rect && (
         <div
@@ -270,7 +270,7 @@ export function Tour() {
         aria-labelledby="tour-title"
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`fixed w-[min(340px,calc(100vw-24px))] rounded-2xl border border-edge bg-panel p-5 text-chalk shadow-2xl outline-none transition-opacity motion-reduce:transition-none motion-safe:duration-200 ${settled ? "motion-safe:transition-[transform,opacity]" : ""}`}
+        className={`pointer-events-auto fixed w-[min(340px,calc(100vw-24px))] rounded-2xl border border-edge bg-panel p-5 text-chalk shadow-2xl outline-none transition-opacity motion-reduce:transition-none motion-safe:duration-200 ${settled ? "motion-safe:transition-[transform,opacity]" : ""}`}
         style={{ top: 0, left: 0, transform: `translate(${pos?.left ?? 0}px, ${pos?.top ?? 0}px)`, opacity: pos ? 1 : 0 }}
       >
         <p className="font-mono text-xs text-fog">
