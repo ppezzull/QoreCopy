@@ -40,22 +40,11 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
   const picks = profilesRes?.profiles ?? {};
   // The connected wallet is the account that pays.
   const me = await getMe();
+  // Your own page is the same page as any trader's, without the Follow button.
   const self = me?.address === addr;
-  // Our copies are MsgExec swaps the index does not list under the wallet, so on your own page the swaps are the copies that went through.
-  const ownSwaps = (copiesRes?.copies ?? [])
-    .filter((c) => c.account === addr && c.status === "copied" && c.txHash && c.copyAmountIn && c.copyAmountOut)
-    .map((c): Swap => ({ txHash: c.txHash!, height: "", msgIndex: 0, poolId: c.poolId, sender: addr, denomIn: c.tokenIn, denomOut: c.tokenOut, amountIn: c.copyAmountIn!, amountOut: c.copyAmountOut!, feeBps: null, tokenIn: c.tokenIn, tokenOut: c.tokenOut }));
-  const swaps = self ? ownSwaps : (swapsRes?.swaps ?? []);
-  const follower = self ? null : (me?.follows.find((f) => f.trader === addr) ?? null);
+  const swaps = swapsRes?.swaps ?? [];
+  const follower = me?.follows.find((f) => f.trader === addr) ?? null;
   const copies = follower ? (copiesRes?.copies ?? []).filter((c) => c.followerId === follower.id) : [];
-  // Your own page: the copies paid from this wallet, across every trader you follow.
-  const selfCopies = self ? (copiesRes?.copies ?? []).filter((c) => c.account === addr) : [];
-  const selfTraders: Record<string, string> = {};
-  if (self && me) {
-    for (const f of me.follows) selfTraders[f.id] = f.trader;
-    for (const c of selfCopies) if (!selfTraders[c.followerId]) selfTraders[c.followerId] = c.trader;
-  }
-  const selfPnl = self ? pnlQor(copyTrades(selfCopies)) : null;
   if (leadersRes === null && swapsRes === null && followersRes === null) return <Down what="This trader's history" />;
 
   const earned = leader ? badges(leader, leadersRes?.leaders ?? []) : [];
@@ -128,12 +117,9 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
             </div>
           </div>
         </div>
-        {self && <p className="mt-3 text-xs text-fog">This is your wallet. Your copies and your result are on this page. You cannot follow yourself.</p>}
         {!me && <p className="mt-3 text-xs text-fog">Connect QoreX to follow this trader. Its next swaps are then copied from your wallet, inside the limits.</p>}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-fog">
-          {self ? (
-            <Pill tone="blue">Your wallet</Pill>
-          ) : follower ? (
+          {follower ? (
             <Pill tone={follower.stopped ? "orange" : "blue"}>{follower.stopped ? "Copying stopped" : "Copying"}</Pill>
           ) : (
             <Pill tone="grey">Not copied</Pill>
@@ -165,7 +151,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         <section className="sv-card glass min-w-0">
           <div className="phead">
             <h2>Account journey</h2>
-            <span className="ml-auto text-xs text-fog">{(self ? swaps : (historyRes?.swaps ?? swaps)).length} swaps {self ? "from your wallet" : "indexed"}</span>
+            <span className="ml-auto text-xs text-fog">{(historyRes?.swaps ?? swaps).length} swaps indexed</span>
           </div>
           <div className="p-4">
             <JourneyChart swaps={historyRes?.swaps ?? swaps} />
@@ -176,30 +162,10 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
           {/* The trader's result, live, next to what our copies made. */}
           <section className="sv-card glass">
             <div className="phead">
-              <h2>{self ? "Your result" : "Result"}</h2>
+              <h2>Result</h2>
             </div>
             <div className="space-y-4 p-4">
-              {self ? (
-                <div>
-                  <p className="text-xs text-fog">Copies made from your wallet</p>
-                  {selfPnl ? (
-                    <p className="text-3xl">
-                      <PnlFigure pnl={selfPnl} />
-                    </p>
-                  ) : (
-                    <p className="stat-value text-fog">-</p>
-                  )}
-                  <p className="mt-1 text-xs text-fog">
-                    {!selfPnl
-                      ? "Not measured yet: no copied swap so far."
-                      : selfPnl.closed
-                        ? `Realised on ${selfPnl.closed} sells back to QOR, out of ${selfPnl.counted} copied swaps.`
-                        : `QOR spent on ${selfPnl.counted} copied swaps still held. Nothing was sold back yet.`}
-                  </p>
-                </div>
-              ) : (
-                <LivePnl api={browserApi()} addr={addr} initial={swaps} />
-              )}
+              <LivePnl api={browserApi()} addr={addr} initial={swaps} />
               {follower && (
                 <div className="border-t border-edge pt-4">
                   <p className="text-xs text-fog">{me ? "Your copies of this trader" : "Our copies of this trader"}</p>
@@ -266,7 +232,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         </div>
         {swaps.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-fog">
-            {self ? "No copy from your wallet has gone through yet." : "No swaps recorded for this trader yet."}
+            No swaps recorded for this trader yet.
           </p>
         ) : (
           <div className="relative overflow-x-auto">
@@ -335,13 +301,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
           <h2>Copy feed</h2>
         </div>
         <div className="px-2 pb-2">
-          {self ? (
-            selfCopies.length > 0 ? (
-              <CopiesFeed key={me?.address ?? "signed-out"} initial={selfCopies} traders={selfTraders} api={browserApi()} limit={20} filters />
-            ) : (
-              <p className="px-2 py-8 text-center text-sm text-fog">No copy has been made from your wallet yet.</p>
-            )
-          ) : follower ? (
+          {follower ? (
             <CopiesFeed key={me?.address ?? "signed-out"} initial={copies} traders={{ [follower.id]: addr }} api={browserApi()} limit={20} filters />
           ) : (
             <p className="px-2 py-8 text-center text-sm text-fog">Nothing is copied from this trader.</p>
