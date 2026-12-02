@@ -541,3 +541,19 @@ describe("hardening after the 2026-12-02 pen test", () => {
     expect(state.followers[0].stopped).toBe(true);
   });
 });
+
+describe("profile picture and banner", () => {
+  it("lets a signed-in wallet pick one of the shipped pictures, shows it to everyone, and refuses anything else", async () => {
+    const { app, signIn, as } = setup();
+    const put = (token: string | null, body: unknown) => app.request("/me/profile", { method: "PUT", headers: as(token), body: JSON.stringify(body) });
+    expect((await put(null, { picture: 2, banner: 3 })).status).toBe(401);
+    const token = await signIn(ALICE);
+    for (const bad of [{ picture: 0, banner: 1 }, { picture: 11, banner: 1 }, { picture: 2.5, banner: 1 }, { picture: "2", banner: 1 }, { picture: 2 }]) {
+      expect((await put(token, bad)).status).toBe(400);
+    }
+    expect((await (await app.request("/profiles")).json()).profiles).toEqual({});
+    const ok = await put(token, { picture: 2, banner: 7 });
+    expect(ok.status).toBe(200);
+    expect((await (await app.request("/profiles")).json()).profiles).toEqual({ [ALICE]: { picture: 2, banner: 7 } });
+  });
+});

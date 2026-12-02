@@ -288,3 +288,27 @@ export async function writeFollows(file: string, followers: Follower[]): Promise
   await writeFile(`${file}.tmp`, JSON.stringify(pairs));
   await rename(`${file}.tmp`, file);
 }
+
+/** The pictures wallets picked, as the daemon saved them. A missing file is none; a damaged one stops the daemon. */
+export async function readProfiles(file: string): Promise<Record<string, { picture: number; banner: number }>> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await readFile(file, "utf8"));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw new Error(`the profiles file ${file} is not valid JSON`);
+  }
+  const out: Record<string, { picture: number; banner: number }> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const pick = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 10;
+  for (const [addr, v] of Object.entries(raw as Record<string, { picture?: unknown; banner?: unknown }>)) {
+    if (/^qor1[0-9a-z]{38}$/.test(addr) && v && pick(v.picture) && pick(v.banner)) out[addr] = { picture: v.picture as number, banner: v.banner as number };
+  }
+  return out;
+}
+
+export async function writeProfiles(file: string, profiles: Record<string, { picture: number; banner: number }>): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(`${file}.tmp`, JSON.stringify(profiles));
+  await rename(`${file}.tmp`, file);
+}

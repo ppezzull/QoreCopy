@@ -6,13 +6,14 @@ import { JourneyChart, LivePnl, PnlFigure } from "@/components/live-pnl";
 import { Down } from "@/components/down";
 import { EditFollow, FollowToggle } from "@/components/follow";
 import { FollowButton, ShareButton } from "@/components/follow-button";
+import { ProfileEditor } from "@/components/profile-editor";
 import { Money, Pill, TokenIcon } from "@/components/fomo";
 import { copyTrades, pnlQor } from "@/lib/pnl";
 import { TxLink } from "@/components/tx";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import "@/app/scroll.css";
-import { badges, banner, nickname } from "@/lib/traits";
+import { badges, banner, nickname, pictureOf, type Picks } from "@/lib/traits";
 import { fmtAgo, fmtAmount, fmtMinAgo, fmtNum, fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower, Leader, Swap } from "@/lib/types";
 
@@ -25,16 +26,18 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
   const { address } = await params;
   const addr = decodeURIComponent(address);
 
-  const [leadersRes, swapsRes, historyRes, followersRes, copiesRes] = await Promise.all([
+  const [leadersRes, swapsRes, historyRes, followersRes, copiesRes, profilesRes] = await Promise.all([
     getJson<{ leaders: Leader[] }>("/leaders"),
     getJson<{ swaps: Swap[] }>(`/leaders/${encodeURIComponent(addr)}/swaps`),
     // The whole history the index holds, for the account journey. An older daemon ignores the limit and sends 50.
     getJson<{ swaps: Swap[] }>(`/leaders/${encodeURIComponent(addr)}/swaps?limit=2000`),
     getJson<{ followers: Follower[] }>("/followers"),
     getJson<{ copies: Copy[] }>("/copies"),
+    getJson<{ profiles: Picks }>("/profiles"),
   ]);
 
   const leader = leadersRes?.leaders.find((l) => l.addr === addr) ?? null;
+  const picks = profilesRes?.profiles ?? {};
   const swaps = swapsRes?.swaps ?? [];
   // The connected wallet is the account that pays.
   const me = await getMe();
@@ -82,7 +85,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
           <span className="text-chalk">{nickname(addr)}</span>
         </nav>
         {/* eslint-disable-next-line @next/next/no-img-element -- static file, no resizing needed */}
-        <img src={banner(addr)} alt="" aria-hidden="true" className="h-[120px] w-full rounded-xl bg-panel object-cover" />
+        <img src={banner(addr, picks)} alt="" aria-hidden="true" className="h-[120px] w-full rounded-xl bg-panel object-cover" />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <span className="relative z-10 -mt-3 ml-1 shrink-0 rounded-full ring-4 ring-ink">
             <Avatar addr={addr} size={80} />
@@ -115,6 +118,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
             )}
             {/* Not followed: Follow. Followed: Unfollow next to Stop and Start. */}
             <div className="flex items-center gap-2">
+              {self && <ProfileEditor picture={picks[addr]?.picture ?? pictureOf(addr)} banner={picks[addr]?.banner ?? pictureOf(addr)} />}
               <ShareButton title={`${nickname(addr)} on QoreCopy`} />
               {me && !self && <FollowToggle trader={addr} followed={follower !== null} stats={leader ? { n: leader.n, swapsPerDay: leader.swapsPerDay } : undefined} />}
               {me && follower && <FollowButton follower={follower} />}

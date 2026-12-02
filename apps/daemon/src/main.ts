@@ -12,13 +12,15 @@ import { SWAP_TYPE_URL, forWallet, grantMsg, grantsTo, revokeMsg } from "./deleg
 import { MAX_FEE_UQOR, net, useNetwork } from "./hand.ts";
 import { createRealHand } from "./real-hand.ts";
 import { applyChainCopies, fetchRelayerExecs, rebuildSpend, restoredCopies } from "./restore.ts";
-import { createState, emit, readFollows, rememberSwap, writeFollows } from "./state.ts";
+import { createState, emit, readFollows, readProfiles, rememberSwap, writeFollows, writeProfiles } from "./state.ts";
 import { txSearchReader, watchSwaps } from "./watch.ts";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const LAB_FILE = fileURLToPath(new URL("../../../evidence/lab.json", import.meta.url));
 const FOLLOWS_FILE = process.env.QORECOPY_FOLLOWS ?? fileURLToPath(new URL("../../../data/follows.json", import.meta.url));
 const BLOCKED_FILE = blockedFile(FOLLOWS_FILE);
+const PROFILES_FILE = join(dirname(FOLLOWS_FILE), "profiles.json");
 
 const INDEX_POLL_MS = 10_000;
 const STOP_POLL_MS = 1_000;
@@ -122,6 +124,8 @@ async function main(): Promise<void> {
       dailyCap: config.policy.dailyCap,
       labFile: LAB_FILE,
       saveFollows: (followers) => writeFollows(FOLLOWS_FILE, followers),
+      profiles: await readProfiles(PROFILES_FILE),
+      saveProfiles: (profiles) => writeProfiles(PROFILES_FILE, profiles),
       auth,
       insecureLogin: insecure,
       height: async () => {

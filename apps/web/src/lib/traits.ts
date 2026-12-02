@@ -37,9 +37,12 @@ export function pictureOf(addr: string): number {
   return 1 + (hash(addr, 4) % PICTURES);
 }
 
-/** The profile banner: a wide picture, like a FOMO banner, paired with the profile picture. */
-export function banner(addr: string): string {
-  return `/traders/banner-${pictureOf(addr)}.jpg`;
+/** What a wallet picked for its page (daemon GET /profiles). A wallet with no entry keeps the drawn ones. */
+export type Picks = Record<string, { picture: number; banner: number }>;
+
+/** The profile banner: a wide picture, like a FOMO banner, paired with the profile picture unless the wallet picked one. */
+export function banner(addr: string, picks: Picks = {}): string {
+  return `/traders/banner-${picks[addr]?.banner ?? pictureOf(addr)}.jpg`;
 }
 
 export type Badge = { glyph: string; label: string; why: string };

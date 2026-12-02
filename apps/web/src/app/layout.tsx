@@ -6,7 +6,9 @@ import { Account } from "@/components/account";
 import { Toaster } from "@/components/toast";
 import { HealthPill } from "@/components/live";
 import { Nav } from "@/components/nav";
-import { browserApi } from "@/lib/api";
+import { PicksProvider } from "@/components/avatar";
+import { browserApi, getJson } from "@/lib/api";
+import type { Picks } from "@/lib/traits";
 import "./globals.css";
 
 // Both are SIL OFL 1.1 and self-hosted by next/font: no request to Google at runtime.
@@ -23,11 +25,14 @@ export const metadata: Metadata = {
     "Copy trading on the native AMM of QoreChain testnet: pick a trader, every swap is copied within your limits, each copy leaves a receipt in the same transaction.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // The pictures wallets picked, for every avatar on the page. Empty when the daemon is down.
+  const picks = (await getJson<{ profiles: Picks }>("/profiles"))?.profiles ?? {};
   return (
     // suppressHydrationWarning: browser extensions may add attributes before hydration.
     <html lang="en" className={`${heading.variable} ${body.variable} ${code.variable}`} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col" suppressHydrationWarning>
+        <PicksProvider picks={picks}>
         <p className="announce">
           Testnet only, on qorechain-diana.{" "}
           <Link href="/how" className="underline underline-offset-2">
@@ -74,6 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Nav bar />
         </div>
         <Toaster />
+        </PicksProvider>
       </body>
     </html>
   );

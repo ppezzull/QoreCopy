@@ -49,7 +49,22 @@ export interface ApiContext {
   labFile: string;
   /** Saves the followed pairs, before the daemon keeps a change. Absent in tests and in the lab. */
   saveFollows?: (followers: Follower[]) => Promise<void>;
+  /** The picture and banner each wallet picked, as loaded at start. */
+  profiles?: Record<string, Profile>;
+  /** Saves the picked pictures, before the daemon keeps a change. Absent in tests. */
+  saveProfiles?: (profiles: Record<string, Profile>) => Promise<void>;
 }
+
+/** How many made-up pictures and banners the web app ships (public/traders). */
+export const PICTURES = 10;
+
+/** What a wallet picked for its page: one of the pictures and one of the banners, 1 to PICTURES each. */
+export interface Profile {
+  picture: number;
+  banner: number;
+}
+
+const isPick = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= PICTURES;
 
 /** A message as a wallet takes it from a page: its type and its protobuf bytes in base64. */
 export interface WalletMessage {
@@ -395,6 +410,28 @@ export function createApp(ctx: ApiContext): Hono {
     const me = who(c);
     if (!me) return c.json({ error: "signed-out" }, 401);
     return c.json(await meView(me));
+  });
+
+  // Public: the pictures wallets picked. A wallet with no entry keeps the one drawn from its address.
+  const profiles: Record<string, Profile> = { ...(ctx.profiles ?? {}) };
+  app.get("/profiles", (c) => c.json({ profiles }));
+
+  // The signed-in wallet picks its picture and banner from the ones the app ships. Nothing is uploaded.
+  app.put("/me/profile", async (c) => {
+    const me = who(c);
+    if (!me) return c.json({ error: "signed-out" }, 401);
+    const body = (await c.req.json().catch(() => null)) as { picture?: unknown; banner?: unknown } | null;
+    if (!body || !isPick(body.picture) || !isPick(body.banner)) return c.json({ error: `picture and banner must be whole numbers from 1 to ${PICTURES}` }, 400);
+    const next = { ...profiles, [me]: { picture: body.picture, banner: body.banner } };
+    if (ctx.saveProfiles) {
+      try {
+        await ctx.saveProfiles(next);
+      } catch {
+        return c.json({ error: "not saved" }, 500);
+      }
+    }
+    profiles[me] = next[me];
+    return c.json({ profile: profiles[me] });
   });
 
   // What the signed-in user follows. The account that pays is the user's own wallet.
