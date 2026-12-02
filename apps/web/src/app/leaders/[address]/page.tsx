@@ -5,7 +5,7 @@ import { CountUp } from "@/components/count-up";
 import { JourneyChart, LivePnl, PnlFigure } from "@/components/live-pnl";
 import { Down } from "@/components/down";
 import { EditFollow, FollowToggle } from "@/components/follow";
-import { FollowButton, ShareButton } from "@/components/follow-button";
+import { ShareButton } from "@/components/follow-button";
 import { ProfileEditor } from "@/components/profile-editor";
 import { Money, Pill, TokenIcon } from "@/components/fomo";
 import { copyTrades, pnlQor } from "@/lib/pnl";
@@ -38,10 +38,14 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
 
   const leader = leadersRes?.leaders.find((l) => l.addr === addr) ?? null;
   const picks = profilesRes?.profiles ?? {};
-  const swaps = swapsRes?.swaps ?? [];
   // The connected wallet is the account that pays.
   const me = await getMe();
   const self = me?.address === addr;
+  // Our copies are MsgExec swaps the index does not list under the wallet, so on your own page the swaps are the copies that went through.
+  const ownSwaps = (copiesRes?.copies ?? [])
+    .filter((c) => c.account === addr && c.status === "copied" && c.txHash && c.copyAmountIn && c.copyAmountOut)
+    .map((c): Swap => ({ txHash: c.txHash!, height: "", msgIndex: 0, poolId: c.poolId, sender: addr, denomIn: c.tokenIn, denomOut: c.tokenOut, amountIn: c.copyAmountIn!, amountOut: c.copyAmountOut!, feeBps: null, tokenIn: c.tokenIn, tokenOut: c.tokenOut }));
+  const swaps = self ? ownSwaps : (swapsRes?.swaps ?? []);
   const follower = self ? null : (me?.follows.find((f) => f.trader === addr) ?? null);
   const copies = follower ? (copiesRes?.copies ?? []).filter((c) => c.followerId === follower.id) : [];
   // Your own page: the copies paid from this wallet, across every trader you follow.
@@ -116,12 +120,11 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
                 ))}
               </dl>
             )}
-            {/* Not followed: Follow. Followed: Unfollow next to Stop and Start. */}
+            {/* Follow or Unfollow: one button. Pausing a copy was the same thing as unfollowing, so it has no button. */}
             <div className="flex items-center gap-2">
               {self && <ProfileEditor picture={picks[addr]?.picture ?? pictureOf(addr)} banner={picks[addr]?.banner ?? pictureOf(addr)} />}
               <ShareButton title={`${nickname(addr)} on QoreCopy`} />
               {me && !self && <FollowToggle trader={addr} followed={follower !== null} stats={leader ? { n: leader.n, swapsPerDay: leader.swapsPerDay } : undefined} />}
-              {me && follower && <FollowButton follower={follower} />}
             </div>
           </div>
         </div>
@@ -162,7 +165,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         <section className="sv-card glass min-w-0">
           <div className="phead">
             <h2>Account journey</h2>
-            <span className="ml-auto text-xs text-fog">{(historyRes?.swaps ?? swaps).length} swaps indexed</span>
+            <span className="ml-auto text-xs text-fog">{(self ? swaps : (historyRes?.swaps ?? swaps)).length} swaps {self ? "from your wallet" : "indexed"}</span>
           </div>
           <div className="p-4">
             <JourneyChart swaps={historyRes?.swaps ?? swaps} />
@@ -263,7 +266,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         </div>
         {swaps.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-fog">
-            {self ? "No swap from your own wallet is in the index yet." : "No swaps recorded for this trader yet."}
+            {self ? "No copy from your wallet has gone through yet." : "No swaps recorded for this trader yet."}
           </p>
         ) : (
           <div className="relative overflow-x-auto">

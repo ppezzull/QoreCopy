@@ -1,6 +1,6 @@
 # MCP e tooling di sviluppo
 
-Tre server MCP nel file `.mcp.json` della radice. Claude Code li propone al primo avvio nella cartella. Versioni e opzioni verificate il 29/11/2026.
+I server MCP sono in `.mcp.json.example` (tracciato): copialo in `.mcp.json` (ignorato da git, contiene il token di `edits`). Claude Code li propone al primo avvio nella cartella. Oltre ai tre sotto c'è `edits`, server locale per montare il video. Versioni e opzioni verificate il 29/11/2026.
 
 ## I tre server
 

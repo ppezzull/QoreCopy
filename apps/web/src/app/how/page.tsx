@@ -42,12 +42,12 @@ export default function HowPage() {
           Skilled traders work the native AMM of QoreChain around the clock. Following them by hand is
           hopeless: bursts of swaps land seconds apart, and every manual copy pays gas, slippage, and your
           own hesitation. QoreCopy turns one choice, "follow this trader", into a deterministic daemon that
-          watches the chain and mirrors each qualifying swap on your funds, inside fixed limits.
+          watches the chain and mirrors each qualifying swap on your funds, inside limits you can tune per trader.
         </p>
         <p>
-          The core promise is honesty about cost: each copy is designed to record, in the same transaction, a
-          receipt on the Native registry, and the dashboard measures the lag cost of each copy in basis points against
-          the trader's own price.
+          The core promise is honesty about cost: with the journal configured, each copy records a receipt on the
+          Native registry in the same transaction, and the daemon measures the lag cost of each copy in basis points
+          against the trader's own price.
         </p>
       </section>
 
@@ -67,12 +67,13 @@ export default function HowPage() {
             the daily budget, a fresh quote, and the slippage tolerance.
           </li>
           <li>
-            The Hand sends a <span className="data">MsgSwapExactIn</span> with a fixed copy size and a
+            The Hand: the relayer sends a <span className="data">MsgExec</span> that carries your{" "}
+            <span className="data">MsgSwapExactIn</span>, under the permission you gave, with your copy size and a
             minimum out taken from the quote minus tolerance.
           </li>
           <li>
-            The same transaction carries a second message that calls the QoreCopyJournal contract, writing
-            the receipt to the Native registry. Cosmos transactions are atomic over their messages: if the
+            When the journal is configured, the same transaction carries a second message that calls the
+            QoreCopyJournal contract, writing the receipt to the Native registry. The receipt note is always in the memo. Cosmos transactions are atomic over their messages: if the
             receipt cannot be written, the swap is cancelled.
           </li>
           <li>
@@ -100,10 +101,10 @@ export default function HowPage() {
             </div>
             <div className="flex flex-col items-center">
               <Arrow label="inside the rules" />
-              <Box>The Hand: fixed size, min out from quote</Box>
+              <Box>The Hand: relayer, your copy size, min out from quote</Box>
               <Arrow label="one Cosmos transaction, two messages" />
               <Box>
-                MsgSwapExactIn + MsgCrossVMCall to QoreCopyJournal
+                MsgExec(MsgSwapExactIn) + MsgCrossVMCall to QoreCopyJournal
               </Box>
               <Arrow label="atomic: both or neither" />
               <Box tone="text-mint">Pool swap done, receipt on the Native registry</Box>
@@ -148,9 +149,11 @@ export default function HowPage() {
             <h3 className="text-lilac font-display mb-2">Enforced by our code only</h3>
             <ul className="list-disc list-inside space-y-1 text-sm">
               <li>The follow list and the allowed pools (2, 4, 6, 7).</li>
-              <li>The 60 second pacing and the 1% pool impact rule.</li>
-              <li>The fixed copy size and a 30 QOR daily budget for each trader.</li>
-              <li>The 2% impact ceiling and the 1% slippage tolerance, both tighter than the chain's.</li>
+              <li>The 1% pool impact rule.</li>
+              <li>
+                The limits of each follow, with defaults of 0.5 QOR per copy, a 30 QOR daily budget, 60 second pacing, a
+                2% impact ceiling and 1% slippage. You can change them per trader, down to 0.1 QOR and 30 seconds.
+              </li>
               <li>Stopping a follower, which the daemon decides, not the chain.</li>
             </ul>
           </div>
@@ -161,9 +164,9 @@ export default function HowPage() {
         <h2 className="font-display text-xl">Limits, honestly</h2>
         <ul className="list-disc list-inside space-y-2 text-sm text-fog lg:columns-2 lg:gap-10">
           <li>
-            The only payer is the wallet that signed in with QoreX. It follows up to two traders, and each trader has a
-            30 QOR daily budget. The tokens stay in that wallet: the user gives the relayer one permission, for the swap message, and can
-            take it back at any time. The daemon holds no key for that wallet.
+            The only payer is the wallet that signed in with QoreX. It follows up to two traders, and each followed trader has its own
+            daily budget, 30 QOR by default. The tokens stay in that wallet: the user gives the relayer one permission, for the swap
+            message, which expires after 30 days and can be taken back at any time. The daemon holds no key for that wallet.
           </li>
           <li>
             That permission carries no amount limit on chain: it covers any swap from the account, in any pool. The copy
@@ -175,8 +178,8 @@ export default function HowPage() {
             than the query window is not shown.
           </li>
           <li>
-            Lag cost is measured against the trader's execution price within the same block window; on
-            fast pools part of it is inherent to copying, not a bug.
+            Lag cost compares the trader's execution price with the price quoted for our copy when the daemon
+            decides; on fast pools part of it is inherent to copying, not a bug.
           </li>
         </ul>
       </section>

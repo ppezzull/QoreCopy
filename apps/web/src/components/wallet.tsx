@@ -87,7 +87,10 @@ export function WalletButton({ me, chainId, insecure = false }: { me: Me | null;
   signInRef.current = signIn;
   useEffect(() => {
     if (me) return;
-    const on = () => void signInRef.current();
+    const on = (e: Event) => {
+      e.preventDefault(); // tells the Follow press that a sign-in is on its way
+      void signInRef.current();
+    };
     window.addEventListener("qorecopy:connect", on);
     return () => window.removeEventListener("qorecopy:connect", on);
   }, [me]);

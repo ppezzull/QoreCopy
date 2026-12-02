@@ -64,11 +64,15 @@ const swapsOf = (tx, hash) => (tx.events ?? []).map((e) => parseAmmSwap(hash, Bi
 
 // shortcut: notes older than the last 100 receipts are missed; raise the limit or query by sender
 // when the chain is busier than a hackathon testnet
-const RECEIPTS_WINDOW = 100;
-async function receiptsNotes(rest, contract) {
-  const q = Buffer.from(JSON.stringify({ latest: { limit: RECEIPTS_WINDOW } })).toString("base64");
-  const j = await getJson(`${rest}/cosmwasm/wasm/v1/contract/${contract}/smart/${q}`);
-  return j?.data?.receipts ?? null; // null: the contract itself was not readable
+// The contract answers `latest` with at most 20 receipts, whatever limit is asked.
+const RECEIPTS_WINDOW = 20;
+const smart = (rest, contract, msg) => getJson(`${rest}/cosmwasm/wasm/v1/contract/${contract}/smart/${Buffer.from(JSON.stringify(msg)).toString("base64")}`);
+// The latest receipts, plus the ones transactions.json pins by id, which would otherwise age out of the window.
+async function receiptsNotes(rest, contract, ids = []) {
+  const j = await smart(rest, contract, { latest: { limit: RECEIPTS_WINDOW } });
+  if (!Array.isArray(j?.data?.receipts)) return null; // null: the contract itself was not readable
+  const pinned = await Promise.all(ids.map((id) => smart(rest, contract, { receipt: { id } }).then((r) => r?.data ?? null)));
+  return [...j.data.receipts, ...pinned.filter(Boolean)];
 }
 // Prefers the receipt at the given height: the same note can be sent more than once.
 const findNote = (receipts, fragment, height) =>
@@ -267,7 +271,7 @@ async function main() {
     console.log("daemon API not answering, using copies.json as committed");
   }
 
-  const receipts = await receiptsNotes(rest, cfg.receiptsContract);
+  const receipts = await receiptsNotes(rest, cfg.receiptsContract, named.receiptIds ?? []);
   const ctx = { rest, cfg, named, copies, lab, receipts };
 
   const rows = [];

@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/toast";
+
+// Signed out, a test button answers with this instead of sitting disabled.
+const SIGN_IN = "Connect QoreX first. Your wallet pays the copies that are supposed to land.";
 
 type Which = number | "all" | null;
 type LabState = { running: boolean; which: Which };
@@ -47,16 +51,14 @@ export function LabRun({ signedIn, account }: { signedIn: boolean; account: stri
   }, [running, router]);
 
   async function run() {
+    if (!signedIn) return toast(SIGN_IN, "error");
     const ok = window.confirm(
       "Test all five on testnet? The house account makes the swap. Copies that are supposed to land are paid from your wallet. This takes a few minutes.",
     );
     if (!ok) return;
     setError(null);
     const res = await fetch("/api/lab", { method: "POST" });
-    if (res.status === 401) {
-      setError("Sign in first. Your wallet pays the copies that are supposed to land.");
-      return;
-    }
+    if (res.status === 401) return toast(SIGN_IN, "error");
     if (!res.ok && res.status !== 409) {
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       setError(body?.error ?? "The lab did not start.");
@@ -73,7 +75,7 @@ export function LabRun({ signedIn, account }: { signedIn: boolean; account: stri
   const mine = running && which !== null && which !== "all" ? false : running;
   return (
     <div className="glass flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
-      <button type="button" className="btn btn-blue" disabled={!signedIn || running} title={running && !mine ? "Another test is running" : undefined} onClick={() => void run()}>
+      <button type="button" className="btn btn-blue" disabled={running} title={running && !mine ? "Another test is running" : undefined} onClick={() => void run()}>
         {mine ? "Running on testnet…" : "Test all five"}
       </button>
       <p className="max-w-xl text-xs text-fog">
@@ -108,6 +110,7 @@ export function RunAttack({ attack, title, signedIn }: { attack: number; title: 
   }, []);
 
   async function run() {
+    if (!signedIn) return toast(SIGN_IN, "error");
     const ok = window.confirm(
       `Test ${title} on testnet? The house account makes the swap. A copy that is supposed to land is paid from your wallet.${NOTE[attack] ?? ""} The other cards stay as they are.`,
     );
@@ -120,7 +123,7 @@ export function RunAttack({ attack, title, signedIn }: { attack: number; title: 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ attack }),
       });
-      if (res.status === 401) setError("Sign in first. Your wallet pays the copies that are supposed to land.");
+      if (res.status === 401) toast(SIGN_IN, "error");
       else if (res.status === 409) setError("A lab is already running.");
       else if (res.ok) window.dispatchEvent(new CustomEvent<LabState>("qorecopy:lab", { detail: { running: true, which: attack } })); // until the next status check says so
       else if (!res.ok) {
@@ -139,7 +142,7 @@ export function RunAttack({ attack, title, signedIn }: { attack: number; title: 
       <button
         type="button"
         className="btn btn-blue"
-        disabled={!signedIn || lab.running || busy}
+        disabled={lab.running || busy}
         title={lab.running && !running ? "Another test is running" : undefined}
         onClick={() => void run()}
       >

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { LabRun, RunAttack } from "@/components/lab-run";
 import { IsoShield } from "@/components/iso";
 import { PageHero } from "@/components/page-hero";
@@ -10,25 +9,6 @@ import { getMe } from "@/lib/session";
 import type { LabRun as LabRunResult } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-
-function labOwner(): string | null {
-  try {
-    const owner = readFileSync("/tmp/qorecopy-lab.owner", "utf8").trim();
-    return /^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/.test(owner) ? owner : null;
-  } catch {
-    return null;
-  }
-}
-
-function labStatus(): string | null {
-  try {
-    const line = readFileSync("/tmp/qorecopy-lab.status", "utf8").trim().split("\n").at(-1) ?? "";
-    if (!line || /mnemonic|seed|phrase/i.test(line)) return null;
-    return line.slice(0, 280);
-  } catch {
-    return null;
-  }
-}
 
 const OUTCOME: Record<string, { label: string; tone: string }> = {
   pending: { label: "running", tone: "text-brand" },
@@ -57,11 +37,6 @@ export default async function LabPage() {
       </PageHero>
 
       <LabRun signedIn={me !== null} account={me?.address ?? null} />
-      {me && labOwner() === me.address && labStatus() && (
-        <p className="glass px-4 py-3 text-sm text-chalk" role="status">
-          {labStatus()}
-        </p>
-      )}
 
       {!anyLoaded && (
         <div className="panel p-6 text-center">

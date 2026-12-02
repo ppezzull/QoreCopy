@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/avatar";
@@ -70,23 +70,27 @@ function LimitsDialog({ trader, stats, onClose }: { trader: string; stats?: Foll
 // sits in an httpOnly cookie and never reaches this code. Pause and resume live in follow-button.tsx.
 // The follow to finish once a sign-in lands. Only the latest press waits, and a failed or rejected
 // sign-in drops it, so a later sign-in never sends a follow nobody just asked for.
-let retry: (() => void) | null = null;
-function dropRetry() {
-  if (!retry) return;
-  window.removeEventListener("qorecopy:signed-in", retry);
-  window.removeEventListener("qorecopy:signin-failed", dropRetry);
-  retry = null;
+type Waiting = { again: () => void; drop: () => void };
+let waiting: Waiting | null = null;
+function stopWaiting() {
+  if (!waiting) return;
+  window.removeEventListener("qorecopy:signed-in", waiting.again);
+  window.removeEventListener("qorecopy:signin-failed", waiting.drop);
+  waiting = null;
 }
 
 function useFollow() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  // The button stays busy until the refreshed page shows the new state, so it never flashes the old one.
+  const [refreshing, startRefresh] = useTransition();
   const [limitsFor, setLimitsFor] = useState<string | null>(null);
   // Every outcome is a toast, success and error alike.
   const fail = (text: string) => toast(text, "error");
 
   async function send(url: string, method: "POST" | "DELETE", body?: { trader: string }, retried = false, trader = body?.trader ?? "") {
     setPending(true);
+    let hold = false; // true while this press waits for the QoreX sign-in
     try {
       const res = await fetch(url, {
         method,
@@ -106,7 +110,7 @@ function useFollow() {
         } else {
           toast(`Unfollowed ${short(trader, 10)}. Its swaps are no longer copied.`, "ok");
         }
-        router.refresh();
+        startRefresh(() => router.refresh());
       } else if (res.status === 400) {
         const { error } = (await res.json().catch(() => ({}))) as { error?: string };
         fail(error === "own-address" ? "You cannot follow your own wallet." : "Not a qor1 address you can follow.");
@@ -115,15 +119,23 @@ function useFollow() {
         // A second 401 right after a sign-in stops here instead of asking again.
         toast(retried ? "The sign-in did not stick. Connect QoreX in the top bar and try again." : "Approve the sign-in in QoreX to follow.", retried ? "error" : "info");
         if (!retried) {
-          dropRetry();
-          const again = () => {
-            dropRetry();
-            void send(url, method, body, true, trader);
+          waiting?.drop(); // an earlier press stops waiting
+          const w: Waiting = {
+            again: () => {
+              stopWaiting();
+              void send(url, method, body, true, trader);
+            },
+            drop: () => {
+              stopWaiting();
+              setPending(false);
+            },
           };
-          retry = again;
-          window.addEventListener("qorecopy:signed-in", again);
-          window.addEventListener("qorecopy:signin-failed", dropRetry);
-          window.dispatchEvent(new Event("qorecopy:connect"));
+          waiting = w;
+          window.addEventListener("qorecopy:signed-in", w.again);
+          window.addEventListener("qorecopy:signin-failed", w.drop);
+          // The header's wallet button cancels this event when it takes the sign-in; nobody did, nothing to wait for.
+          hold = !window.dispatchEvent(new Event("qorecopy:connect", { cancelable: true }));
+          if (!hold) stopWaiting();
         }
       } else if (res.status === 409) {
         const { error, limit } = (await res.json().catch(() => ({}))) as { error?: string; limit?: number };
@@ -136,12 +148,12 @@ function useFollow() {
     } catch {
       fail("Could not reach the daemon.");
     } finally {
-      setPending(false);
+      if (!hold) setPending(false);
     }
   }
 
   return {
-    pending,
+    pending: pending || refreshing,
     limitsFor,
     closeLimits: () => setLimitsFor(null),
     follow: (trader: string) => send("/api/me/follows", "POST", { trader }),
