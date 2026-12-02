@@ -266,8 +266,10 @@ export function createApp(ctx: ApiContext): Hono {
 
   app.get("/leaders/:address/swaps", (c) => {
     const swaps = state.swapsByTrader.get(c.req.param("address")) ?? [];
-    // Stored oldest first: take the last 50, then newest first.
-    return c.json({ swaps: swaps.slice(-50).reverse().map((s) => swapView(s, tokenName)) });
+    // Stored oldest first: take the last `limit` (50 unless asked, at most 2000), then newest first.
+    const asked = Math.floor(Number(c.req.query("limit")));
+    const limit = Number.isFinite(asked) && asked > 0 ? Math.min(asked, 2000) : 50;
+    return c.json({ swaps: swaps.slice(-limit).reverse().map((s) => swapView(s, tokenName)) });
   });
 
   // Public: the daemon's own mirror pairs. What a wallet user follows is theirs to see, under /me.

@@ -16,6 +16,7 @@ import { qorSeries } from "@/lib/price";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import { fmtMinAgo, fmtNum, fmtBps, short } from "@/lib/format";
+import { nickname } from "@/lib/traits";
 import type { Copy, Health, Leader, Swap } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +36,11 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
               <LevelBadge swaps={l.n} small />
             </span>
           </span>
-          <span className="data ml-1" title={l.addr}>
-            {short(l.addr, 10)}
+          <span className="ml-1 min-w-0">
+            <span className="block truncate font-semibold">{nickname(l.addr)}</span>
+            <span className="data block text-xs text-fog" title={l.addr}>
+              {short(l.addr, 10)}
+            </span>
           </span>
           <RarityTag volQOR={l.volQOR} />
         </Link>
@@ -45,6 +49,7 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
       <td className="num r">{fmtNum(l.roundtrips)}</td>
       <td className="num r">{l.swapsPerDay === null ? "-" : fmtNum(Math.round(l.swapsPerDay))}</td>
       <td className="num r">{compact.format(l.volQOR)}</td>
+      <td className="num r">{fmtNum(l.copiers)}</td>
       <td className="r text-fog">{fmtMinAgo(l.lastSwapMinAgo)}</td>
       <td className="r">
         <span className="inline-flex justify-end">
@@ -55,7 +60,9 @@ function TraderRow({ l, rank }: { l: Leader; rank: number }) {
   );
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const rawQ = (await searchParams).q;
+  const q = (Array.isArray(rawQ) ? rawQ[0] : rawQ ?? "").trim().slice(0, 80);
   const [health, leadersRes, copiesRes, me, config] = await Promise.all([
     getJson<Health>("/health"),
     getJson<{ leaders: Leader[] }>("/leaders"),
@@ -73,6 +80,12 @@ export default async function HomePage() {
   for (const f of mine) traders[f.id] = f.trader;
 
   const byVolume = [...leaders].sort((a, b) => b.volQOR - a.volQOR);
+  // FOMO's trader search: by address or by the name drawn from it, over every indexed trader.
+  const needle = q.toLowerCase();
+  const ranked = byVolume.map((l, i) => ({ l, rank: i + 1 }));
+  const listed = (needle ? ranked.filter(({ l }) => l.addr.toLowerCase().includes(needle) || nickname(l.addr).toLowerCase().includes(needle)) : ranked).slice(0, 15);
+  // FOMO's "Your rank" row: where the signed-in wallet stands among the indexed traders, if it swapped at all.
+  const myRank = me ? ranked.find(({ l }) => l.addr === me.address) ?? null : null;
   // The connected wallet's traders. A trader the index has not seen swap yet still appears.
   const unseen = (addr: string): Leader =>
     ({ addr, n: 0, volQOR: 0, inQOR: 0, roundtrips: 0, liq: 0, createdPools: 0, pools: {}, pairs: {}, lastSwapMinAgo: null, spanDays: null, swapsPerDay: null, lastTx: null, followed: true, copiers: 1 });
@@ -162,10 +175,52 @@ export default async function HomePage() {
       <section id="traders" aria-labelledby="traders-h" className="glass scroll-mt-20">
         <div className="phead">
           <h2 id="traders-h">Traders</h2>
-          <span className="text-xs text-fog">by QOR volume, top {Math.min(15, byVolume.length)} of {leaders.length}</span>
+          <span className="text-xs text-fog">
+            {needle ? `${listed.length} matching "${q}"` : `by QOR volume, top ${Math.min(15, byVolume.length)} of ${leaders.length}`}
+          </span>
+          <form action="/#traders" className="ml-auto flex items-center gap-2" role="search">
+            <input
+              type="search"
+              name="q"
+              enterKeyHint="search"
+              defaultValue={q}
+              placeholder="Search name or address"
+              aria-label="Search traders by name or address"
+              maxLength={80}
+              className="h-8 w-44 rounded-md border border-edge bg-ink px-2.5 text-xs text-chalk placeholder:text-fog focus:border-brand focus:outline-none sm:w-60"
+            />
+            {needle && (
+              <Link href="/#traders" className="text-xs text-fog hover:text-chalk">
+                Clear
+              </Link>
+            )}
+          </form>
         </div>
+        {me && (
+          <div className="flex items-center gap-3 border-b border-edge px-4 py-3">
+            <Avatar addr={me.address} size={36} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-fog">Your rank</p>
+              <p className="data font-semibold">
+                <span className="text-brand">#</span> {myRank ? myRank.rank : "-"}
+              </p>
+            </div>
+            <p className="text-right text-xs text-fog">
+              {myRank ? (
+                <>
+                  <span className="data block text-sm font-semibold text-chalk">{compact.format(myRank.l.volQOR)}</span>
+                  QOR volume
+                </>
+              ) : (
+                "No swap on the native pools from this wallet yet."
+              )}
+            </p>
+          </div>
+        )}
         {byVolume.length === 0 ? (
           <p className="py-10 text-center text-sm text-fog">No trader indexed yet.</p>
+        ) : listed.length === 0 ? (
+          <p className="py-10 text-center text-sm text-fog">No indexed trader matches &quot;{q}&quot;.</p>
         ) : (
           <div data-tour="traders" className="relative overflow-x-auto">
             <table className="tbl">
@@ -186,6 +241,9 @@ export default async function HomePage() {
                     Volume, QOR
                   </th>
                   <th scope="col" className="r">
+                    Copiers
+                  </th>
+                  <th scope="col" className="r">
                     Last swap
                   </th>
                   <th scope="col" className="r">
@@ -194,8 +252,8 @@ export default async function HomePage() {
                 </tr>
               </thead>
               <tbody>
-                {byVolume.slice(0, 15).map((l, i) => (
-                  <TraderRow key={l.addr} l={l} rank={i + 1} />
+                {listed.map(({ l, rank }) => (
+                  <TraderRow key={l.addr} l={l} rank={rank} />
                 ))}
               </tbody>
             </table>

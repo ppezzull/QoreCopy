@@ -112,12 +112,19 @@ export function CopiesFeed({
   traders,
   api,
   limit = 50,
+  filters = false,
+  empty,
 }: {
   initial: Copy[];
   traders: Record<string, string>;
   api: string;
   limit?: number;
+  /** Show the All / Copied / Skipped / Failed chips. */
+  filters?: boolean;
+  /** What to say when there is no row at all. */
+  empty?: React.ReactNode;
 }) {
+  const [only, setOnly] = useState<Copy["status"] | "all">("all");
   const [copies, setCopies] = useState<Copy[]>(initial);
   const [freshIds, setFreshIds] = useState<Set<number>>(new Set());
   // Rows present at load come in one after another; the order is fixed so later arrivals do not replay it.
@@ -149,26 +156,54 @@ export function CopiesFeed({
     [allowed, traders],
   );
   const shown = copies.filter((c) => traders[c.followerId]);
+  const visible = only === "all" ? shown : shown.filter((c) => c.status === only);
   const { connected } = useHealthStream(api, onCopyEvent);
 
   return (
     <div>
-      <p className="flex items-center gap-2 px-2 pt-3 pb-1 text-xs" role="status">
-        {connected ? (
-          <>
-            <span className="pulse text-mint" aria-hidden="true" />
-            <span className="text-mint">Live</span>
-          </>
-        ) : (
-          <span className="text-rust">Stream interrupted, showing the last known copies</span>
+      <div className="flex flex-wrap items-center gap-2 px-2 pt-3 pb-1">
+        <p className="flex items-center gap-2 text-xs" role="status">
+          {connected ? (
+            <>
+              <span className="pulse text-mint" aria-hidden="true" />
+              <span className="text-mint">Live</span>
+            </>
+          ) : (
+            <span className="text-rust">Stream interrupted, showing the last known copies</span>
+          )}
+        </p>
+        {filters && shown.length > 0 && (
+          <div role="group" aria-label="Show" className="ml-auto flex rounded-md border border-edge bg-ink p-0.5">
+            {(["all", "copied", "skipped", "failed"] as const).map((k) => {
+              const n = k === "all" ? shown.length : shown.filter((c) => c.status === k).length;
+              const on = only === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setOnly(k)}
+                  className={`rounded-[3px] px-2.5 py-1 text-xs font-semibold leading-4 transition-colors [@media(pointer:coarse)]:px-3 [@media(pointer:coarse)]:py-2 ${
+                    on ? "bg-aqua text-ink" : "text-fog hover:text-chalk"
+                  }`}
+                >
+                  {k === "all" ? "All" : STATUS[k].word} <span className="data opacity-70">{n}</span>
+                </button>
+              );
+            })}
+          </div>
         )}
-      </p>
+      </div>
       {/* The live region is always present, so the first arrival is announced too. */}
       <div aria-live="polite" aria-relevant="additions">
         {shown.length === 0 ? (
-          <p className="mx-auto max-w-sm px-2 py-10 text-center text-sm text-fog">No copies yet. When a followed trader swaps, it shows up here with what we did.</p>
+          <div className="mx-auto max-w-sm px-2 py-10 text-center text-sm text-fog">
+            {empty ?? "No copies yet. When a followed trader swaps, it shows up here with what we did."}
+          </div>
+        ) : visible.length === 0 ? (
+          <p className="px-2 py-10 text-center text-sm text-fog">No {STATUS[only as Copy["status"]].word.toLowerCase()} copies in this list.</p>
         ) : (
-          shown.slice(0, limit).map((copy) => (
+          visible.slice(0, limit).map((copy) => (
             <FeedItem key={copy.id} copy={copy} trader={traders[copy.followerId]} fresh={freshIds.has(copy.id)} order={loadOrder.get(copy.id)} />
           ))
         )}

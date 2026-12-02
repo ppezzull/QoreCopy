@@ -2,19 +2,16 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { CopiesFeed } from "@/components/copies-feed";
 import { CountUp } from "@/components/count-up";
-import { LivePnl, PnlFigure } from "@/components/live-pnl";
+import { JourneyChart, LivePnl, PnlFigure } from "@/components/live-pnl";
 import { Down } from "@/components/down";
 import { EditFollow, FollowToggle } from "@/components/follow";
-import { FollowButton } from "@/components/follow-button";
+import { FollowButton, ShareButton } from "@/components/follow-button";
 import { Money, Pill, TokenIcon } from "@/components/fomo";
-import { PriceChart } from "@/components/price-chart";
 import { copyTrades, pnlQor } from "@/lib/pnl";
-import { qorSeries } from "@/lib/price";
 import { TxLink } from "@/components/tx";
 import { browserApi, getJson } from "@/lib/api";
 import { getMe } from "@/lib/session";
 import "@/app/scroll.css";
-import { QuantumOrb } from "@/components/quantum-orb";
 import { badges, banner, nickname } from "@/lib/traits";
 import { fmtAgo, fmtAmount, fmtMinAgo, fmtNum, fmtUqor, short } from "@/lib/format";
 import type { Copy, Follower, Leader, Swap } from "@/lib/types";
@@ -28,9 +25,11 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
   const { address } = await params;
   const addr = decodeURIComponent(address);
 
-  const [leadersRes, swapsRes, followersRes, copiesRes] = await Promise.all([
+  const [leadersRes, swapsRes, historyRes, followersRes, copiesRes] = await Promise.all([
     getJson<{ leaders: Leader[] }>("/leaders"),
     getJson<{ swaps: Swap[] }>(`/leaders/${encodeURIComponent(addr)}/swaps`),
+    // The whole history the index holds, for the account journey. An older daemon ignores the limit and sends 50.
+    getJson<{ swaps: Swap[] }>(`/leaders/${encodeURIComponent(addr)}/swaps?limit=2000`),
     getJson<{ followers: Follower[] }>("/followers"),
     getJson<{ copies: Copy[] }>("/copies"),
   ]);
@@ -44,14 +43,12 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
   if (leadersRes === null && swapsRes === null && followersRes === null) return <Down what="This trader's history" />;
 
   const earned = leader ? badges(leader, leadersRes?.leaders ?? []) : [];
-  const series = qorSeries(swaps);
   // What our own copies of this trader made. Null until a copy goes through.
   const ours = pnlQor(copyTrades(copies));
   const budget = Number(follower?.budgetDailyUqor ?? 0);
   const spent = Number(follower?.spentTodayUqor ?? 0);
   const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
 
-  const look = banner(addr);
   const stats: [string, React.ReactNode][] = leader
     ? [
         ["Swaps", <CountUp key="n" value={leader.n} />],
@@ -65,59 +62,72 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
     <div className="space-y-4">
       <div aria-hidden="true" className="sv-progress" />
 
-      {/* Header: this trader's own banner (glow, dashes and orb side come from the address), then who it is. */}
-      <section className="rise glass flex flex-wrap items-center gap-x-6 gap-y-4 p-4">
-        {/* This trader's own banner box, the orb whole inside it (zoom 2.1 in a box 1.5+ times wider than tall). */}
-        <div aria-hidden="true" className={`relative h-[210px] w-full overflow-hidden rounded-lg sm:w-[340px] ${look.orbLeft ? "" : "sm:order-last"}`} style={look.base}>
-          <div className="sv-drift absolute inset-x-0 -top-12 bottom-0" style={look.pattern} />
-          <QuantumOrb pulse={null} zoom={2.1} className="absolute inset-0 h-full w-full" />
-        </div>
-      <div className="flex min-w-0 flex-1 basis-[22rem] flex-wrap items-end gap-x-6 gap-y-4">
-        <div className="min-w-0 flex-1 basis-[22rem]">
-          <nav aria-label="Breadcrumb" className="text-xs text-fog">
-            <Link href="/" className="hover:text-chalk">
-              Traders
-            </Link>
-            <span aria-hidden="true"> › </span>
-            <span className="text-chalk">{nickname(addr)}</span>
-          </nav>
-          <div className="mt-2 flex items-center gap-3">
-            <span className="shrink-0 overflow-hidden rounded-[8px] ring-1 ring-edge">
-              <Avatar addr={addr} size={48} />
-            </span>
-            <div className="min-w-0">
-              {/* A nickname drawn from the address, like the face. The address under it is the identity. */}
-              <h1 className="font-display truncate text-3xl leading-tight md:text-[34px]" title={`A name generated from the address ${addr}`}>
-                {nickname(addr)}
-              </h1>
-              <p className="data truncate text-xs text-fog" title={addr}>
-                {addr}
-              </p>
+      {/* FOMO's profile header: a plain banner strip, the round face over its bottom-left corner, the name beside
+          it, the counts and the buttons on the right. */}
+      <section className="rise">
+        <nav aria-label="Breadcrumb" className="mb-2 text-xs text-fog">
+          <Link href="/" className="hover:text-chalk">
+            Traders
+          </Link>
+          <span aria-hidden="true"> › </span>
+          <span className="text-chalk">{nickname(addr)}</span>
+        </nav>
+        {/* eslint-disable-next-line @next/next/no-img-element -- static file, no resizing needed */}
+        <img src={banner(addr)} alt="" aria-hidden="true" className="h-[120px] w-full rounded-xl bg-panel object-cover" />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <span className="relative z-10 -mt-3 ml-1 shrink-0 rounded-full ring-4 ring-ink">
+            <Avatar addr={addr} size={80} />
+          </span>
+          <div className="min-w-0 flex-1 basis-[12rem] pt-2">
+            {/* A nickname drawn from the address, like the face. The address under it is the identity. */}
+            <h1 className="truncate text-xl font-semibold leading-tight" title={`A name generated from the address ${addr}`}>
+              {nickname(addr)}
+            </h1>
+            <p className="data truncate text-sm text-fog" title={addr}>
+              {addr}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">
+            {leader && (
+              <dl className="flex gap-6 text-center">
+                {(
+                  [
+                    ["Copiers", leader.copiers],
+                    ["Swaps", leader.n],
+                    ["Pools", Object.keys(leader.pools).length],
+                  ] as const
+                ).map(([label, n]) => (
+                  <div key={label} className="flex flex-col-reverse">
+                    <dt className="text-xs text-fog">{label}</dt>
+                    <dd className="data font-semibold">{fmtNum(n)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {/* Not followed: Follow. Followed: Unfollow next to Stop and Start. */}
+            <div className="flex items-center gap-2">
+              <ShareButton title={`${nickname(addr)} on QoreCopy`} />
+              {me && <FollowToggle trader={addr} followed={follower !== null} stats={leader ? { n: leader.n, swapsPerDay: leader.swapsPerDay } : undefined} />}
+              {me && follower && <FollowButton follower={follower} />}
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-fog">
-            {follower ? (
-              <Pill tone={follower.stopped ? "orange" : "blue"}>{follower.stopped ? "Copying stopped" : "Copying"}</Pill>
-            ) : (
-              <Pill tone="grey">Not copied</Pill>
-            )}
-            {leader && <span>Last swap {fmtMinAgo(leader.lastSwapMinAgo)}</span>}
-            {leader?.spanDays != null && <span>{leader.spanDays < 1 ? "Active under a day" : `Active ${Math.round(leader.spanDays)} days`}</span>}
-            {earned.map((b) => (
-              <span key={b.label} title={b.why} className="inline-flex items-center gap-1 rounded-[4px] border border-edge px-1.5 py-0.5 text-chalk">
-                <span aria-hidden="true">{b.glyph}</span>
-                {b.label}
-              </span>
-            ))}
-          </div>
         </div>
-        {/* Not followed: Follow. Followed: Unfollow next to Stop and Start. */}
-        <div className="flex items-center gap-2">
-          {me && <FollowToggle trader={addr} followed={follower !== null} stats={leader ? { n: leader.n, swapsPerDay: leader.swapsPerDay } : undefined} />}
-          {me && follower && <FollowButton follower={follower} />}
-          {!me && <p className="max-w-xs text-xs text-fog">Connect QoreX to follow this trader. Its next swaps are then copied from your wallet, inside the limits.</p>}
+        {!me && <p className="mt-3 text-xs text-fog">Connect QoreX to follow this trader. Its next swaps are then copied from your wallet, inside the limits.</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-fog">
+          {follower ? (
+            <Pill tone={follower.stopped ? "orange" : "blue"}>{follower.stopped ? "Copying stopped" : "Copying"}</Pill>
+          ) : (
+            <Pill tone="grey">Not copied</Pill>
+          )}
+          {leader && <span>Last swap {fmtMinAgo(leader.lastSwapMinAgo)}</span>}
+          {leader?.spanDays != null && <span>{leader.spanDays < 1 ? "Active under a day" : `Active ${Math.round(leader.spanDays)} days`}</span>}
+          {earned.map((b) => (
+            <span key={b.label} title={b.why} className="inline-flex items-center gap-1 rounded-[4px] border border-edge px-1.5 py-0.5 text-chalk">
+              <span aria-hidden="true">{b.glyph}</span>
+              {b.label}
+            </span>
+          ))}
         </div>
-      </div>
       </section>
 
       {stats.length > 0 && (
@@ -132,17 +142,14 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
       )}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        {/* FOMO's account chart: the trader's whole journey, how high it got and when it was lowest. */}
         <section className="sv-card glass min-w-0">
           <div className="phead">
-            <h2>Price</h2>
-            {series && <span className="ml-auto text-xs text-fog">pool {series.pool}</span>}
+            <h2>Account journey</h2>
+            <span className="ml-auto text-xs text-fog">{(historyRes?.swaps ?? swaps).length} swaps indexed</span>
           </div>
           <div className="p-4">
-            {series ? (
-              <PriceChart points={series.points} quote={series.quote} label={`QOR in pool ${series.pool}, from this trader's swaps`} />
-            ) : (
-              <p className="py-10 text-center text-sm text-fog">No priced swap yet, so there is no chart.</p>
-            )}
+            <JourneyChart swaps={historyRes?.swaps ?? swaps} />
           </div>
         </section>
 
@@ -288,7 +295,7 @@ export default async function LeaderPage({ params }: { params: Promise<{ address
         </div>
         <div className="px-2 pb-2">
           {follower ? (
-            <CopiesFeed key={me?.address ?? "signed-out"} initial={copies} traders={{ [follower.id]: addr }} api={browserApi()} limit={20} />
+            <CopiesFeed key={me?.address ?? "signed-out"} initial={copies} traders={{ [follower.id]: addr }} api={browserApi()} limit={20} filters />
           ) : (
             <p className="px-2 py-8 text-center text-sm text-fog">Nothing is copied from this trader.</p>
           )}

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { CountUp } from "@/components/count-up";
+import { smoothPath, type Pt } from "@/lib/chart";
 import { pnlQor, swapTrades, type Pnl } from "@/lib/pnl";
 import type { Swap } from "@/lib/types";
 
@@ -109,5 +110,130 @@ export function LivePnl({ api, addr, initial, compact = false }: { api: string; 
         {pnl.leftOut.length > 0 && ` Left out, no QOR side: ${pnl.leftOut.join(", ")}.`}
       </p>
     </div>
+  );
+}
+
+const qor = (v: number) => (Math.abs(v) >= 10_000 ? compactNum.format(v) : v.toFixed(Math.abs(v) >= 100 ? 0 : 2));
+const signed = (v: number) => (v > 0 ? "+" : v < 0 ? "-" : "") + qor(Math.abs(v));
+const JW = 600;
+const JH = 220;
+const JP = 12;
+
+// FOMO's account chart for a trader: the running realised result after every closed trade, from zero at the
+// first swap the index holds. The figure follows the pointer; the high and the low are marked with the block
+// they happened at. Realised only, as everywhere else: open positions are never valued.
+export function JourneyChart({ swaps }: { swaps: Swap[] }) {
+  const id = useId();
+  const [active, setActive] = useState<number | null>(null);
+  const pnl = useMemo(() => pnlQor(swapTrades(swaps)), [swaps]);
+  const firstSeq = swaps.reduce((m, s) => (Number.isFinite(Number(s.height)) ? Math.min(m, Number(s.height)) : m), Infinity);
+  const pts = pnl && pnl.path.length > 0 && Number.isFinite(firstSeq) ? [{ seq: firstSeq, realised: 0 }, ...pnl.path] : [];
+  if (pts.length < 3) {
+    return (
+      <p className="py-10 text-center text-sm text-fog">
+        Not enough closed trades yet to draw a journey{pnl ? `: ${pnl.closed} sell${pnl.closed === 1 ? "" : "s"} back to QOR so far` : ""}.
+      </p>
+    );
+  }
+  const n = pts.length;
+  const vs = pts.map((p) => p.realised);
+  const lo = Math.min(...vs);
+  const hi = Math.max(...vs);
+  const span = hi - lo || 1;
+  const x = (i: number) => JP + (i / (n - 1)) * (JW - 2 * JP);
+  const y = (v: number) => JP + (1 - (v - lo) / span) * (JH - 2 * JP);
+  const line = smoothPath(pts.map((p, i): Pt => [x(i), y(p.realised)]));
+  const iHi = vs.indexOf(hi);
+  const iLo = vs.indexOf(lo);
+  const now = vs[n - 1];
+  const tone = now >= 0 ? "var(--color-up)" : "var(--color-down)";
+  const a = active;
+  const shown = a === null ? now : vs[a];
+  const cut = a === null ? JW : x(a);
+  const n0 = (v: number) => v.toLocaleString("en-US");
+  const pick = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * JW;
+    setActive(Math.max(0, Math.min(n - 1, Math.round(((px - JP) / (JW - 2 * JP)) * (n - 1)))));
+  };
+  const mark = (i: number, text: string, below: boolean) => (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-chalk"
+      style={{ left: `${(x(i) / JW) * 100}%`, top: `${(y(vs[i]) / JH) * 100}%`, transform: `translate(${x(i) > JW * 0.8 ? "-100%" : x(i) < JW * 0.2 ? "0" : "-50%"}, ${below ? "10px" : "calc(-100% - 10px)"})` }}
+    >
+      {text}
+    </span>
+  );
+
+  return (
+    <figure>
+      <figcaption>
+        <p className="text-[28px] font-semibold leading-none tabular-nums">
+          <span className={shown >= 0 ? "up" : "down"}>{signed(shown)}</span>
+          <span className="ml-1.5 text-sm font-medium text-fog">QOR realised</span>
+        </p>
+        <p className="mt-1.5 min-h-5 text-sm text-fog">
+          {a === null
+            ? `over ${pnl!.closed} closed trades in ${swaps.length} swaps, blocks ${n0(pts[0].seq)} to ${n0(pts[n - 1].seq)}`
+            : a === 0
+              ? `start, block ${n0(pts[0].seq)}`
+              : `after trade ${a} of ${n - 1}, block ${n0(pts[a].seq)}`}
+        </p>
+      </figcaption>
+      <div className="relative mt-3">
+        <svg
+          viewBox={`0 0 ${JW} ${JH}`}
+          className="h-auto w-full select-none"
+          style={{ touchAction: "pan-y" }}
+          role="img"
+          aria-label={`Realised result over ${n - 1} closed trades: now ${signed(now)} QOR, high ${signed(hi)} at block ${n0(pts[iHi].seq)}, low ${signed(lo)} at block ${n0(pts[iLo].seq)}.`}
+          onPointerDown={pick}
+          onPointerMove={pick}
+          onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
+        >
+          <defs>
+            <linearGradient id={`${id}-f`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={JH}>
+              <stop offset="0" style={{ stopColor: tone, stopOpacity: 0.18 }} />
+              <stop offset="1" style={{ stopColor: tone, stopOpacity: 0 }} />
+            </linearGradient>
+            <clipPath id={`${id}-on`}>
+              <rect x="0" y="0" width={cut} height={JH} />
+            </clipPath>
+            <clipPath id={`${id}-off`}>
+              <rect x={cut} y="0" width={JW - cut} height={JH} />
+            </clipPath>
+          </defs>
+          {lo < 0 && hi > 0 && <line x1="0" x2={JW} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,0.12)" strokeDasharray="2 4" />}
+          <path d={`${line} L${x(n - 1)},${JH} L${x(0)},${JH} Z`} fill={`url(#${id}-f)`} clipPath={`url(#${id}-on)`} />
+          <path d={line} fill="none" style={{ stroke: tone }} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" clipPath={`url(#${id}-on)`} />
+          <path d={line} fill="none" style={{ stroke: "var(--color-fog)" }} strokeOpacity="0.35" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" clipPath={`url(#${id}-off)`} />
+          {a !== null && <line x1={x(a)} x2={x(a)} y1="0" y2={JH} stroke="rgba(255,255,255,0.3)" strokeDasharray="2 4" />}
+          {[iHi, iLo].map((i) => (
+            <circle key={i} cx={x(i)} cy={y(vs[i])} r="3.5" style={{ fill: "var(--color-chalk)" }} />
+          ))}
+          {a !== null && <circle cx={x(a)} cy={y(vs[a])} r="5" style={{ fill: tone, stroke: "var(--color-ink)" }} strokeWidth="2" />}
+        </svg>
+        {mark(iHi, `High ${signed(hi)}`, false)}
+        {iLo !== iHi && mark(iLo, `Low ${signed(lo)}`, true)}
+      </div>
+      <dl className="mt-3 grid grid-cols-3 gap-3 text-xs">
+        <div>
+          <dt className="text-fog">High</dt>
+          <dd className="data font-semibold up">{signed(hi)} QOR</dd>
+          <dd className="text-fog">block {n0(pts[iHi].seq)}</dd>
+        </div>
+        <div>
+          <dt className="text-fog">Low</dt>
+          <dd className={`data font-semibold ${lo < 0 ? "down" : ""}`}>{signed(lo)} QOR</dd>
+          <dd className="text-fog">block {n0(pts[iLo].seq)}</dd>
+        </div>
+        <div>
+          <dt className="text-fog">Open at cost</dt>
+          <dd className="data font-semibold">{qor(pnl!.openCost)} QOR</dd>
+          <dd className="text-fog">not valued</dd>
+        </div>
+      </dl>
+    </figure>
   );
 }

@@ -16,6 +16,8 @@ const RIPPLE_S = 3; // seconds a block ripple lives
 const BANDS = 6; // depth bands for drawing
 
 // whole: the sphere fits inside its box with no fade, for a box of its own beside text.
+// It turns and leans toward the pointer, wherever it is on the page, with an orbit ring around it. A blue scan
+// band sweeps pole to pole, the dashes near the pointer light up, and it spins faster while the pointer is on it.
 export function HeroField({ api, whole = false }: { api: string; whole?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const clock = useRef(0);
@@ -39,6 +41,25 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
     let h = 0;
     let raf = 0;
     let last = 0;
+    // Where the pointer asks the sphere to face, and where it faces now (eased toward it every frame).
+    const aim = { yaw: 0, pitch: 0 };
+    const face = { yaw: 0, pitch: 0 };
+    // The pointer in canvas pixels, whether it is over the box, and the spin it has built up.
+    const ptr = { x: -1e4, y: -1e4, over: false };
+    let spin = 0;
+    let speed = 0.06;
+    let prevT = 0;
+    const onPointer = (e: PointerEvent) => {
+      if (still) return;
+      const r = cv.getBoundingClientRect();
+      ptr.x = e.clientX - r.left;
+      ptr.y = e.clientY - r.top;
+      ptr.over = ptr.x >= 0 && ptr.y >= 0 && ptr.x <= r.width && ptr.y <= r.height;
+      const nx = (e.clientX - (r.left + r.width / 2)) / Math.max(window.innerWidth / 2, 1);
+      const ny = (e.clientY - (r.top + r.height / 2)) / Math.max(window.innerHeight / 2, 1);
+      aim.yaw = Math.max(-1, Math.min(1, nx)) * 0.9;
+      aim.pitch = Math.max(-1, Math.min(1, ny)) * 0.45;
+    };
 
     const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -65,9 +86,17 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
       sLon0[m] = Math.sin((m / MERIDIANS) * Math.PI * 2);
       cLon0[m] = Math.cos((m / MERIDIANS) * Math.PI * 2);
     }
-    const sT = Math.sin(TILT), cT = Math.cos(TILT);
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
+      face.yaw += (aim.yaw - face.yaw) * 0.08;
+      face.pitch += (aim.pitch - face.pitch) * 0.08;
+      speed += ((ptr.over ? 0.45 : 0.06) - speed) * 0.05;
+      spin += speed * Math.max(0, Math.min(0.05, t - prevT));
+      prevT = t;
+      // The scan band: a latitude (sine, -1 to 1) climbing from below the south pole to above the north one.
+      const scan = ((t * 0.42) % 2.8) - 1.4;
+      const tilt = TILT + face.pitch;
+      const sT = Math.sin(tilt), cT = Math.cos(tilt);
       // Full bleed: the rim stays on screen, where the columns curve most. Whole: the rim sits 8% inside the box.
       const k = whole ? 0.42 * Math.min(w, h) * Math.sqrt(CAM * CAM - 1) : 0.46 * Math.max(w, h * 1.3) * CAM;
       const cx = w / 2;
@@ -77,7 +106,7 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
       const grey: number[][] = Array.from({ length: BANDS }, () => []);
       const blues: number[][] = Array.from({ length: BANDS }, () => []);
       const live = ripples.current.filter((rp) => t - rp.t0 >= 0 && t - rp.t0 <= RIPPLE_S);
-      const sA = Math.sin(t * 0.06), cA = Math.cos(t * 0.06);
+      const sA = Math.sin(spin + face.yaw), cA = Math.cos(spin + face.yaw);
       for (let m = 0; m < MERIDIANS; m++) {
         // longitude = start + t * 0.06; latitude wobble = 0.04 * sin(t * 0.8 + m * 0.7), the same down a meridian
         const sLon = sLon0[m] * cA + cLon0[m] * sA;
@@ -97,6 +126,10 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
           const b = { x: cx + ce * sLon * bd, y: cy - (se * cT - ce * cLon * sT) * bd };
           const depth = (a.z + 0.15) / 1.15; // 0 at the rim, 1 facing us
           let blue = (m * 7 + r * 13) % 97 === 0 ? 0.6 : 0;
+          const sd = Math.abs(sl - scan);
+          if (sd < 0.07 && az > 0) blue = Math.max(blue, (1 - sd / 0.07) * 0.95);
+          const pd = Math.hypot(a.x - ptr.x, a.y - ptr.y);
+          if (pd < 70) blue = Math.max(blue, (1 - pd / 70) * depth);
           for (const rp of live) {
             const age = t - rp.t0;
             const band = Math.abs(Math.hypot(a.x - rp.x * w, a.y - rp.y * h) - age * 320);
@@ -122,6 +155,31 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
         stroke(grey[i], `rgba(132,146,170,${0.18 + 0.55 * d})`, 1 + 1.2 * d);
         stroke(blues[i], `rgba(30,110,243,${Math.min(1, 0.35 + d)})`, 2);
       }
+
+      // The sphere's outline radius on screen, for the orbit ring.
+      const R = k / Math.sqrt(CAM * CAM - 1);
+      // Orbit ring: a tilted ellipse that leans with the pointer, with one bright dot running along it.
+      const ry = R * 1.12 * Math.abs(Math.sin(0.32 + face.pitch * 0.8)) + 2;
+      const rot = -0.28 + face.yaw * 0.25;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.strokeStyle = "rgba(92,151,255,0.35)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, R * 1.12, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const run = t * 0.5;
+      ctx.fillStyle = "#8db4ff";
+      ctx.shadowColor = "#5c97ff";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(Math.cos(run) * R * 1.12, Math.sin(run) * ry, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
     };
     // 30 fps, and only while the box is on screen and the tab is visible.
     let seen = true;
@@ -156,11 +214,13 @@ export function HeroField({ api, whole = false }: { api: string; whole?: boolean
       if (!raf) draw(clock.current);
     };
     window.addEventListener("resize", onResize);
+    window.addEventListener("pointermove", onPointer, { passive: true });
     document.addEventListener("visibilitychange", run);
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointer);
       document.removeEventListener("visibilitychange", run);
     };
   }, [whole]);

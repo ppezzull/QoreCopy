@@ -1,7 +1,8 @@
 "use client";
 
-// QOR price from real testnet swaps: a smooth area line that draws itself in while the header price counts
-// along its head. Hover, tap or the arrow keys read a point: the line after it dims and a tag follows it.
+// QOR price from real testnet swaps, laid out like FOMO's balance chart: a big figure with the change under
+// it, the range switch on the right, and one clean line in green or red with a fade under it. Hover, tap or
+// the arrow keys read a point: the figure follows it, the line after it turns grey.
 // Drag with the mouse to zoom into a block range. Chips pick the range, the step and the x axis, and the
 // line morphs from one view to the next. Plain SVG, no chart library; colours come from the palette tokens.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -41,7 +42,7 @@ const lab = (v: number) => (v >= 100 ? v.toFixed(1) : v >= 1 ? v.toFixed(4) : v.
 type Opt<T> = { v: T; text: string; title: string; disabled?: boolean };
 
 // A row of chips with a highlight that slides to the chosen one.
-function Seg<T extends string | number | null>({ label, opts, value, onPick }: { label: string; opts: Opt<T>[]; value: T; onPick: (v: T) => void }) {
+function Seg<T extends string | number | null>({ label, opts, value, onPick, quiet = false }: { label: string; opts: Opt<T>[]; value: T; onPick: (v: T) => void; quiet?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [pill, setPill] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -58,10 +59,10 @@ function Seg<T extends string | number | null>({ label, opts, value, onPick }: {
   }, [value, opts.length]);
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-xs uppercase tracking-wide text-fog">{label}</span>
-      <div ref={box} role="group" aria-label={label} className="relative flex rounded-md border border-edge bg-ink p-0.5">
+      {!quiet && <span className="text-xs uppercase tracking-wide text-fog">{label}</span>}
+      <div ref={box} role="group" aria-label={label} className="relative flex rounded-lg border border-edge bg-ink p-0.5">
         {pill && (
-          <span aria-hidden="true" className="absolute top-0.5 bottom-0.5 rounded-[3px] bg-aqua transition-[left,width] duration-300 ease-out" style={{ left: pill[0], width: pill[1] }} />
+          <span aria-hidden="true" className="absolute top-0.5 bottom-0.5 rounded-md bg-raise transition-[left,width] duration-300 ease-out" style={{ left: pill[0], width: pill[1] }} />
         )}
         {opts.map((o) => {
           const on = o.v === value;
@@ -73,8 +74,8 @@ function Seg<T extends string | number | null>({ label, opts, value, onPick }: {
               disabled={o.disabled}
               title={o.disabled ? "Not enough swaps for this setting" : o.title}
               onClick={() => onPick(o.v)}
-              className={`relative rounded-[3px] px-2.5 py-1 text-xs font-semibold leading-4 transition-colors [@media(pointer:coarse)]:px-3 [@media(pointer:coarse)]:py-2 disabled:cursor-not-allowed disabled:opacity-35 ${
-                on ? `text-ink ${pill ? "" : "bg-aqua"}` : "text-fog enabled:hover:text-chalk"
+              className={`relative rounded-md px-2.5 py-1 text-xs font-semibold leading-4 transition-colors [@media(pointer:coarse)]:px-3 [@media(pointer:coarse)]:py-2 disabled:cursor-not-allowed disabled:opacity-35 ${
+                on ? `text-chalk ${pill ? "" : "bg-raise"}` : "text-fog enabled:hover:text-chalk"
               }`}
             >
               {o.text}
@@ -197,6 +198,9 @@ function Chart({ points, quote, label }: Props) {
   const change = ((price - first) / first) * 100;
   const buys = b ? b.swaps.filter((p) => p.side === "buy").length : 0;
   const lastSwap = buckets[n - 1].swaps[buckets[n - 1].swaps.length - 1];
+  // FOMO colours the whole line by where the view ends against where it starts.
+  const tone = last >= first ? "var(--color-up)" : "var(--color-down)";
+  const [whole, cents] = fmt(price).split(".");
 
   // What a screen reader says for the focused chart. It reads aria-valuetext only when the focused value
   // changes, so scrubbing with the mouse (no focus) stays silent instead of announcing every point.
@@ -231,28 +235,50 @@ function Chart({ points, quote, label }: Props) {
   };
   const reset = () => setActive(null); // a reading would point at another bucket once the view changes
 
-  // The tag: on the point being read, or resting on the last point once the line is drawn.
-  const ti = a ?? n - 1;
-  const [tx, ty] = [x(ti), y(buckets[ti].price)];
-  const showTag = a !== null || (!drawing && !morph);
-  const tagX = a === null ? "calc(-100% - 12px)" : tx < W * 0.18 ? "-12%" : tx > W * 0.82 ? "-88%" : "-50%";
-  const tagY = a === null ? "-50%" : ty > H * 0.32 ? "calc(-100% - 14px)" : "14px";
 
   return (
     <figure>
-      <figcaption className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-sm text-fog">{label}</span>
-        <span className="font-display text-2xl font-bold tabular-nums">
-          {fmt(price)} <span className="text-fog text-sm font-medium">{quote} per QOR</span>
-        </span>
-        <span className={`text-sm font-semibold tabular-nums ${change >= 0 ? "up" : "down"}`}>
-          {change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(2)}%
-          <span className="text-xs font-normal text-fog"> since the first point shown</span>
-        </span>
-      </figcaption>
-      <div className="mt-2">
+      {/* FOMO's chart header: the figure, the change under it, the range switch on the right. */}
+      <figcaption className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <span className="sr-only">{label}</span>
+          <p className="text-[28px] font-semibold leading-none tabular-nums">
+            {whole}
+            {cents !== undefined && <span className="text-fog">.{cents}</span>}
+            <span className="ml-1.5 text-sm font-medium text-fog">{quote}</span>
+          </p>
+          {/* One line, reserved, so the plot never jumps while the pointer moves. */}
+          <p className="mt-1.5 min-h-5 text-sm leading-5">
+            <span className={`font-semibold tabular-nums ${change >= 0 ? "up" : "down"}`}>
+              {change >= 0 ? "+" : "-"}
+              {Math.abs(change).toFixed(2)}%
+            </span>{" "}
+            <span className="text-fog">
+              {brush ? (
+                picked.length >= 2 ? (
+                  `release to zoom into ${picked.length} swaps`
+                ) : (
+                  "select at least two points"
+                )
+              ) : b ? (
+                b.swaps.length === 1 ? (
+                  <>
+                    {b.swaps[0].side === "buy" ? "bought" : "sold"} QOR · block {n0(b.to)} · tx <span className="font-mono">{short(b.swaps[0].txHash, 8)}</span>
+                  </>
+                ) : (
+                  `${b.swaps.length} swaps (${buys} bought) · blocks ${n0(b.from)} to ${n0(b.to)}`
+                )
+              ) : zoomOk ? (
+                "zoomed · double-click to go back"
+              ) : (
+                "since the first point shown"
+              )}
+            </span>
+          </p>
+        </div>
         <Seg
           label="Range"
+          quiet
           value={zoomOk ? "zoom" : rangeOk ? range : null}
           onPick={(v) => {
             reset();
@@ -269,33 +295,8 @@ function Chart({ points, quote, label }: Props) {
             ...(zoomOk ? [{ v: "zoom" as const, text: "Zoom ×", title: "Zoomed by dragging on the chart: press to go back" }] : []),
           ]}
         />
-      </div>
-      {/* Two lines reserved so the plot never jumps while the pointer moves. */}
-      <p className="mt-2 min-h-8 text-xs leading-4 text-fog">
-        {brush ? (
-          picked.length >= 2 ? (
-            `Release to zoom into ${picked.length} swaps, blocks ${n0(picked[0].height)} to ${n0(picked[picked.length - 1].height)}`
-          ) : (
-            "Select at least two points to zoom"
-          )
-        ) : b ? (
-          b.swaps.length === 1 ? (
-            <>
-              <span className={b.swaps[0].side === "buy" ? "font-semibold text-aqua" : "font-semibold text-lilac"}>{b.swaps[0].side === "buy" ? "Bought" : "Sold"} QOR</span> · block{" "}
-              {n0(b.to)} · tx <span className="font-mono">{short(b.swaps[0].txHash, 8)}</span>
-            </>
-          ) : (
-            `${b.swaps.length} swaps (${buys} bought, ${b.swaps.length - buys} sold) · blocks ${n0(b.from)} to ${n0(b.to)} · ${fmt(b.low)} to ${fmt(b.high)} ${quote}`
-          )
-        ) : zoomOk && zoom ? (
-          `Zoomed to blocks ${n0(zoom[0])} to ${n0(zoom[1])}. Double-click the chart or press Zoom × to go back.`
-        ) : hoverable ? (
-          "Hover to read a point. Drag across the chart to zoom into those blocks."
-        ) : (
-          "Tap the chart to read a point."
-        )}
-      </p>
-      <div className="relative">
+      </figcaption>
+      <div className="relative mt-3">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="w-full h-auto select-none rounded-lg"
@@ -351,17 +352,10 @@ function Chart({ points, quote, label }: Props) {
           onKeyDown={onKey}
         >
           <defs>
-            <linearGradient id={`${id}-line`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={W} y2="0">
-              <stop offset="0" style={{ stopColor: "var(--color-brand)" }} />
-              <stop offset="1" style={{ stopColor: "var(--color-aqua)" }} />
-            </linearGradient>
             <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={H}>
-              <stop offset="0" style={{ stopColor: "var(--color-brand)", stopOpacity: 0.4 }} />
-              <stop offset="1" style={{ stopColor: "var(--color-brand)", stopOpacity: 0 }} />
+              <stop offset="0" style={{ stopColor: tone, stopOpacity: 0.18 }} />
+              <stop offset="1" style={{ stopColor: tone, stopOpacity: 0 }} />
             </linearGradient>
-            <filter id={`${id}-glow`} filterUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
-              <feGaussianBlur stdDeviation="5" />
-            </filter>
             <clipPath id={`${id}-all`}>
               <rect x="0" y="0" width={revealW} height={H} />
             </clipPath>
@@ -372,14 +366,10 @@ function Chart({ points, quote, label }: Props) {
               <rect x={onW} y="0" width={Math.max(0, revealW - onW)} height={H} />
             </clipPath>
           </defs>
-          {[0.25, 0.5, 0.75].map((f) => (
-            <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="rgba(255,255,255,0.06)" strokeDasharray="4 6" />
-          ))}
-          <path d={area} fill={`url(#${id}-fill)`} clipPath={`url(#${id}-all)`} />
-          <path d={line} fill="none" stroke={`url(#${id}-line)`} strokeWidth="7" opacity="0.45" filter={`url(#${id}-glow)`} clipPath={`url(#${id}-on)`} />
-          <path d={line} fill="none" stroke={`url(#${id}-line)`} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" clipPath={`url(#${id}-on)`} />
-          <path d={line} fill="none" style={{ stroke: "var(--color-fog)" }} strokeOpacity="0.45" strokeWidth="2" clipPath={`url(#${id}-off)`} />
-          {a !== null && <line x1={x(a)} x2={x(a)} y1="0" y2={H} stroke="rgba(255,255,255,0.3)" strokeDasharray="3 4" />}
+          <path d={area} fill={`url(#${id}-fill)`} clipPath={`url(#${id}-on)`} />
+          <path d={line} fill="none" style={{ stroke: tone }} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" clipPath={`url(#${id}-on)`} />
+          <path d={line} fill="none" style={{ stroke: "var(--color-fog)" }} strokeOpacity="0.35" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" clipPath={`url(#${id}-off)`} />
+          {a !== null && <line x1={x(a)} x2={x(a)} y1="0" y2={H} stroke="rgba(255,255,255,0.3)" strokeDasharray="2 4" />}
           {brush && (
             <rect
               x={brush[0]}
@@ -392,22 +382,11 @@ function Chart({ points, quote, label }: Props) {
               strokeDasharray="4 4"
             />
           )}
-          {buckets.map((k, i) => {
-            const one = k.swaps.length === 1;
-            const fill = one ? (k.swaps[0].side === "buy" ? "var(--color-aqua)" : "var(--color-brand)") : "var(--color-lilac)";
-            const r = (one ? 4.5 : 4.5 + Math.min(4, Math.sqrt(k.swaps.length - 1) * 1.6)) + (i === a ? 2 : 0);
-            const seen = !morph && x(i) <= revealW;
-            return (
-              <g key={i} transform={`translate(${x(i).toFixed(1)},${y(k.price).toFixed(1)})`} style={{ opacity: seen ? 1 : 0, transition: "opacity 200ms" }}>
-                {i === a && <circle r={r + 5} fill="none" style={{ stroke: fill }} strokeOpacity="0.45" strokeWidth="2" />}
-                <circle r={r} style={{ fill, stroke: "var(--color-ink)", transition: "r 150ms" }} strokeWidth="2" />
-              </g>
-            );
-          })}
+          {a !== null && <circle cx={x(a)} cy={y(buckets[a].price)} r="5" style={{ fill: tone, stroke: "var(--color-ink)" }} strokeWidth="2" />}
           {drawing && (
             <g transform={`translate(${xr.toFixed(1)},${yr.toFixed(1)})`}>
-              <circle r="11" style={{ fill: "var(--color-aqua)" }} fillOpacity="0.22" />
-              <circle r="4.5" style={{ fill: "var(--color-chalk)" }} />
+              <circle r="10" style={{ fill: tone }} fillOpacity="0.2" />
+              <circle r="4.5" style={{ fill: tone }} />
             </g>
           )}
           {/* The newest point pulses three times (under 5 s, so no pause control is needed), again on each new swap. */}
@@ -419,37 +398,11 @@ function Chart({ points, quote, label }: Props) {
               cy={y(last)}
               r="6"
               fill="none"
-              style={{ stroke: "var(--color-aqua)" }}
+              style={{ stroke: tone }}
               strokeWidth="2"
             />
           )}
         </svg>
-        {/* Price labels on the grid lines: HTML, so the size stays readable however far the SVG scales down. */}
-        {[0.25, 0.5, 0.75].map((f) => (
-          <span
-            key={f}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1 -translate-y-full rounded bg-black/60 px-1 py-0.5 text-[11px] leading-none text-white/60 tabular-nums"
-            style={{ top: `${f * 100}%` }}
-          >
-            {lab(priceAt(H * f))}
-          </span>
-        ))}
-        {showTag && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute z-10 whitespace-nowrap rounded-md border border-white/15 bg-black/85 px-2.5 py-1 text-xs font-semibold leading-none shadow-lg backdrop-blur transition-[left,top] duration-150 ease-out"
-            style={{ left: `${(tx / W) * 100}%`, top: `${(ty / H) * 100}%`, transform: `translate(${tagX}, ${tagY})` }}
-          >
-            <span className="font-mono tabular-nums">{fmt(buckets[ti].price)}</span>
-            {b && (
-              <span className={b.swaps.length > 1 ? "text-lilac" : b.swaps[0].side === "buy" ? "text-aqua" : "text-lilac"}>
-                {" "}
-                {b.swaps.length > 1 ? `${b.swaps.length} swaps` : b.swaps[0].side === "buy" ? "bought" : "sold"}
-              </span>
-            )}
-          </div>
-        )}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
         <Seg
@@ -481,14 +434,7 @@ function Chart({ points, quote, label }: Props) {
       </div>
       <p className="mt-2 text-xs text-fog">
         {pts.length === points.length ? `${pts.length} swaps` : `${pts.length} of ${points.length} swaps`} by one trader on QoreChain testnet, blocks {n0(pts[0].height)} to{" "}
-        {n0(pts[pts.length - 1].height)}. <span className="inline-block size-2 rounded-full bg-aqua align-middle" aria-hidden="true" /> bought QOR,{" "}
-        <span className="inline-block size-2 rounded-full bg-brand align-middle" aria-hidden="true" /> sold QOR
-        {n < pts.length ? (
-          <>
-            , <span className="inline-block size-2 rounded-full bg-lilac align-middle" aria-hidden="true" /> several swaps in one step
-          </>
-        ) : null}
-        . Not a market price: swaps by other traders are not in this line.
+        {n0(pts[pts.length - 1].height)}. Drag across the chart to zoom. Not a market price: swaps by other traders are not in this line.
       </p>
     </figure>
   );

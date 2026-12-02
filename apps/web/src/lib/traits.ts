@@ -1,8 +1,7 @@
-// What makes one trader's profile its own. The nickname and the banner are drawn from the address,
-// the same way the face is: the same address always gets the same ones. The badges are earned:
+// What makes one trader's profile its own. The nickname, the picture and the banner are drawn from the
+// address: the same address always gets the same ones. The pictures are made up (generated), not anyone's photo. The badges are earned:
 // each is a fact about that trader's swaps as the daemon indexed them. Nothing here is invented
 // social proof: no followers, no bio, no join date the chain does not show.
-import type { CSSProperties } from "react";
 import type { Leader } from "./types";
 
 function hash(s: string, salt: number): number {
@@ -30,36 +29,17 @@ export function nickname(addr: string): string {
   return `${FIRST[hash(addr, 1) % FIRST.length]} ${SECOND[hash(addr, 2) % SECOND.length]}`;
 }
 
-/**
- * The profile banner: black, a blue glow from one side, and the home page's field of vertical dashes.
- * The glow side and strength, the dash spacing, length and shade are placed by the address.
- */
-export function banner(addr: string): { base: CSSProperties; pattern: CSSProperties; orbLeft: boolean } {
-  const h = hash(addr, 3);
-  const orbLeft = ((h >>> 27) & 1) === 1;
-  const glow = 0.35 + ((h >>> 2) % 30) / 100; // 0.35 to 0.64
-  const gap = 10 + ((h >>> 6) % 15); // px between dash columns
-  const dash = 8 + ((h >>> 11) % 21); // px of each dash
-  const space = 6 + ((h >>> 16) % 15); // px between dashes in a column
-  const shade = ["141,180,255", "92,151,255", "255,255,255"][(h >>> 21) % 3];
-  const alpha = shade === "255,255,255" ? 0.12 : 0.28;
-  const shift = (h >>> 23) % gap;
-  return {
-    base: {
-      backgroundColor: "#000",
-      backgroundImage: `radial-gradient(90% 150% at ${orbLeft ? 12 : 88}% 0%, rgba(30,110,243,${glow}), rgba(30,110,243,0.08) 55%, transparent 75%)`,
-    },
-    pattern: {
-      backgroundImage: `linear-gradient(90deg, rgba(${shade},${alpha}) 0 1.5px, transparent 1.5px)`,
-      backgroundSize: `${gap}px 100%`,
-      backgroundPosition: `${shift}px 0`,
-      maskImage: `linear-gradient(180deg, #000 0 ${dash}px, transparent ${dash}px)`,
-      maskSize: `100% ${dash + space}px`,
-      WebkitMaskImage: `linear-gradient(180deg, #000 0 ${dash}px, transparent ${dash}px)`,
-      WebkitMaskSize: `100% ${dash + space}px`,
-    },
-    orbLeft,
-  };
+/** How many made-up profiles there are: a picture and a banner each, in public/traders. */
+export const PICTURES = 10;
+
+/** Which made-up profile (1 to PICTURES) an address gets. The picture and the banner always come as a pair. */
+export function pictureOf(addr: string): number {
+  return 1 + (hash(addr, 4) % PICTURES);
+}
+
+/** The profile banner: a wide picture, like a FOMO banner, paired with the profile picture. */
+export function banner(addr: string): string {
+  return `/traders/banner-${pictureOf(addr)}.jpg`;
 }
 
 export type Badge = { glyph: string; label: string; why: string };

@@ -48,6 +48,8 @@ export type Pnl = {
   trades: number;
   /** Pairs with no QOR side. */
   leftOut: string[];
+  /** The running realised result after each close, in order: the account's journey. */
+  path: { seq: number; realised: number }[];
 };
 
 // Null when the list is empty or holds no swap with a QOR side.
@@ -59,6 +61,7 @@ export function pnlQor(trades: Trade[]): Pnl | null {
   let closed = 0;
   let unmatched = 0;
   let counted = 0;
+  const path: Pnl["path"] = [];
   for (const t of ordered) {
     if (t.tokenIn !== "QOR" && t.tokenOut !== "QOR") {
       leftOut.add([t.tokenIn, t.tokenOut].sort().join("/"));
@@ -83,9 +86,10 @@ export function pnlQor(trades: Trade[]): Pnl | null {
     p.held -= part;
     p.cost -= cost;
     closed++;
+    path.push({ seq: t.seq, realised });
   }
   if (counted === 0) return null;
   const openCost = Object.values(open).reduce((n, p) => n + p.cost, 0);
   if (!Number.isFinite(realised) || !Number.isFinite(openCost)) return null; // a malformed amount: say nothing rather than NaN
-  return { realised, closed, openCost, unmatched, counted, trades: trades.length, leftOut: [...leftOut].sort() };
+  return { realised, closed, openCost, unmatched, counted, trades: trades.length, leftOut: [...leftOut].sort(), path };
 }

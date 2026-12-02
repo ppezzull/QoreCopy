@@ -23,6 +23,17 @@ describe("pnlQor", () => {
     expect(p?.leftOut).toEqual([]);
   });
 
+  it("records the running result after each close, in order: the journey", () => {
+    const p = pnlQor([
+      t(3, "2", "fUSD", "20000000", "QOR", "4000000"), // second half sold for 4: cost 5, result -1, running 0
+      t(1, "2", "QOR", "10000000", "fUSD", "40000000"),
+      t(2, "2", "fUSD", "20000000", "QOR", "6000000"), // +1
+    ]);
+    expect(p?.path.map((x) => x.seq)).toEqual([2, 3]);
+    expect(p?.path[0].realised).toBeCloseTo(1);
+    expect(p?.path[1].realised).toBeCloseTo(0);
+  });
+
   it("does not turn a price the trader pushed up into profit", () => {
     // Three buys in a thin pool, each at a worse price. Nothing sold: nothing realised.
     const p = pnlQor([
