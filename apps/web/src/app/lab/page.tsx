@@ -11,6 +11,15 @@ import type { LabRun as LabRunResult } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+function labOwner(): string | null {
+  try {
+    const owner = readFileSync("/tmp/qorecopy-lab.owner", "utf8").trim();
+    return /^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/.test(owner) ? owner : null;
+  } catch {
+    return null;
+  }
+}
+
 function labStatus(): string | null {
   try {
     const line = readFileSync("/tmp/qorecopy-lab.status", "utf8").trim().split("\n").at(-1) ?? "";
@@ -32,9 +41,11 @@ export default async function LabPage() {
     Promise.all(ATTACKS.map((a) => getJson<{ run: LabRunResult | null }>(`/lab/runs/${a.id}`))),
     getMe(),
   ]);
+  // The file holds every wallet's runs. Signed out, and any other wallet, sees none of them.
+  const visible = runs.map((r) => (me ? r : { run: null }));
   const anyLoaded = runs.some((r) => r !== null);
-  const ran = runs.filter((r) => r?.run).length;
-  const asExpected = runs.filter((r) => r?.run?.outcome === "as-expected").length;
+  const ran = visible.filter((r) => r?.run).length;
+  const asExpected = visible.filter((r) => r?.run?.outcome === "as-expected").length;
 
   return (
     <div className="space-y-5">
@@ -45,8 +56,8 @@ export default async function LabPage() {
         </p>
       </PageHero>
 
-      <LabRun signedIn={me !== null} />
-      {labStatus() && (
+      <LabRun signedIn={me !== null} account={me?.address ?? null} />
+      {me && labOwner() === me.address && labStatus() && (
         <p className="glass px-4 py-3 text-sm text-chalk" role="status">
           {labStatus()}
         </p>
@@ -77,14 +88,14 @@ export default async function LabPage() {
             </div>
             <div className="glass stat">
               <p className="label">Did not hold</p>
-              <p className={`stat-value ${ran - asExpected > 0 ? "text-blood" : ""}`}>{runs.filter((r) => r?.run?.outcome === "unexpected").length}</p>
+              <p className={`stat-value ${ran - asExpected > 0 ? "text-blood" : ""}`}>{visible.filter((r) => r?.run?.outcome === "unexpected").length}</p>
             </div>
           </section>
           {ran === 0 && <p className="text-xs text-fog">No test has been run yet. Each card fills in with what the chain showed once it runs.</p>}
 
           <ol className="stagger grid list-none gap-4 p-0 lg:grid-cols-2">
             {ATTACKS.map((attack, i) => {
-              const run = runs[i]?.run ?? null;
+              const run = visible[i]?.run ?? null;
               const outcome = run ? OUTCOME[run.outcome] : null;
               return (
                 <li key={attack.id} className="glass lift min-w-0 overflow-hidden">

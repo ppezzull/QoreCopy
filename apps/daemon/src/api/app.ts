@@ -572,7 +572,10 @@ export function createApp(ctx: ApiContext): Hono {
   app.get("/lab/runs/:id", async (c) => {
     // Read on each call: the lab runs while the daemon is up. Absent or damaged file, no attack run yet.
     const runs = (await readFile(ctx.labFile, "utf8").then(JSON.parse, () => []).catch(() => [])) as LabRun[];
-    const run = runs.find((r) => r.id === c.req.param("id"));
+    const id = c.req.param("id");
+    // A signed-in wallet sees only the runs it started. No session still reads the file, for the tests.
+    const me = who(c);
+    const run = runs.find((r) => r.id === id && (!me || r.account === me));
     return c.json({ run: run ? labRunView(run) : null });
   });
 

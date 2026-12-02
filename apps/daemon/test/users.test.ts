@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultPolicyConfig, type AmmSwap } from "@qorecopy/core";
 import { createApp } from "../src/api/app.ts";
-import { createAuth } from "../src/auth.ts";
+import { createAuth, readSessions, writeSessions } from "../src/auth.ts";
 import { createBrain, type Hand } from "../src/brain.ts";
 import { SWAP_TYPE_URL, forWallet, genericAuthorization, grantMsg } from "../src/delegate.ts";
 import { createState, newFollower, readFollows, takePlan, writeFollows, type DaemonState } from "../src/state.ts";
@@ -574,5 +574,42 @@ describe("profile picture and banner", () => {
     const [ra, rb] = await Promise.all([put(a, 3), put(b, 4)]);
     expect([ra.status, rb.status]).toEqual([200, 200]);
     expect(Object.keys(written.at(-1) ?? {}).sort()).toEqual([ALICE, BOB].sort());
+  });
+});
+
+describe("sessions across a restart", () => {
+  it("keeps a session through a restart, with only the token's hash on disk", async () => {
+    const file = join(await mkdtemp(join(tmpdir(), "qc-")), "sessions.json");
+    let now = 1_000;
+    const first = createAuth({ chainId: "c", verify: async () => true, nowSeconds: () => now, save: (s) => writeSessions(file, s) });
+    const { token } = (await first.open(first.challenge(ALICE, SITE).id, ALICE, "x"))!;
+    await first.saved();
+    const text = await readFile(file, "utf8");
+    expect(text).not.toContain(token);
+    expect(text).toContain(ALICE);
+    // The daemon restarts: a new auth, reading the file.
+    const second = createAuth({ chainId: "c", verify: async () => true, nowSeconds: () => now, saved: await readSessions(file), save: (s) => writeSessions(file, s) });
+    expect(second.who(token)).toBe(ALICE);
+    // Sign-out reaches the file: a later restart does not bring the session back.
+    second.close(token);
+    await second.saved();
+    expect(createAuth({ chainId: "c", verify: async () => true, nowSeconds: () => now, saved: await readSessions(file) }).who(token)).toBeNull();
+    // An expired session is not restored.
+    const { token: late } = (await second.open(second.challenge(BOB, SITE).id, BOB, "x"))!;
+    await second.saved();
+    now += 24 * 3600 + 1;
+    expect(createAuth({ chainId: "c", verify: async () => true, nowSeconds: () => now, saved: await readSessions(file) }).who(late)).toBeNull();
+  });
+
+  it("ignores a damaged or hand-edited sessions file", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "qc-"));
+    const file = join(dir, "sessions.json");
+    expect(await readSessions(join(dir, "absent.json"))).toEqual([]);
+    await writeFile(file, "{not json");
+    expect(await readSessions(file)).toEqual([]);
+    // A raw token pasted in place of its hash does not sign anyone in.
+    const raw = "a".repeat(64);
+    const auth = createAuth({ chainId: "c", verify: async () => true, saved: [{ hash: raw, address: ALICE, expires: 9e12 }, { hash: "nothex", address: BOB, expires: 9e12 } as never] });
+    expect(auth.who(raw)).toBeNull();
   });
 });

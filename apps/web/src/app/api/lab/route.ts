@@ -8,6 +8,8 @@ import { getMe } from "@/lib/session";
 const PID_FILE = "/tmp/qorecopy-lab.pid";
 // Which test the running lab is: "1" to "5" for one card, "all" for the five. Only that card shows it is running.
 const WHICH_FILE = "/tmp/qorecopy-lab.which";
+// The wallet that started the run still on disk. The page shows that run's status only to this wallet.
+const OWNER_FILE = "/tmp/qorecopy-lab.owner";
 
 function whichRuns(): number | "all" | null {
   try {
@@ -104,9 +106,18 @@ function statusLine(): string | null {
   }
 }
 
+function labOwner(): string | null {
+  try {
+    const owner = readFileSync(OWNER_FILE, "utf8").trim();
+    return /^qor1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/.test(owner) ? owner : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   const running = livePid() !== null;
-  return Response.json({ running, which: running ? whichRuns() : null, status: statusLine() });
+  return Response.json({ running, which: running ? whichRuns() : null, status: statusLine(), account: labOwner() });
 }
 
 export async function POST(req: Request) {
@@ -174,6 +185,7 @@ async function start(req: Request): Promise<Response> {
   if (child.pid === undefined) return Response.json({ error: "the lab did not start" }, { status: 500 });
   writeFileSync(PID_FILE, String(child.pid));
   writeFileSync(WHICH_FILE, only ?? "all");
+  writeFileSync(OWNER_FILE, me.address);
   writeFileSync(STARTS_FILE, JSON.stringify([...starts, Date.now()]));
   child.on("exit", () => {
     child = null;

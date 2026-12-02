@@ -48,7 +48,7 @@ If the chain or QoreX refuses the grant, the fallback is a deposit account per u
 
 - The grant names one message type and an end date, 30 days from signing. It has no amount limit. With it the relayer can swap any amount of the user's tokens in any pool. It cannot send them to another account. The copy size and the daily budget are the daemon's code.
 - A host that holds the relayer key can therefore trade a user's balance badly on purpose. Mirror accounts had the same exposure, limited to what was deposited.
-- Sessions are in memory. A restart signs everyone out. What they follow is in `data/follows.json` and stays.
+- Sessions survive a restart: the daemon keeps the SHA-256 of each token in `data/sessions.json`, never the token. They expire after 24 hours. What users follow is in `data/follows.json`.
 - The sign-in message names the site. A wallet user asked to sign it on another page can see the mismatch; nothing forces them to look.
 - `GET /followers` lists the mirror pairs only. `GET /copies` and its stream still show every copy with the paying address. The chain shows the same, but a hosted deployment should decide whether to.
 - One relayer signs for every wallet user, one transaction at a time. Many users on one trader are served one block apart.
