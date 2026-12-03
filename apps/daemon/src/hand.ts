@@ -26,8 +26,10 @@ export function useNetwork(n: typeof net): void {
 const GAS_PRICE = 0.15;
 /** Gas allowed when simulation does not answer. */
 export const GAS_FALLBACK = 800_000;
-/** The most a transaction can ever cost: gas limit times gas price. */
-export const MAX_FEE_UQOR = BigInt(Math.ceil(GAS_FALLBACK * GAS_PRICE));
+/** The highest gas limit a transaction is sent with. A copy with its journal receipt asked 1,664,530 (tx 54573080…). */
+export const GAS_MAX = 2_000_000;
+/** The most a transaction can ever cost: the highest gas limit times gas price, 0.3 QOR. The budget counts this. */
+export const MAX_FEE_UQOR = BigInt(Math.ceil(GAS_MAX * GAS_PRICE));
 
 export async function balance(address: string, denom = "uqor"): Promise<bigint> {
   const r = await fetch(`${net.rest}/cosmos/bank/v1beta1/balances/${address}`, { signal: timeout() });
@@ -74,7 +76,8 @@ export async function broadcast(acc: UnifiedAccount, messages: EncodeObject[], m
         signal: timeout(),
       });
       const used = (await sim.json())?.gas_info?.gas_used;
-      if (sim.ok && used) gasLimit = Math.ceil(Number(used) * 1.3);
+      // Capped: a transaction that needs more runs out of gas instead of costing more than the budget counts.
+      if (sim.ok && used) gasLimit = Math.min(Math.ceil(Number(used) * 1.3), GAS_MAX);
     } catch {
       // keep the fallback
     }

@@ -50,7 +50,7 @@ The rules run in order, the first that trips skips the copy (`packages/core/src/
 | 7 | Quote gives output above zero and impact under 2 percent | Copying into a moved market | Our code at 2 percent; the chain reverts above 5 percent |
 | 8 | `minOut` = quote minus 1 percent tolerance | Slippage between quote and execution | The limit value is computed by our code, but it is enforced by the chain: `MsgSwapExactIn` reverts if the actual output is below `minOut` |
 
-The fee side of rule 6 counts a fixed fee, not the measured one: `GAS_FALLBACK` of 800,000 gas at a gas price of 0.15 uqor, that is 0.12 QOR per copy (`apps/daemon/src/hand.ts`, `MAX_FEE_UQOR`). A measured AMM transaction on this chain cost 47,259 uqor, about 0.047 QOR (`docs/internal/07-riferimenti.md`), but a copy with its journal receipt paid 0.2497 QOR (`54573080…`, 2026-12-02), so with the journal on the budget undercounts the real fee, which the relayer pays, not the user.
+The fee side of rule 6 counts the maximum possible fee, not the measured one: `GAS_MAX` of 2,000,000 gas at a gas price of 0.15 uqor, that is 0.3 QOR per copy (`apps/daemon/src/hand.ts`, `MAX_FEE_UQOR`). The hand never sends a transaction with a higher gas limit. A plain AMM transaction cost 47,259 uqor, about 0.047 QOR (`docs/internal/07-riferimenti.md`), and a copy with its journal receipt 0.2497 QOR (`54573080…`). The budget is therefore conservative per copy; the relayer pays the fee, not the user.
 
 ## Post-quantum signing
 
@@ -72,7 +72,7 @@ Each attack runs a fresh daemon against the real testnet, with `house` as the tr
 | 4 | Daily budget exhausted | Second copy skipped by rule 6 | Rule 6 |
 | 5 | Follower stopped, then the trader swaps again | No copy, skipped as `stopped` | Follower state, rule 1 |
 
-Declared variations, from `docs/internal/04-test.md`: attack 1 is a 1 fUSD swap on pool 3, because a swap large enough to trip rule 4 is more than the house account holds; rule 4 stays in the code and in the unit tests. Attack 4 sets the cap to exactly one copy, 0.62 QOR, so two swaps prove the rule without 48 swaps.
+Declared variations, from `docs/internal/04-test.md`: attack 1 is a 1 fUSD swap on pool 3, because a swap large enough to trip rule 4 is more than the house account holds; rule 4 stays in the code and in the unit tests. Attack 4 sets the cap to exactly one copy, so two swaps prove the rule without dozens of swaps. The recorded run of 2026-12-02 used 0.62 QOR, the copy size plus the fee counted then (0.12 QOR); with the fee now counted at 0.3 QOR the same test was run again on 2026-12-03 with a 0.8 QOR cap: the first swap was copied in `A87BE37A76453AC61916A7AF7083A6E4AEDDBA04224224AD61788FBC13A2AB5B` (gas limit 1,668,654, fee 250,299 uqor, journal receipt included) and the second was skipped by rule 6. That run is not in `evidence/lab.json`, which keeps the recorded runs.
 
 ## What is not protected
 
@@ -90,7 +90,7 @@ Stated plainly.
 - **The quote can move before our block.** Rules 7 and 8 use a quote fetched at decision time. Another swap can move the pool before ours lands. `minOut` is the only hard stop, and it covers the 1 percent tolerance: worse than that, the chain reverts and the fee is paid for nothing.
 - **The API token is a shared secret in the clear.** It sits in an environment variable on the daemon host. Whoever can read it can stop and start followers. With no token configured, the two write endpoints refuse everyone.
 - **Copy history is public.** `GET /copies` lists every copy with the paying wallet. That is no more than the chain shows: each wallet copy is a relayer `MsgExec` whose swap names the user as sender and carries the receipt note. Hiding it in the API would hide nothing.
-- **Following means agreeing to be traded.** A trader who swaps just outside the 60 second pacing gets copied every time: up to 48 copies a day against the 30 QOR cap, at 0.5 QOR plus a 0.12 QOR fee allowance each. The trader chooses what the follower holds. The cap is the only bound.
+- **Following means agreeing to be traded.** A trader who swaps just outside the 60 second pacing gets copied every time: up to 37 copies a day against the 30 QOR cap, at 0.5 QOR plus a 0.3 QOR fee allowance each. The trader chooses what the follower holds. The cap is the only bound.
 - **Copies are never copied.** A swap sent through authz (`amm_swap` carries `authz_msg_index`) is shown on its wallet's page but never copied, so two wallets that follow each other cannot trade back and forth. A trader who itself trades through authz, through QoreCopy or another app, cannot be copied either.
 - **A non-QOR swap is sized against the pool, not only the trader.** When the trader spends another token for QOR, the copy starts in the proportion of the trader's swap; if the pool would pay more than the copy size for that, the copy is cut down to the copy size at the pool's price and quoted again. A trader who sells cheap cannot make a copy spend more than the cap counts. The cut uses a quote, so a pool that moves before our block can still shift it, within the slippage tolerance.
 - **Testnet, throwaway funds.** Every account is single purpose, created by script, funded by a faucet that gives 100 QOR per 24 hours. Nothing here is a mainnet claim.
